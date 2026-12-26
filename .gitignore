@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Notes, thoughts, and references folder and files
+notes.md
+thoughts.md
+references/
+
+# Other files and directories to ignore
+.DS_Store

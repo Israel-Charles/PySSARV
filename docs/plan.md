@@ -1,0 +1,234 @@
+# Plan of action
+
+PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, simulation first and the real car later.
+
+**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Safety rules](#safety-rules) · [Build order](#build-order)
+
+---
+
+## Principles
+
+- **Easy to run.** One `pip install`, one command, one browser page. No ROS, Docker or Node.
+- **Portable.** Runs on current macOS, Windows and Linux, and tests run on all three. Code for one system only, such as a device driver, stays in its own module.
+- **Maintained dependencies.** Few packages, each with recent releases and wheels for all three systems. Heavier ones are optional extras.
+- **Standalone features.** Each feature is a module with plain inputs and outputs. It can be used and tested alone, then plugged into the whole.
+- **No hidden clock.** A module exposes `step(inputs, now) -> outputs` and owns no thread or timer. The same code runs live, faster than real time in tests, and on the car.
+- **Made to learn from.** Each algorithm comes with a short explanation, a reference to the original method, and drawings on the map that show what it is doing.
+- **Made to compare.** Runs are repeatable from a seed, so two algorithms can be measured under the same conditions.
+- **One set of conventions.** SI units, x forward, y left, counter-clockwise positive, as in ROS.
+
+```mermaid
+flowchart LR
+    subgraph source["Simulator or car"]
+        V["Vehicle"]
+        L["LiDAR"]
+        O["Speed, IMU"]
+    end
+    L --> LOC["Localization"]
+    O --> ODO["Odometry"] --> LOC
+    M["Map"] --> LOC
+    M --> R["Race line"]
+    L --> D["Driver"]
+    LOC --> D
+    R --> D
+    D --> P["Command priority"]
+    H["Keyboard, gamepad"] --> P
+    P --> V
+    W["Browser page"] <--> T["All topics and parameters"]
+```
+
+## Pluggable families
+
+Each family has one interface and a registry. An entry is picked by name in the config, on the command line, or on the page. Adding one means adding one file. Separate packages can register through Python entry points.
+
+| Family | First entries | Room for |
+|---|---|---|
+| Simulator | Built-in | An external simulator as an optional add-on |
+| Vehicle model | Kinematic bicycle, dynamic single-track | Two-track, others |
+| Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
+| Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
+| Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
+| Driver: hybrid | Race line plus reactive avoidance | Learned corrections on a classical driver |
+| Odometry | Sensored and sensorless presets | EKF |
+| Localization | Particle filter, scan matching | Others |
+| Mapping | Scan matching with a pose graph | Others |
+
+A driver declares what it needs: LiDAR, map, race line, pose, or model file. The page only offers drivers whose needs are met.
+
+## Live tuning and switching
+
+Everything here works from the page while the simulation or car keeps running.
+
+### Tuning
+
+- The page builds its controls from each module's declared parameters: sliders, switches or lists, with units, limits and a short description.
+- A change applies on the module's next step. The module checks it, and the page shows the value actually in use.
+- **Save** writes the values to the config file. **Reload** returns to the saved ones. Named presets can be kept per track or car.
+
+### Switching
+
+| Switch | What carries over |
+|---|---|
+| Driver | The car keeps its pose and speed. The new driver takes over at its first valid command. If none arrives within the stale-command limit, the car stops |
+| Vehicle model | Pose, speed and steering angle |
+| Localization | The last estimated pose becomes the new starting point |
+| Odometry preset | The current pose |
+| Race line | The driver moves to the nearest point on the new line |
+| Map or simulator | Resets the car to the start line. The app and page stay up |
+
+- Start, pause and driver selection are separate controls, so a driver can be picked and tuned while the car is held still.
+- Only the selected driver runs, to save CPU. Others can run in the background to compare what they would have done.
+- A driver that crashes stops the car and shows its error on the page. The rest keeps running.
+
+## Benchmarks
+
+A benchmark runs a set of drivers over a set of tracks, vehicle models and seeds, without the page and faster than real time when the machine allows.
+
+| Measured | Examples |
+|---|---|
+| Speed | Lap time, best and average |
+| Safety | Wall contacts, laps completed, closest distance to a wall |
+| Tracking | Distance and speed error from the race line |
+| Position | Localization error against the true pose |
+| Cost | Compute time per step |
+
+Results are saved with the settings, seed, package version and machine used, so a run can be repeated. The page compares runs side by side. Lap results are comparable across machines; compute times are not.
+
+## Options per part
+
+### Core
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| Runtime | One process, one thread per module, latest-value topics with a single writer. Heavy jobs in worker processes | Simple to write and debug. Python threads share one interpreter lock, so heavy work must stay out of the main process | **All processes with shared memory:** steadier timing, more complex. **One asyncio loop:** a slow step blocks everything. **ZeroMQ:** splits across machines, adds copying and a dependency |
+| Python | 3.11+ | Built-in TOML reader, and precise sleep timers on Windows | **3.12+:** tracks the newest NumPy and SciPy, drops older setups |
+| Speed | NumPy and SciPy, with numba through a `fast` extra | Installs anywhere, and the slow loops can still be compiled | **Cython or Rust:** fastest, but needs a compiler or prebuilt wheels per platform |
+| Config | TOML files with pydantic parameter models, saved with `tomlkit` | Limits and descriptions become page controls, and comments survive saving | **YAML:** familiar from ROS, looser typing. **Plain dataclasses:** no dependency, but validation is written by hand |
+| Recording | MCAP files, replayed on the same page | Also opens in Foxglove | **NPZ:** simple, but poor for mixed-rate streams. **Custom format:** more code, no outside tools |
+
+### Browser
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| Server | FastAPI with a WebSocket: binary scans, JSON state | Pushes data as it arrives, and gives a documented HTTP API | **HTTP polling:** simpler, more requests and delay. **aiohttp:** lighter, less built in |
+| Page | Plain JavaScript modules and a canvas map | No build step, and it ships inside the Python package | **WebGL renderer:** faster with many points, more code |
+| Map drawing | Modules publish shapes in named layers | A new module appears on the map without changing the page | **Drawing code per module:** more control, page changes every time |
+
+### Simulation
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| Vehicle model | Kinematic bicycle, then dynamic single-track with tyre saturation | The first is enough for low speed, and the second shows sliding at race pace | **Two-track:** models each wheel, needs more measured values |
+| LiDAR | Distance-field ray marching: 1081 beams, 270°, 40 Hz, with noise | Fast in both NumPy and numba, and matches a Hokuyo UTM-30LX-EW | **Exact grid traversal:** precise at grazing angles, slow in NumPy. **Lookup table:** fastest, uses more memory and setup time |
+| Track generator | Random closed loop from a smoothed spline | Short, and repeatable from a seed | **Voronoi-based loop:** more varied shapes, more code |
+| Opponents | Extra simulated cars, each running any driver | Reuses the driver family | **Replayed trajectories:** repeatable, but they do not react |
+
+### Driving
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| Reactive | Follow-the-gap, then disparity extender | Needs only LiDAR, so it can drive before maps or localization exist | **Potential field:** smoother, harder to tune |
+| Race line | Minimum curvature with SciPy bounded least squares, plus a friction-limited speed profile | No extra dependency | **OSQP or Clarabel:** faster solvers with hard limits. **Minimum time with CasADi:** quicker laps, heavier and slower to plan |
+| Line following | Pure pursuit, then Stanley | Few parameters, well understood | **LQR:** smoother at speed, needs a model. **PD with feedforward:** simple, more tuning |
+| Overtaking | Frenet path sampling | Works with any race line and is easy to inspect | **Shifting the race line with a spline:** cheaper, fewer choices |
+| MPC | Linear time-varying MPC with OSQP | Quick, predictable solves | **CasADi nonlinear MPC:** more accurate, slower. **MPPI:** no solver and easy to extend, needs many rollouts |
+| Learned policies | Run with ONNX Runtime, train elsewhere through a Gymnasium wrapper around the simulator | Keeps training libraries out of the install | **PyTorch in the stack:** trains and runs in one place, large and not available everywhere |
+
+### Position and mapping
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| Odometry | Separate speed and turning sources, see [below](#odometry-with-a-vesc) | Works with sensored and sensorless motors | **EKF:** blends sources, more to tune |
+| Localization | Particle filter, then scan matching | Recovers from a wrong start, and its cost is set by the particle count | **EKF on top:** smoother pose between scans |
+| Mapping | Offline from a recording first, then live | No real-time limit, and one drive can be mapped again with other settings | **ICP matching:** simpler, drifts in plain corridors. **Import only:** needs another tool |
+| Opponent detection | Compare the scan with the map, then track with a Kalman filter | Separates cars from walls | **Clustering without a map:** works anywhere, more false detections |
+
+### Hardware
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| VESC | Own driver on `serialx` | Few commands are needed, and packet code can be tested without hardware. `serialx` is actively maintained on all three systems | **`pyserial`:** long proven, but its last release is from 2020. **Third-party VESC package:** less code, depends on its upkeep |
+| Hokuyo LiDAR | Own SCIP 2.0 driver over TCP | Same reasons | **Third-party package:** same trade-off |
+| Gamepad | Browser Gamepad API in simulation, direct Linux device on the car | No install on a laptop, and no Wi-Fi between pad and car | **pygame-ce:** one path for both, larger dependency |
+
+## Choices that may change with performance
+
+Each sits behind an interface, so changing it does not touch the modules.
+
+| Choice | Measured by | Proposed limit | Switch to |
+|---|---|---|---|
+| Threads | Control loop lateness, shown on the page | 5 ms at the 99th percentile | That module in its own process, using the same topic calls |
+| NumPy | Time per call | The sensor period, 25 ms at 40 Hz | numba |
+| Canvas | Page frame rate with all layers on | 30 fps | A WebGL renderer drawing the same layers |
+
+### Switching to numba
+
+Set `backend` in the config or pass `--backend`:
+
+| Value | Effect |
+|---|---|
+| `auto` (default) | Uses numba when it is installed, otherwise NumPy |
+| `numpy` | Always NumPy |
+| `numba` | Always numba, with a clear error if it is missing |
+
+The page shows which one is active. The same tests run on both.
+
+## Map format
+
+Maps can be copied to and from the F1TENTH stack without conversion.
+
+- **Files:** a folder per track with `<track>.yaml` and `<track>.png`. Both share one name, because the F1TENTH gym finds the image from the YAML's name.
+- **YAML fields:** `image` (relative path), `resolution`, `origin`, `negate`, `occupied_thresh`, `free_thresh`.
+- **Pixels:** pure black and white, with unknown areas black. Tools disagree on grey: the gym reads it as free.
+- **Extras:** PySSARV data, such as the start line, goes in a separate file that other tools ignore.
+- **Race lines and centerlines:** CSV with the columns used by the public F1TENTH racetracks.
+
+  | File | Columns |
+  |---|---|
+  | Race line | `s_m; x_m; y_m; psi_rad; kappa_radpm; vx_mps; ax_mps2` |
+  | Centerline | `x_m, y_m, w_tr_right_m, w_tr_left_m` |
+
+- **Import:** also accepts PGM and TIFF. If the YAML's image path is from another machine, the image beside the YAML is used.
+
+## Odometry with a VESC
+
+Speed and turning sources are chosen separately, with a preset per motor type.
+
+| Preset | Speed from | Turning from |
+|---|---|---|
+| Sensored | VESC telemetry (ERPM) | IMU yaw rate, or commanded steering |
+| Sensorless | Commanded speed, limited by acceleration. Telemetry optional above a set speed | IMU yaw rate, or commanded steering |
+
+The simulator produces the same signals, including poor low-speed telemetry, so both presets are tested before the car.
+
+## Safety rules
+
+These apply from phase 1.
+
+- **Priority:** gamepad, then keyboard, then autonomy.
+- **Stale commands:** anything older than 0.25 s stops the car.
+- **Deadman:** on the real car, autonomy runs only while a button is held.
+- **Network:** the page is local by default. Opening it to other devices is opt-in, since it can drive the car.
+- **Walls:** the simulator detects contact.
+
+## Build order
+
+Each phase ends with something to run and see, plus tests.
+
+| # | Phase | Done when |
+|---|---|---|
+| 0 | Packaging, runtime core, registries, live parameters, backend switch | A demo module publishes at its set rate, and is retuned and swapped while running. Tests pass on both backends, on macOS, Windows and Linux |
+| 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The vehicle model is switched and tuned while driving. An F1TENTH map loads unchanged, and a saved one follows the same format |
+| 2 | Reactive driving | Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
+| 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps |
+| 4 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
+| 5 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
+| 6 | Mapping | A map built from a recorded lap is saved and raced on |
+| 7 | Opponents, detection, overtaking | The car passes a slower opponent without contact |
+| 8 | MPC | It is compared with pure pursuit on the same track |
+| 9 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
+| 10 | Hardware and calibration | Wheels-up checks pass, then the car drives slow laps |
+
+- Phases 3 and 4 can swap.
+- Phase 10 can start any time after phase 2, because drivers use the same inputs and outputs as the simulator.
+- New family entries can be added any time after their family exists.
