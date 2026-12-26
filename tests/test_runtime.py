@@ -1,0 +1,260 @@
+import sys
+import threading
+import time
+from typing import ClassVar
+
+import numpy as np
+import pytest
+
+from pyssarv.core import Family, Module, ModuleParams, Runtime, WiringError, param, rate
+from pyssarv.core.timing import Schedule
+
+
+class Counter(Module):
+    outputs: ClassVar = {"count": int}
+
+    class Params(ModuleParams):
+        rate_hz: float = rate(100.0)
+        by: int = param(1)
+
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.count = 0
+        self.times = []
+
+    def hand_over(self):
+        return {"count": self.count}
+
+    def take_over(self, state):
+        self.count = state["count"]
+
+    def step(self, inputs, now):
+        self.times.append(now)
+        self.count += self.params.by
+        return {"count": self.count}
+
+
+class Down(Counter):
+    def step(self, inputs, now):
+        self.count -= self.params.by
+        return {"count": self.count}
+
+
+class Crash(Counter):
+    def step(self, inputs, now):
+        raise RuntimeError("wheel fell off")
+
+
+class Reader(Module):
+    inputs: ClassVar = {"count": int}
+    outputs: ClassVar = {"seen": tuple}
+
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.log = []
+
+    def step(self, inputs, now):
+        self.log.append((round(now, 3), inputs["count"], inputs.is_new("count")))
+        return {"seen": tuple(self.log)}
+
+
+COUNTERS = Family("counter", Counter)
+COUNTERS.register("up")(Counter)
+COUNTERS.register("down")(Down)
+COUNTERS.register("crash")(Crash)
+
+
+@pytest.fixture
+def runtime():
+    runtime = Runtime()
+    runtime.add("counter", COUNTERS, "up")
+    runtime.add("reader", Reader)
+    return runtime
+
+
+def status(runtime, name):
+    return next(s for s in runtime.status() if s.slot == name)
+
+
+# Stepped
+
+
+def test_modules_run_at_their_rate(runtime):
+    runtime.advance(1.0)
+    assert runtime.now == 1.0
+    assert (status(runtime, "counter").steps, status(runtime, "reader").steps) == (100, 50)
+    assert status(runtime, "counter").actual_hz == pytest.approx(100)
+    assert runtime.slots["reader"].current.log[:3] == [
+        (0.0, 1, True),
+        (0.02, 3, True),
+        (0.04, 5, True),
+    ]
+
+
+def test_small_advances_add_up(runtime):
+    for _ in range(300):
+        runtime.advance(1 / 300)
+    assert status(runtime, "counter").steps == 100
+
+
+def test_the_rate_can_change(runtime):
+    runtime.advance(0.5)
+    runtime.slots["counter"].tune(rate_hz=10)
+    runtime.advance(1.0)
+    assert status(runtime, "counter").steps == 60
+    assert np.diff(runtime.slots["counter"].current.times[-9:]) == pytest.approx(0.1)
+
+
+def test_switching_keeps_the_topic_and_the_state(runtime):
+    runtime.advance(0.1)
+    runtime.slots["counter"].switch("down")
+    runtime.advance(0.04)
+    assert runtime.read("count").value == 10 - 4
+    assert runtime.read("count").count == 14
+
+
+def test_a_crash_stops_one_module_until_it_is_replaced(runtime):
+    runtime.slots["counter"].switch("crash")
+    runtime.advance(0.1)
+    counter = status(runtime, "counter")
+    assert (counter.state, counter.error) == ("failed", "RuntimeError: wheel fell off")
+    assert status(runtime, "reader").steps == 5
+    assert runtime.read("count") is None
+    runtime.slots["counter"].switch("up")
+    runtime.advance(0.1)
+    assert status(runtime, "counter").error == ""
+    assert runtime.read("count").value == 10
+
+
+def test_a_paused_module_can_be_tuned(runtime):
+    runtime.advance(0.1)
+    runtime.pause("counter")
+    runtime.slots["counter"].tune(by=5)
+    runtime.advance(0.1)
+    assert status(runtime, "counter").state == "paused"
+    assert runtime.slots["counter"].params.by == 5
+    assert runtime.read("count").value == 10
+    assert runtime.slots["reader"].current.log[-1][2] is False
+    runtime.resume("counter")
+    runtime.advance(0.01)
+    assert runtime.read("count").value == 15
+
+
+def test_mistakes_in_wiring_are_refused(runtime):
+    with pytest.raises(WiringError, match="already a module called 'counter'"):
+        runtime.add("counter", Counter)
+    with pytest.raises(WiringError, match="'second' cannot write topic 'count'"):
+        runtime.add("second", COUNTERS, "up")
+    with pytest.raises(LookupError, match="no topic called 'nothing'"):
+        runtime.read("nothing")
+    assert list(runtime.slots) == ["counter", "reader"]
+
+
+def test_undeclared_outputs_fail_the_module():
+    class Leaky(Module):
+        def step(self, inputs, now):
+            return {"surprise": 1}
+
+    runtime = Runtime()
+    runtime.add("leaky", Leaky)
+    runtime.advance(0.1)
+    assert "'surprise' is not one of" in status(runtime, "leaky").error
+
+
+def test_inputs_nobody_writes_are_listed():
+    runtime = Runtime()
+    runtime.add("reader", Reader)
+    assert runtime.unwritten() == {"reader": ["count"]}
+    runtime.add("counter", Counter)
+    assert runtime.unwritten() == {}
+
+
+def test_a_late_step_is_caught_up_and_missed_ones_are_skipped():
+    schedule = Schedule(0.0)
+    assert schedule.next(10, now=0.15) == pytest.approx(0.1)
+    assert schedule.next(10, now=0.55) == pytest.approx(0.5)
+    assert schedule.skipped == 3
+    assert schedule.next(10, now=0.55) == pytest.approx(0.6)
+
+
+# Live. Shared test machines stall now and then, so the limits here are loose.
+
+
+def wait_for(condition, seconds=5.0):
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        if condition():
+            return
+        time.sleep(0.005)
+    raise AssertionError("did not happen in time")
+
+
+def test_live_modules_are_tuned_and_swapped_while_running(runtime):
+    interval = sys.getswitchinterval()
+    counter = runtime.slots["counter"]
+    with runtime:
+        time.sleep(1.0)
+        before = status(runtime, "counter")
+        assert before.state == "running"
+        assert before.steps + before.skipped == pytest.approx(runtime.now * 100, abs=20)
+        counter.tune(by=1000)
+        wait_for(lambda: runtime.read("count").value > 1000)
+        counter.switch("down")
+        wait_for(lambda: counter.entry == "down")
+        high = runtime.read("count").value
+        counter.tune(by=1000)
+        wait_for(lambda: runtime.read("count").value < high - 1000)
+        assert status(runtime, "reader").state == "running"
+    assert status(runtime, "counter").state == "stopped"
+    assert sys.getswitchinterval() == interval
+
+
+def test_stopping_does_not_wait_for_a_slow_module():
+    class Slow(Counter):
+        class Params(ModuleParams):
+            rate_hz: float = rate(0.1)
+
+        def step(self, inputs, now):
+            return {"count": 1}
+
+    runtime = Runtime()
+    runtime.add("slow", Slow)
+    runtime.start()
+    wait_for(lambda: runtime.read("count"))
+    began = time.perf_counter()
+    runtime.stop()
+    assert time.perf_counter() - began < 1.0
+
+
+def test_time_and_modules_carry_on_after_a_restart(runtime):
+    with runtime:
+        wait_for(lambda: runtime.read("count"))
+        with pytest.raises(RuntimeError, match="stop the runtime"):
+            runtime.advance(1)
+        with pytest.raises(RuntimeError, match="already running"):
+            runtime.start()
+        runtime.add("late", type("Late", (Module,), {"step": lambda self, inputs, now: None}))
+        wait_for(lambda: status(runtime, "late").steps)
+    stopped_at, count = runtime.now, runtime.read("count").value
+    runtime.advance(0.1)
+    assert runtime.now == pytest.approx(stopped_at + 0.1)
+    assert runtime.read("count").value == pytest.approx(count + 10, abs=1)
+
+
+def test_many_threads_can_tune_one_module(runtime):
+    counter = runtime.slots["counter"]
+
+    def tune(name, values):
+        for value in values:
+            counter.tune(**{name: value})
+
+    with runtime:
+        threads = [
+            threading.Thread(target=tune, args=("by", range(1, 201))),
+            threading.Thread(target=tune, args=("rate_hz", range(301, 501))),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        wait_for(lambda: (counter.params.by, counter.params.rate_hz) == (200, 500))

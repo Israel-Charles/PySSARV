@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pyssarv"
+version = "0.1.0"
+description = "A standalone Python stack for small-scale autonomous racing vehicles"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Israel Charles" }]
+keywords = ["autonomous-racing", "roboracer", "f1tenth", "robotics", "simulation"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=2.0",
+    "pydantic>=2.10",
+    "tomlkit>=0.13.2",
+]
+
+[project.optional-dependencies]
+# numba 0.62 is the last release for Intel Macs, and supports Python up to 3.13.
+fast = [
+    "numba>=0.62.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "numba>=0.62.1,<0.63; sys_platform == 'darwin' and platform_machine == 'x86_64' and python_version < '3.14'",
+]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[project.scripts]
+pyssarv = "pyssarv.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Israel-Charles/pyssarv"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyssarv"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = ["references"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF", "NPY"]
