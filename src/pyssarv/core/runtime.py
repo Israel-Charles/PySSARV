@@ -130,6 +130,8 @@ class Runtime:
             runner.join()
         self._time = self.now
         self._running = False
+        for runner in self._runners.values():  # time passed while waiting for the others
+            runner.schedule.forgive(self._time)
         sys.setswitchinterval(self._old_interval)
 
     def advance(self, seconds: float) -> None:

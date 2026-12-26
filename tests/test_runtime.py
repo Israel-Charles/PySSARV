@@ -241,6 +241,25 @@ def test_time_and_modules_carry_on_after_a_restart(runtime):
     assert runtime.read("count").value == pytest.approx(count + 10, abs=1)
 
 
+def test_waiting_for_a_slow_module_to_stop_does_not_make_the_others_late(runtime):
+    stepping = threading.Event()
+
+    class Slow(Module):
+        def step(self, inputs, now):
+            stepping.set()
+            time.sleep(0.1)
+
+    with runtime:
+        wait_for(lambda: runtime.read("count"))
+        runtime.add("slow", Slow)
+        assert stepping.wait(2.0)
+    counter = runtime.slots["counter"].current
+    before = len(counter.times)
+    runtime.advance(0.1)
+    assert len(counter.times) - before == pytest.approx(10, abs=1)
+    assert np.diff(counter.times[before:]) == pytest.approx(0.01)
+
+
 def test_many_threads_can_tune_one_module(runtime):
     counter = runtime.slots["counter"]
 

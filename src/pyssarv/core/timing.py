@@ -32,6 +32,12 @@ class Schedule:
         self.due = self._origin + self._ticks / rate_hz
         return self.due
 
+    def forgive(self, now: float) -> None:
+        """Drop any lateness, so that nothing is due before `now`."""
+        if self.due < now:
+            self.due = self._origin = now
+            self._ticks = 0
+
 
 @dataclass(frozen=True)
 class Spread:
