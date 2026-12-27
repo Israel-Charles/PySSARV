@@ -2,7 +2,7 @@
 
 PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, simulation first and the real car later.
 
-**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Build order](#build-order)
+**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
 
 ---
 
@@ -12,6 +12,7 @@ PySSARV is a standalone Python racing stack for small-scale autonomous cars, use
 - **Portable.** Runs on current macOS, Windows and Linux, and tests run on all three. Code for one system only, such as a device driver, stays in its own module.
 - **Maintained dependencies.** Few packages, each with recent releases and wheels for all three systems. Heavier ones are optional extras.
 - **Standalone features.** Each feature is a module with plain inputs and outputs. It can be used and tested alone, then plugged into the whole.
+- **Take what you need.** A feature runs only when chosen, heavy dependencies are optional, and every release stays available.
 - **No hidden clock.** A module exposes `step(inputs, now) -> outputs` and owns no thread or timer. The same code runs live, faster than real time in tests, and on the car.
 - **Made to learn from.** Each algorithm comes with a short explanation, a reference to the original method, and drawings on the map that show what it is doing.
 - **Made to compare.** Runs are repeatable from a seed, so two algorithms can be measured under the same conditions.
@@ -118,6 +119,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 | Speed | NumPy and SciPy, with numba through a `fast` extra | Installs anywhere, and the slow loops can still be compiled | **Cython or Rust:** fastest, but needs a compiler or prebuilt wheels per platform |
 | Config | TOML files with pydantic parameter models, saved with `tomlkit` | Limits and descriptions become page controls, and comments survive saving | **YAML:** familiar from ROS, looser typing. **Plain dataclasses:** no dependency, but validation is written by hand |
 | Recording | MCAP files, replayed on the same page | Also opens in Foxglove | **NPZ:** simple, but poor for mixed-rate streams. **Custom format:** more code, no outside tools |
+| Releases | One package on GitHub. A tag builds and tests it and prepares a draft, which a person publishes | No account or secret needed, and nothing goes public unseen | **PyPI:** a shorter install command, needs an account, and an uploaded file can never be replaced. **A maintained branch per release:** old versions keep getting fixes, each copied and tested by hand. **Separate packages:** install single features, but their versions must be kept working together |
 
 ### Browser
 
@@ -255,11 +257,11 @@ For encryption without a tunnel:
 
 These apply from phase 1.
 
-- **Priority:** gamepad, then keyboard, then autonomy.
+- **Priority:** gamepad, then keyboard, then autonomy, which writes the `driver` topic.
 - **Stale commands:** anything older than 0.25 s stops the car.
 - **Deadman:** on the real car, autonomy runs only while a button is held.
 - **Network:** the page is local by default. Opening it to other devices is opt-in and needs a key, since it can drive the car.
-- **Walls:** the simulator detects contact.
+- **Walls:** the simulator detects contact. The car slides along the wall or stops, as set.
 
 ## Known issues
 
@@ -276,8 +278,8 @@ Each phase ends with something to run and see, plus tests. Phases 0 and 1 are bu
 | # | Phase | Done when |
 |---|---|---|
 | 0 | Packaging, runtime core, registries, live parameters, backend switch | A demo module publishes at its set rate, and is retuned and swapped while running. Tests pass on both backends, on macOS, Windows and Linux |
-| 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The physics model is switched and tuned while driving. An F1TENTH map loads unchanged, and a saved one follows the same format |
-| 2 | Reactive driving | Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
+| 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The physics model is switched and tuned while driving. An algorithm drives from Python. An F1TENTH map loads unchanged, and a saved one follows the same format |
+| 2 | Reactive driving | Drivers use the same input as an algorithm in Python. Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
 | 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
 | 4 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
 | 5 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
@@ -290,3 +292,23 @@ Each phase ends with something to run and see, plus tests. Phases 0 and 1 are bu
 - Phases 3 and 4 can swap.
 - Phase 10 can start any time after phase 2, because drivers use the same inputs and outputs as the simulator.
 - New family entries can be added any time after their family exists.
+
+## Releases
+
+Each group of phases ends with a release, so that people can use what is there without waiting for the rest, or without having it.
+
+| Release | Phases | Adds |
+|---|---|---|
+| **0.1.0** | 0, 1 | The simulator |
+| Reactive driving and benchmarks | 2, 3 | Drivers that need no map, recording, lap times, comparisons |
+| Race line | 4 | Planning a line and following it |
+| Position and mapping | 5, 6 | Odometry, localization, building maps |
+| Racing others | 7 | Opponents, detection, overtaking |
+| Advanced drivers | 8, 9 | MPC, learning-based and hybrid drivers |
+| Real car | 10 | Hardware and calibration |
+
+- **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0.
+- **Numbers** follow the order in which groups are finished: 0.2.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.
+- **Old versions** stay available. They get a fix only when it is worth it to the people who stay on them.
+
+[Releasing](releasing.md) has the steps.

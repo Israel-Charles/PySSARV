@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Israel Charles" }]
 keywords = ["autonomous-racing", "roboracer", "f1tenth", "robotics", "simulation"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
@@ -45,12 +45,13 @@ pyssarv = "pyssarv.cli:main"
 
 [project.urls]
 Repository = "https://github.com/Israel-Charles/pyssarv"
+Changelog = "https://github.com/Israel-Charles/pyssarv/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyssarv"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "maps", "README.md", "LICENSE"]
+include = ["src", "tests", "docs", "maps", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
