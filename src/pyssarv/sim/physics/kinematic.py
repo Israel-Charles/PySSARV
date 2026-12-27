@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import math
 
-from pyssarv.car import CarParams
-from pyssarv.sim.vehicles import VEHICLES, Motion, Vehicle, runge_kutta
+from pyssarv.car_specs import CarSpecs
+from pyssarv.sim.physics import PHYSICS, Motion, Physics, runge_kutta
 
 
-@VEHICLES.register("kinematic")
-class Kinematic(Vehicle):
+@PHYSICS.register("kinematic")
+class Kinematic(Physics):
     """Never slides. True to life at low speed, too good in fast corners.
 
     The turning circle follows from the wheelbase and steering angle alone:
@@ -17,7 +17,7 @@ class Kinematic(Vehicle):
     """
 
     def move(
-        self, motion: Motion, steering: float, acceleration: float, car: CarParams, dt: float
+        self, motion: Motion, steering: float, acceleration: float, car: CarSpecs, dt: float
     ) -> Motion:
         bend = math.tan(steering) / car.wheelbase
 

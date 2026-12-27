@@ -10,7 +10,7 @@ import numpy as np
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 
 
-class CarParams(ModuleParams):
+class CarSpecs(ModuleParams):
     """Measured on the car. Lengths along the car start at the rear axle."""
 
     rate_hz: float = rate(10.0)
@@ -46,7 +46,7 @@ class CarParams(ModuleParams):
 
 
 @functools.lru_cache(maxsize=16)
-def _outline(car: CarParams, spacing: float) -> np.ndarray:
+def _outline(car: CarSpecs, spacing: float) -> np.ndarray:
     corners = car.corners()
     sides = []
     for corner, following in zip(corners, np.roll(corners, -1, axis=0), strict=True):
@@ -58,11 +58,11 @@ def _outline(car: CarParams, spacing: float) -> np.ndarray:
     return outline
 
 
-class Car(Module):
+class CarSpecsModule(Module):
     """Tells the other modules the car's size and limits."""
 
-    outputs: ClassVar = {"car": CarParams}
-    Params = CarParams
+    outputs: ClassVar = {"car_specs": CarSpecs}
+    Params = CarSpecs
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
-        return {"car": self.params}
+        return {"car_specs": self.params}

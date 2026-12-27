@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any, ClassVar
 
-from pyssarv.car import CarParams
+from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.messages import STALE_S, ControlState, DriveCommand, ManualInput
 
@@ -16,7 +16,7 @@ PRIORITY = ("gamepad", "keyboard")
 class Control(Module):
     """Takes the first active source, and stops the car when there is none or it goes quiet."""
 
-    inputs: ClassVar = {"car": CarParams, "hold": bool, **dict.fromkeys(PRIORITY, ManualInput)}
+    inputs: ClassVar = {"car_specs": CarSpecs, "hold": bool, **dict.fromkeys(PRIORITY, ManualInput)}
     outputs: ClassVar = {"command": DriveCommand, "control": ControlState}
 
     class Params(ModuleParams):
@@ -44,7 +44,7 @@ class Control(Module):
         return {"command": DriveCommand(0.0, 0.0), "control": ControlState("none", held)}
 
     def _command(self, source: str, asked: ManualInput, inputs: Inputs) -> DriveCommand:
-        car = inputs["car"] or CarParams()
+        car = inputs["car_specs"] or CarSpecs()
         full = self.params.forward_speed if asked.throttle > 0 else self.params.reverse_speed
         steering = asked.steering
         if source == "keyboard":

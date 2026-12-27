@@ -8,7 +8,7 @@ from typing import Any, ClassVar, NamedTuple
 
 import numpy as np
 
-from pyssarv.car import CarParams
+from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Family, Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
 from pyssarv.messages import STALE_S, CarState, Drawing, DriveCommand, Pose, Shape, wrap
@@ -41,19 +41,19 @@ class Motion(NamedTuple):
     yaw_rate: float
 
 
-class Vehicle(Module):
+class Physics(Module):
     """The parts every model shares: steering and motor limits, walls, and being placed.
 
     A model provides `move`.
     """
 
     inputs: ClassVar = {
-        "car": CarParams,
+        "car_specs": CarSpecs,
         "command": DriveCommand,
         "track": Track,
         "placement": Pose,
     }
-    outputs: ClassVar = {"true_state": CarState, "draw_vehicle": Drawing}
+    outputs: ClassVar = {"true_state": CarState, "draw_car": Drawing}
 
     class Params(ModuleParams):
         rate_hz: float = rate(100.0)
@@ -73,7 +73,7 @@ class Vehicle(Module):
         self._touched_at = -math.inf
 
     def move(
-        self, motion: Motion, steering: float, acceleration: float, car: CarParams, dt: float
+        self, motion: Motion, steering: float, acceleration: float, car: CarSpecs, dt: float
     ) -> Motion:
         """The motion `dt` seconds later."""
         raise NotImplementedError
@@ -89,7 +89,7 @@ class Vehicle(Module):
         track = inputs["track"]
         if track is None:
             return None
-        car = inputs["car"] or CarParams()
+        car = inputs["car_specs"] or CarSpecs()
         if track is not self._track:
             self._track = track
             self._stand_at(track.start)
@@ -118,7 +118,7 @@ class Vehicle(Module):
             touching=touching,
             contacts=self._contacts,
         )
-        return {"true_state": state, "draw_vehicle": _draw(state, car)}
+        return {"true_state": state, "draw_car": _draw(state, car)}
 
     def _stand_at(self, pose: Pose) -> None:
         self._motion = Motion(*pose, 0.0, 0.0, 0.0)
@@ -126,7 +126,7 @@ class Vehicle(Module):
         self._contacts = 0
         self._touched_at = -math.inf
 
-    def _advance(self, command: DriveCommand, car: CarParams, track: Track, elapsed: float) -> bool:
+    def _advance(self, command: DriveCommand, car: CarSpecs, track: Track, elapsed: float) -> bool:
         """Move through `elapsed` seconds in small steps. Returns whether a wall was touched."""
         count = math.ceil(elapsed / _SUBSTEP_S - 1e-9)
         if count == 0:
@@ -167,7 +167,7 @@ def runge_kutta(rates: Callable[[Motion], tuple[float, ...]], motion: Motion, dt
     )
 
 
-def fits(track: Track, car: CarParams, pose: Pose) -> bool:
+def fits(track: Track, car: CarSpecs, pose: Pose) -> bool:
     """Whether the car can stand there without touching a wall."""
     return not _hits(track, pose, car.outline(_OUTLINE_SPACING_M))
 
@@ -180,7 +180,7 @@ def _clip(value: float, limit: float) -> float:
     return max(-limit, min(limit, value))
 
 
-def _draw(state: CarState, car: CarParams) -> Drawing:
+def _draw(state: CarState, car: CarSpecs) -> Drawing:
     corners = car.corners()
     shapes = [Shape("area", state.pose.to_map(corners), "touching" if state.touching else "car")]
     tire, inside = 0.16 * car.wheelbase, 0.8 * car.width / 2
@@ -193,4 +193,4 @@ def _draw(state: CarState, car: CarParams) -> Drawing:
     return Drawing(tuple(shapes))
 
 
-VEHICLES = Family("vehicle", Vehicle, package=__name__)
+PHYSICS = Family("physics", Physics, package=__name__)

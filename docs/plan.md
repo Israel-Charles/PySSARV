@@ -20,7 +20,7 @@ PySSARV is a standalone Python racing stack for small-scale autonomous cars, use
 ```mermaid
 flowchart LR
     subgraph source["Simulator or car"]
-        V["Vehicle"]
+        V["Motors, steering"]
         L["LiDAR"]
         O["Speed, IMU"]
     end
@@ -43,8 +43,8 @@ Each family has one interface and a registry. An entry is picked by name in the 
 
 | Family | First entries | Room for |
 |---|---|---|
-| Simulator | Built-in | An external simulator as an optional add-on. It writes the same topics in place of the vehicle and LiDAR modules |
-| Vehicle model | Kinematic bicycle, dynamic single-track | Two-track, others |
+| Simulator | Built-in | An external simulator as an optional add-on. It writes the same topics in place of the physics and LiDAR modules |
+| Physics model | Kinematic bicycle, dynamic single-track | Two-track, others |
 | Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
@@ -72,7 +72,7 @@ Everything here works from the page while the simulation or car keeps running.
 | Switch | What carries over |
 |---|---|
 | Driver | The car keeps its pose and speed. The new driver takes over at its first valid command. If none arrives within the stale-command limit, the car stops |
-| Vehicle model | Pose, speed and steering angle |
+| Physics model | Pose, speed and steering angle |
 | Localization | The last estimated pose becomes the new starting point |
 | Odometry preset | The current pose |
 | Race line | The driver moves to the nearest point on the new line |
@@ -84,7 +84,7 @@ Everything here works from the page while the simulation or car keeps running.
 
 ## Benchmarks
 
-A benchmark runs a set of drivers over a set of tracks, vehicle models and seeds, without the page and faster than real time when the machine allows.
+A benchmark runs a set of drivers over a set of tracks, physics models and seeds, without the page and faster than real time when the machine allows.
 
 | Measured | Examples |
 |---|---|
@@ -98,7 +98,7 @@ A benchmark runs a set of drivers over a set of tracks, vehicle models and seeds
 
 The same comparison can be watched on the page while it runs.
 
-- Each entry is a car on the same map, with its own color, driver, vehicle model and settings. The cars pass through each other, so none disturbs another.
+- Each entry is a car on the same map, with its own color, driver, physics model and settings. The cars pass through each other, so none disturbs another.
 - A table shows what is being compared: the settings that differ, then lap time, gap, speed, wall contacts and compute time for each car, updated live.
 - Time can be paused, slowed down or sped up, as for a single car.
 - A finished run can be watched again in the same view, with every car starting at the same moment.
@@ -131,7 +131,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| Vehicle model | Kinematic bicycle, then dynamic single-track with tire saturation | The first is enough for low speed, and the second shows sliding at race pace | **Two-track:** models each wheel, needs more measured values |
+| Physics model | Kinematic bicycle, then dynamic single-track with tire saturation | The first is enough for low speed, and the second shows sliding at race pace | **Two-track:** models each wheel, needs more measured values |
 | LiDAR | Distance-field ray marching: 1081 beams, 270°, 40 Hz, with noise | Fast in both NumPy and numba, and matches a Hokuyo UTM-30LX-EW | **Exact grid traversal:** precise at grazing angles, slow in NumPy. **Lookup table:** fastest, uses more memory and setup time |
 | Track generator | Random closed loop from a smoothed spline | Short, and repeatable from a seed | **Voronoi-based loop:** more varied shapes, more code |
 | Opponents | Extra simulated cars, each running any driver | Reuses the driver family | **Replayed trajectories:** repeatable, but they do not react |
@@ -222,7 +222,7 @@ How often each part runs decides how well the car drives, so every rate is a par
 
 | Part | Rate | Why |
 |---|---|---|
-| Simulated vehicle | 100 Hz, in 5 ms steps inside | Smooth motion, and the tire model stays stable |
+| Physics | 100 Hz, in 5 ms steps inside | Smooth motion, and the tire model stays stable |
 | Command priority | 100 Hz | Adds at most 10 ms of delay |
 | LiDAR | 40 Hz | As the Hokuyo UTM-30LX-EW |
 | Driver | 40 Hz | Once per scan |
@@ -268,7 +268,7 @@ Each phase ends with something to run and see, plus tests. Phases 0 and 1 are bu
 | # | Phase | Done when |
 |---|---|---|
 | 0 | Packaging, runtime core, registries, live parameters, backend switch | A demo module publishes at its set rate, and is retuned and swapped while running. Tests pass on both backends, on macOS, Windows and Linux |
-| 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The vehicle model is switched and tuned while driving. An F1TENTH map loads unchanged, and a saved one follows the same format |
+| 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The physics model is switched and tuned while driving. An F1TENTH map loads unchanged, and a saved one follows the same format |
 | 2 | Reactive driving | Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
 | 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
 | 4 | Race line and following | A line is planned and followed on the true pose, with lap time shown |

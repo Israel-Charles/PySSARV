@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from pyssarv.car import CarParams
+from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
 from pyssarv.messages import CarState, Drawing, Pose, Scan, Shape
@@ -17,7 +17,7 @@ from pyssarv.sim.raycast import cast, cast_cells
 class Lidar(Module):
     """Measures the distance to the walls all around. The defaults match a Hokuyo UTM-30LX."""
 
-    inputs: ClassVar = {"car": CarParams, "true_state": CarState, "track": Track}
+    inputs: ClassVar = {"car_specs": CarSpecs, "true_state": CarState, "track": Track}
     outputs: ClassVar = {"scan": Scan, "draw_lidar": Drawing}
 
     class Params(ModuleParams):
@@ -47,7 +47,7 @@ class Lidar(Module):
         if state is None or track is None:
             return None
         p = self.params
-        forward = (inputs["car"] or CarParams()).lidar_forward
+        forward = (inputs["car_specs"] or CarSpecs()).lidar_forward
         x, y = state.pose.to_map(np.array([forward, 0.0]))
         at = Pose(float(x), float(y), state.pose.heading)
         view = math.radians(p.field_of_view)

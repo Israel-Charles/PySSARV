@@ -20,9 +20,9 @@ from pyssarv import __version__, compute, demo
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.demo.signals import SIGNALS
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
-from pyssarv.sim import VEHICLES, Simulation
+from pyssarv.sim import PHYSICS, Simulation
 
-FAMILIES = (VEHICLES, SIGNALS)
+FAMILIES = (PHYSICS, SIGNALS)
 
 
 class Settings(Params):
@@ -90,7 +90,7 @@ def _sim_options(command: argparse.ArgumentParser) -> None:
     _map_folder_option(command)
     command.add_argument("--map", help="which map to start on (default: the first)")
     command.add_argument(
-        "--vehicle", choices=VEHICLES.names(), default="single_track", help="how the car moves"
+        "--physics", choices=PHYSICS.names(), default="single_track", help="how the car moves"
     )
     command.add_argument("--port", type=int, help="overrides the setting")
     command.add_argument(
@@ -153,7 +153,7 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     maps = MapFolder(args.maps)
     chosen = args.map or next(iter(maps.names()), None)
     sim = Simulation(
-        maps.load(chosen) if chosen else None, store=store, maps=args.maps, vehicle=args.vehicle
+        maps.load(chosen) if chosen else None, store=store, maps=args.maps, physics=args.physics
     )
     keys = load_keys(args.config) if args.share else None
     computer = socket.gethostname().removesuffix(".local")

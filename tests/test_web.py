@@ -170,7 +170,7 @@ def test_the_page_gets_everything_it_draws(serve):
     page = serve()()
     setup = page.wait("setup")
     assert (setup["name"], setup["role"]) == ("blue car", "control")
-    assert set(setup["families"]["vehicle"]) == {"kinematic", "single_track"}
+    assert set(setup["families"]["physics"]) == {"kinematic", "single_track"}
     track = page.wait("track")
     assert bytes(track["image"][:4]) == b"\x89PNG"
     assert track["width"] * track["resolution"] > 5
@@ -178,9 +178,9 @@ def test_the_page_gets_everything_it_draws(serve):
     assert frame["layers"]["lidar"][0]["points"].size > 1000
     status = page.wait("status", lambda status: status["modules"][2]["steps"] > 20)
     assert [module["slot"] for module in status["modules"]] == [
-        "car",
+        "car_specs",
         "control",
-        "vehicle",
+        "physics",
         "lidar",
     ]
     assert status["modules"][2]["starts"].size > 5
@@ -191,9 +191,9 @@ def test_driving_tuning_and_switching_from_the_page(serve):
     page = serve()()
     page.drive_until(lambda state: state and state["speed"] > 0.8)
     assert page.ask("tune", slot="control", values={"forward_speed": 1.5}) is None
-    assert page.ask("switch", slot="vehicle", entry="kinematic") is None
+    assert page.ask("switch", slot="physics", entry="kinematic") is None
     page.drive_until(lambda state: abs(state["speed"] - 1.5) < 0.1)
-    page.wait("status", lambda status: status["slots"]["vehicle"]["entry"] == "kinematic")
+    page.wait("status", lambda status: status["slots"]["physics"]["entry"] == "kinematic")
     assert "less than or equal to 20" in page.ask(
         "tune", slot="control", values={"forward_speed": 1000}
     )
@@ -274,7 +274,7 @@ def test_nonsense_does_not_break_the_link(serve):
     for text in ("[]", "{}", "no", '{"type":"drive"}', '{"type":"call"}', '{"type":"ping"}'):
         page.link.send(text)
     page.drive(float("nan"))
-    page.link.send('{"type":"call","id":5,"do":"tune","with":{"slot":"car","values":7}}')
+    page.link.send('{"type":"call","id":5,"do":"tune","with":{"slot":"car_specs","values":7}}')
     assert page.wait("reply", lambda reply: reply["id"] == 5)["error"]
     assert page.ask("reset") is None
 

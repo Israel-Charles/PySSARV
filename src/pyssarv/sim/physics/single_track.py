@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from pyssarv.car import CarParams
+from pyssarv.car_specs import CarSpecs
 from pyssarv.core import param
-from pyssarv.sim.vehicles import VEHICLES, Motion, Vehicle, runge_kutta
+from pyssarv.sim.physics import PHYSICS, Motion, Physics, runge_kutta
 
 _GRAVITY = 9.81
 _SHAPE = 1.4  # how the tire force levels off with slip, and then drops
@@ -14,8 +14,8 @@ _ROLLING_BELOW, _SLIPPING_ABOVE = 0.5, 1.5  # m/s, blended in between
 _SETTLE_S = 0.03
 
 
-@VEHICLES.register("single_track")
-class SingleTrack(Vehicle):
+@PHYSICS.register("single_track")
+class SingleTrack(Physics):
     """Slides when it corners, brakes or accelerates harder than its tires can hold.
 
     Each axle is one tire. Its sideways force grows with the slip angle, then levels off at the
@@ -25,7 +25,7 @@ class SingleTrack(Vehicle):
     Slip angles mean nothing at a standstill, so the wheels roll without slip at walking pace.
     """
 
-    class Params(Vehicle.Params):
+    class Params(Physics.Params):
         grip: float = param(
             0.9, min=0.1, max=2.0, step=0.05, help="Friction between tire and floor. 0.3 is icy."
         )
@@ -47,7 +47,7 @@ class SingleTrack(Vehicle):
         )
 
     def move(
-        self, motion: Motion, steering: float, acceleration: float, car: CarParams, dt: float
+        self, motion: Motion, steering: float, acceleration: float, car: CarSpecs, dt: float
     ) -> Motion:
         p = self.params
         to_rear = p.weight_forward * car.wheelbase  # from the center of mass

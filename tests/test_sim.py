@@ -5,17 +5,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from pyssarv.car import CarParams
+from pyssarv.car_specs import CarSpecs
 from pyssarv.control import Control
 from pyssarv.core import Inputs, ModuleParams
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
 from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
-from pyssarv.sim import VEHICLES, Lidar, Simulation
+from pyssarv.sim import PHYSICS, Lidar, Simulation
+from pyssarv.sim.physics import Motion
 from pyssarv.sim.raycast import cast
-from pyssarv.sim.vehicles import Motion
 
 MAPS = Path(__file__).parents[1] / "maps"
-CAR = CarParams()
+CAR = CarSpecs()
 
 
 def room(width=20.0, height=20.0, resolution=0.05, heading=0.0):
@@ -74,7 +74,9 @@ def state_at(pose):
 
 def test_a_scan_starts_at_the_lidar_and_covers_its_field_of_view(backend):
     lidar = Lidar(Lidar.Params(noise=0.0, beams=271))
-    inputs = Inputs.of(car=CAR, true_state=state_at(Pose(5.0, 8.0, math.pi / 2)), track=room())
+    inputs = Inputs.of(
+        car_specs=CAR, true_state=state_at(Pose(5.0, 8.0, math.pi / 2)), track=room()
+    )
     written = lidar.step(inputs, 0.0)
     scan = written["scan"]
     edge = math.radians(135)
@@ -87,7 +89,7 @@ def test_a_scan_starts_at_the_lidar_and_covers_its_field_of_view(backend):
 
 
 def test_noise_repeats_with_the_seed(backend):
-    inputs = Inputs.of(car=CAR, true_state=state_at(Pose(5.0, 8.0, 0.0)), track=room())
+    inputs = Inputs.of(car_specs=CAR, true_state=state_at(Pose(5.0, 8.0, 0.0)), track=room())
 
     def scan(seed, noise=0.05):
         return Lidar(Lidar.Params(seed=seed, noise=noise)).step(inputs, 0.0)["scan"].ranges
@@ -97,21 +99,21 @@ def test_noise_repeats_with_the_seed(backend):
     assert np.std(scan(1) - scan(1, noise=0.0)) == pytest.approx(0.05, rel=0.1)
 
 
-# Vehicle models
+# Physics models
 
 
 def settle(name, speed, steering, seconds=3.0, **params):
     """Drive with fixed steering until nothing changes, and return the motion."""
-    vehicle = VEHICLES.create(name)
-    vehicle.params = vehicle.params.changed(params)
+    model = PHYSICS.create(name)
+    model.params = model.params.changed(params)
     motion = Motion(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     for _ in range(round(seconds / 0.005)):
         push = max(-8.0, min(5.0, 8.0 * (speed - motion.forward)))
-        motion = vehicle.move(motion, steering, push, CAR, 0.005)
+        motion = model.move(motion, steering, push, CAR, 0.005)
     return motion
 
 
-@pytest.mark.parametrize("name", VEHICLES.names())
+@pytest.mark.parametrize("name", PHYSICS.names())
 @pytest.mark.parametrize("speed", [1.0, -1.0])
 def test_every_model_turns_the_circle_its_wheelbase_gives_when_slow(name, speed):
     motion = settle(name, speed, 0.3)
@@ -119,7 +121,7 @@ def test_every_model_turns_the_circle_its_wheelbase_gives_when_slow(name, speed)
     assert motion.forward / motion.yaw_rate == pytest.approx(radius, rel=0.06)
 
 
-@pytest.mark.parametrize("name", VEHICLES.names())
+@pytest.mark.parametrize("name", PHYSICS.names())
 def test_every_model_goes_straight_and_stands_still(name):
     motion = settle(name, 4.0, 0.0)
     assert (motion.forward, motion.y, motion.heading) == pytest.approx((4.0, 0.0, 0.0), abs=1e-3)
@@ -141,7 +143,12 @@ def test_tires_limit_cornering_to_their_grip(grip):
 
 
 def command(control=None, now=0.0, age=0.0, **inputs):
-    everything = {"car": CAR, "hold": False, "gamepad": ManualInput(), "keyboard": ManualInput()}
+    everything = {
+        "car_specs": CAR,
+        "hold": False,
+        "gamepad": ManualInput(),
+        "keyboard": ManualInput(),
+    }
     given = Inputs.of(now - age, **(everything | inputs))
     given._now = now
     written = (control or Control()).step(given, now)
@@ -174,9 +181,9 @@ def test_holding_stops_the_car_whoever_drives():
 # Everything together
 
 
-@pytest.fixture(params=VEHICLES.names())
+@pytest.fixture(params=PHYSICS.names())
 def sim(request, tmp_path):
-    simulation = Simulation(room(), maps=tmp_path, vehicle=request.param)
+    simulation = Simulation(room(), maps=tmp_path, physics=request.param)
     simulation.place(Pose(3.0, 10.0, 0.0))
     simulation.runtime.advance(0.05)
     return simulation
@@ -205,10 +212,10 @@ def test_a_wall_stops_the_car_and_it_can_reverse_away(sim):
 
 def test_the_model_changes_while_driving(sim):
     before = drive(sim, 1.5, throttle=1.0)
-    other = next(name for name in VEHICLES.names() if name != sim.runtime.slots["vehicle"].entry)
-    sim.runtime.slots["vehicle"].switch(other)
+    other = next(name for name in PHYSICS.names() if name != sim.runtime.slots["physics"].entry)
+    sim.runtime.slots["physics"].switch(other)
     after = drive(sim, 0.05, throttle=1.0)
-    assert sim.runtime.slots["vehicle"].entry == other
+    assert sim.runtime.slots["physics"].entry == other
     assert after.speed == pytest.approx(before.speed, abs=0.1)
     assert 0.0 < after.pose.x - before.pose.x < 0.3
 
@@ -261,7 +268,7 @@ def test_a_change_shows_while_time_is_frozen(sim):
 
 def test_the_same_inputs_give_the_same_run(backend):
     def run():
-        sim = Simulation(generate(TrackOptions(seed=2)), vehicle="single_track")
+        sim = Simulation(generate(TrackOptions(seed=2)), physics="single_track")
         drive(sim, 2.0, throttle=1.0, steering=0.2)
         return sim.state, sim.runtime.read("scan").value.ranges
 

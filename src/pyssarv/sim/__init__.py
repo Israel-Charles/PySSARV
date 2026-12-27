@@ -8,16 +8,16 @@ from pathlib import Path
 
 import numpy as np
 
-from pyssarv.car import Car, CarParams
+from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.control import PRIORITY, Control
 from pyssarv.core import ConfigStore, Runtime
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
 from pyssarv.messages import CarState, ManualInput, Pose
 from pyssarv.sim.lidar import Lidar
+from pyssarv.sim.physics import PHYSICS, fits
 from pyssarv.sim.raycast import cast
-from pyssarv.sim.vehicles import VEHICLES, fits
 
-__all__ = ["VEHICLES", "Lidar", "Simulation"]
+__all__ = ["PHYSICS", "Lidar", "Simulation"]
 
 _LONGEST_START_LINE_M = 20.0
 
@@ -33,13 +33,13 @@ class Simulation:
         track: Track | None = None,
         store: ConfigStore | None = None,
         maps: str | Path | None = None,
-        vehicle: str = "single_track",
+        physics: str = "single_track",
     ) -> None:
         self.maps = MapFolder(maps) if maps is not None else None
         self.runtime = Runtime(store)
-        self.runtime.add("car", Car)
+        self.runtime.add("car_specs", CarSpecsModule)
         self.runtime.add("control", Control)
-        self.runtime.add("vehicle", VEHICLES, vehicle)
+        self.runtime.add("physics", PHYSICS, physics)
         self.runtime.add("lidar", Lidar)
         self._lock = threading.RLock()
         self.use_track(track or generate())
@@ -49,8 +49,8 @@ class Simulation:
         return self._track
 
     @property
-    def car(self) -> CarParams:
-        return self.runtime.slots["car"].params
+    def car_specs(self) -> CarSpecs:
+        return self.runtime.slots["car_specs"].params
 
     @property
     def state(self) -> CarState | None:
@@ -83,7 +83,7 @@ class Simulation:
     def place(self, pose: Pose) -> None:
         """Put the car somewhere, standing still."""
         with self._lock:
-            if not fits(self._track, self.car, pose):
+            if not fits(self._track, self.car_specs, pose):
                 raise MapError("the car does not fit there")
             self.runtime.publish("placement", pose)
             self._show()
@@ -91,7 +91,7 @@ class Simulation:
     def reset(self) -> None:
         """Put the car back at the start."""
         with self._lock:
-            # A new object each time, since the vehicle reacts to a placement it has not seen.
+            # A new object each time, since the physics reacts to a placement it has not seen.
             self.runtime.publish("placement", Pose(*self._track.start))
             self._show()
 
@@ -130,4 +130,4 @@ class Simulation:
     def _show(self) -> None:
         """Let a change be seen while time is frozen."""
         if self.runtime.speed == 0.0:
-            self.runtime.refresh("vehicle", "lidar")
+            self.runtime.refresh("physics", "lidar")

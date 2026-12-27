@@ -40,6 +40,6 @@ ruff check . && ruff format .
 
 ## Documentation
 
-- [Simulator](docs/simulator.md): the page, maps, vehicle models, and access from other devices
+- [Simulator](docs/simulator.md): the page, maps, physics models, and access from other devices
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part

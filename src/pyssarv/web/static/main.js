@@ -189,7 +189,7 @@ function showSlot(name, slot) {
     if (card) card.element.replaceWith(fresh.element);
     else $("panel-tune").append(fresh.element);
     cards.set(name, card = fresh);
-    card.element.open = card.element.open || name === "vehicle";
+    card.element.open = card.element.open || name === "physics";
   }
   card.controls.show(slot.values);
   card.fields.disabled = !inControl();

@@ -2,7 +2,7 @@
 
 A simulated car with a LiDAR, driven and tuned from the browser. The Python examples run in order, as one script.
 
-**Contents:** [Start](#start) · [The page](#the-page) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Vehicle models](#vehicle-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
+**Contents:** [Start](#start) · [The page](#the-page) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
 
 ---
 
@@ -10,18 +10,18 @@ A simulated car with a LiDAR, driven and tuned from the browser. The Python exam
 
 ```sh
 pyssarv sim                                  # the first map in maps/, or a generated track
-pyssarv sim --map ICRA_2025 --vehicle kinematic
+pyssarv sim --map ICRA_2025 --physics kinematic
 pyssarv sim --share                          # let other devices open the page
 ```
 
 ```mermaid
 flowchart LR
     P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
-    C -- command --> V["vehicle, 100 Hz"]
+    C -- command --> V["physics, 100 Hz"]
     V -- true_state --> L["lidar, 40 Hz"]
     M["Map"] -- track --> V
     M -- track --> L
-    K["car, 10 Hz"] -- "size and limits" --> C
+    K["car_specs, 10 Hz"] -- "size and limits" --> C
     K --> V
     K --> L
 ```
@@ -37,7 +37,7 @@ Each box is a [module](core.md), and each arrow is a topic.
 | Timing | How often each module runs, and how well it keeps up |
 | Drive | Keys, gamepad, and the pages that are open |
 | Map tab | Load or generate a track, place the car, move the start, show or hide layers |
-| Tune | Every parameter of every module, and the vehicle model. Changes apply at once |
+| Tune | Every parameter of every module, and the physics model. Changes apply at once |
 | Topics | What the modules send each other, and how often |
 
 - Point at a column heading, a parameter name or a button to see what it means.
@@ -122,7 +122,7 @@ pyssarv generate-map --seed 7 --length 80 --bends 0.9
 - Without a start line, the car starts in the widest place. To set one, put the car there and press **Start here**.
 - The same seed and options always give the same track.
 
-## Vehicle models
+## Physics models
 
 | Model | Behavior | Use it for |
 |---|---|---|
@@ -131,7 +131,7 @@ pyssarv generate-map --seed 7 --length 80 --bends 0.9
 
 To feel the difference, take a corner fast with each, or lower `grip` while driving. The side slip readout shows the slide.
 
-To add a model, put a file in `src/pyssarv/sim/vehicles/` with a class that has a `move` method. The base class takes care of steering, motor limits and walls. [kinematic.py](../src/pyssarv/sim/vehicles/kinematic.py) is a short one to start from.
+To add a model, put a file in `src/pyssarv/sim/physics/` with a class that has a `move` method. The base class takes care of steering, motor limits and walls. [kinematic.py](../src/pyssarv/sim/physics/kinematic.py) is a short one to start from.
 
 ## Use it from Python
 
@@ -142,7 +142,7 @@ from pyssarv.maps import TrackOptions, generate
 from pyssarv.messages import ManualInput
 from pyssarv.sim import Simulation
 
-sim = Simulation(generate(TrackOptions(seed=7)), vehicle="kinematic")
+sim = Simulation(generate(TrackOptions(seed=7)), physics="kinematic")
 for _ in range(20):
     sim.drive("keyboard", ManualInput(throttle=0.5, steering=0.0, active=True))
     sim.runtime.advance(0.05)
