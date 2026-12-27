@@ -1,0 +1,350 @@
+import { Input } from "./input.js";
+import { Link } from "./link.js";
+import { MapView } from "./map.js";
+import { ParamControls } from "./params.js";
+import { explain } from "./tips.js";
+import { TimingTable, TopicTable, fixed } from "./timing.js";
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, properties = {}, ...children) => {
+  const element = Object.assign(document.createElement(tag), properties);
+  element.append(...children);
+  return element;
+};
+
+let setup = null;
+let status = null;
+let held = false;
+let placing = false;
+const cards = new Map();
+
+const view = new MapView($("map"), {
+  follow: (following) => $("follow").setAttribute("aria-pressed", following),
+  layers: showLayers,
+  place: (x, y, heading) => {
+    setPlacing(false);
+    ask("place", { x, y, heading });
+  },
+});
+const timing = new TimingTable($("timing-rows"));
+const topics = new TopicTable($("topic-rows"));
+
+const link = new Link({
+  state: (text) => {
+    $("link-state").textContent = text;
+    document.body.classList.toggle("offline", text !== "");
+  },
+  refused: () => $("ask-key").showModal(),
+  setup: begin,
+  track: (track) => view.setTrack(track),
+  frame: showFrame,
+  status: showStatus,
+});
+
+const input = new Input({
+  drive: (source, throttle, steering, active) => {
+    if (inControl()) link.drive(source, throttle, steering, active);
+    else if (active) hint("Someone else is in control. Press Take control to drive.");
+  },
+  stop: () => ask("hold", { held: true }),
+  gamepad: (text) => { if ($("gamepad").textContent !== text) $("gamepad").textContent = text; },
+  keys: {
+    KeyR: () => ask("reset"),
+    KeyP: togglePause,
+    KeyF: () => view.follow(!view.following),
+    Escape: () => setPlacing(false),
+  },
+});
+
+// Asking for things
+
+async function ask(action, details) {
+  try {
+    await link.call(action, details);
+    return true;
+  } catch (error) {
+    problem(error.message);
+    return false;
+  }
+}
+
+function inControl() {
+  return setup !== null && status?.driver === setup.you;
+}
+
+function togglePause() {
+  ask("speed", { value: status?.speed === 0 ? Number($("speed").value) : 0 });
+}
+
+function setPlacing(on) {
+  placing = on;
+  $("place").setAttribute("aria-pressed", on);
+  view.startPlacing(on);
+  hint(on ? "Press where the car goes, and drag to where it faces. Esc cancels." : "");
+}
+
+// Showing what comes in
+
+function begin(message) {
+  setup = message;
+  link.on.state("");
+  $("car-name").textContent = message.name;
+  document.title = `${message.name} - PySSARV`;
+  explain($("page-rate"), `PySSARV ${message.version}`);
+  cards.clear();
+  $("panel-tune").replaceChildren();
+  trackOptions = new ParamControls($("track-options"), message.track_options, () => {});
+}
+
+let trackOptions = null;
+let frames = 0, countedAt = performance.now();
+
+function showFrame(frame) {
+  frames++;
+  view.update(frame);
+  $("clock").textContent = `${fixed(frame.now, 1)} s`;
+  held = frame.control?.held ?? false;
+  $("stop").textContent = held ? "Release" : "Stop";
+  $("stop").classList.toggle("held", held);
+  const source = frame.control?.source ?? "none";
+  $("source").textContent = held ? "held still" : source === "none" ? "nobody" : source;
+  const state = frame.state;
+  if (!state) return;
+  $("car-speed").textContent = fixed(state.speed, 1);
+  $("slip").textContent = fixed(Math.abs(state.side_speed), 1);
+  const angle = (state.steering * 180) / Math.PI;
+  $("steering").textContent = fixed(Math.abs(angle), 0);
+  $("wheel").style.rotate = `${-angle}deg`;
+  $("contacts").textContent = state.contacts;
+  $("contacts").classList.toggle("touching", state.touching);
+}
+
+function showStatus(message) {
+  status = message;
+  const mine = inControl(), driver = status.visitors.find((one) => one.id === status.driver);
+  document.body.classList.toggle("watching", !mine);
+  for (const control of document.querySelectorAll(".needs-control")) control.disabled = !mine;
+  $("take-control").hidden = mine || setup.role !== "control";
+  $("stop").disabled = setup.role !== "control" || (held && !mine);
+  $("who").textContent = mine ? "You are in control" : driver ? `${driver.name} is in control` : "Nobody is in control";
+  if (mine && !placing) hint("");
+
+  const frozen = status.speed === 0;
+  $("pause").textContent = frozen ? "Resume" : "Pause";
+  if (!frozen && document.activeElement !== $("speed")) $("speed").value = String(status.speed);
+  timing.update(status);
+  topics.update(status);
+  $("timeline-length").textContent = 1000 * status.timeline_s;
+  countFrames();
+  $("backend").textContent = `Heavy math runs on ${status.backend}.`;
+
+  for (const [name, slot] of Object.entries(status.slots)) showSlot(name, slot);
+  for (const module of status.modules) showFailure(module);
+  showMaps();
+  $("visitors").replaceChildren(...status.visitors.map((one) => make("li", {},
+    `${one.name}${one.id === setup.you ? " (this page)" : ""}`,
+    make("small", { textContent: one.id === status.driver ? " in control" : one.role === "watch" ? " can only watch" : "" }))));
+}
+
+function countFrames() {
+  const passed = (performance.now() - countedAt) / 1000;
+  if (passed < 1) return;
+  const delay = link.delay === null ? "" : `, ${fixed(link.delay, 0)} ms there and back`;
+  $("page-rate").textContent = `This page: ${fixed(frames / passed, 0)} frames per second${delay}.`;
+  frames = 0;
+  countedAt = performance.now();
+}
+
+let shownMaps = "";
+
+function showMaps() {
+  $("map-name").textContent = status.map;
+  const wanted = status.maps.join("\n");
+  if (wanted !== shownMaps || !$("maps").options.length) {
+    const chosen = $("maps").value || status.map;
+    $("maps").replaceChildren(...status.maps.map((name) => new Option(name)));
+    $("maps").value = status.maps.includes(chosen) ? chosen : status.maps[0] ?? "";
+    shownMaps = wanted;
+  }
+  if (!status.maps.length) $("load-map").disabled = true;
+}
+
+function showLayers() {
+  $("layers").replaceChildren(...[...view.layers].map(([name, layer]) => {
+    const box = make("input", { type: "checkbox", checked: layer.shown });
+    box.addEventListener("change", () => {
+      layer.shown = box.checked;
+      view.redraw();
+    });
+    return make("li", {}, make("label", {}, box, ` ${view.label(name)}`));
+  }));
+}
+
+// A card per module, rebuilt when another entry takes its place
+
+function showSlot(name, slot) {
+  let card = cards.get(name);
+  if (card?.entry !== slot.entry) {
+    const fresh = buildCard(name, slot);
+    if (card) card.element.replaceWith(fresh.element);
+    else $("panel-tune").append(fresh.element);
+    cards.set(name, card = fresh);
+    card.element.open = card.element.open || name === "vehicle";
+  }
+  card.controls.show(slot.values);
+  card.fields.disabled = !inControl();
+  const presets = slot.presets.join("\n");
+  if (presets !== card.shownPresets) {
+    card.presets.replaceChildren(new Option("Saved values", ""), ...slot.presets.map((one) => new Option(one)));
+    card.shownPresets = presets;
+  }
+}
+
+function buildCard(name, slot) {
+  const entries = setup.families[slot.family];
+  const about = make("p", { className: "note", textContent: entries[slot.entry].about });
+  const params = make("div", { className: "params" });
+  const controls = new ParamControls(params, entries[slot.entry].params, (param, value) => tune(name, param, value));
+  const fields = make("fieldset");
+  if (Object.keys(entries).length > 1) {
+    const choose = make("select");
+    choose.append(...Object.keys(entries).map((entry) => new Option(entry.replaceAll("_", " "), entry)));
+    choose.value = slot.entry;
+    choose.addEventListener("change", () => {
+      ask("switch", { slot: name, entry: choose.value });
+      choose.blur();
+    });
+    fields.append(make("label", { className: "row" }, "Model ", choose));
+  }
+  const failure = make("p", { className: "failure", hidden: true });
+  const restart = make("button", { type: "button", textContent: "Restart" });
+  restart.addEventListener("click", () => ask("switch", { slot: name, entry: slot.entry }));
+  const presets = make("select", { ariaLabel: `Values to load for ${name}` });
+  const load = make("button", { type: "button", textContent: "Load" });
+  load.addEventListener("click", () => ask("load", { slot: name, preset: presets.value || null }));
+  const save = make("button", { type: "button", textContent: "Save" });
+  explain(save, "Write these values to the config folder");
+  save.addEventListener("click", () => ask("save", { slot: name }));
+  const saveAs = make("button", { type: "button", textContent: "Save as preset" });
+  saveAs.addEventListener("click", () => {
+    const preset = prompt(`Name for this set of ${name} values`);
+    if (preset) ask("save", { slot: name, preset });
+  });
+  fields.append(about, params, make("div", { className: "row" }, save, saveAs), make("div", { className: "row" }, presets, load));
+  const element = make("details", {}, make("summary", { textContent: name }), make("div", { className: "failure-row" }, failure), fields);
+  const was = cards.get(name);
+  if (was) element.open = was.element.open;
+  return { entry: slot.entry, element, controls, fields, presets, failure, restart, shownPresets: null };
+}
+
+// Sliders move faster than changes need to be sent.
+const waiting = new Map();
+
+function tune(slot, param, value) {
+  if (!waiting.has(slot)) {
+    waiting.set(slot, {});
+    setTimeout(() => {
+      const values = waiting.get(slot);
+      waiting.delete(slot);
+      ask("tune", { slot, values });
+    }, 40);
+  }
+  waiting.get(slot)[param] = value;
+}
+
+function showFailure(module) {
+  const card = cards.get(module.slot);
+  if (!card) return;
+  const failed = module.state === "failed";
+  if (failed === !card.failure.hidden && !failed) return;
+  card.failure.hidden = !failed;
+  card.failure.textContent = failed ? `Stopped after an error. ${module.error}` : "";
+  if (failed) card.failure.after(card.restart);
+  else card.restart.remove();
+  if (failed) card.element.open = true;
+}
+
+// Messages over the map
+
+function hint(text) {
+  $("hint").textContent = text;
+  $("hint").hidden = !text;
+}
+
+function problem(text) {
+  const note = make("p", { textContent: text });
+  $("problems").append(note);
+  setTimeout(() => note.remove(), 5000);
+}
+
+// Buttons
+
+$("take-control").addEventListener("click", () => ask("take_control"));
+$("stop").addEventListener("click", () => ask("hold", { held: !held }));
+$("pause").addEventListener("click", togglePause);
+$("speed").addEventListener("change", () => {
+  ask("speed", { value: Number($("speed").value) });
+  $("speed").blur();
+});
+$("follow").addEventListener("click", () => view.follow(!view.following));
+$("whole").addEventListener("click", () => view.showAll());
+$("zoom-in").addEventListener("click", () => view.zoom(1.4));
+$("zoom-out").addEventListener("click", () => view.zoom(1 / 1.4));
+$("load-map").addEventListener("click", () => ask("load_map", { name: $("maps").value }));
+$("reset").addEventListener("click", () => ask("reset"));
+$("start-here").addEventListener("click", () => ask("start_here"));
+$("place").addEventListener("click", () => setPlacing(!placing));
+$("generate").addEventListener("submit", (event) => {
+  event.preventDefault();
+  generate();
+});
+$("track-name").addEventListener("input", ({ target }) => {
+  target.setCustomValidity(target.validity.patternMismatch ? "Use letters, digits, _ and -, starting with a letter or digit." : "");
+});
+$("next-seed").addEventListener("click", () => {
+  trackOptions.show({ seed: trackOptions.values().seed + 1 });
+  generate();
+});
+
+async function generate() {
+  const options = trackOptions.values();
+  const saveAs = $("track-name").value.trim() || null;
+  if (await ask("generate_map", { options, save_as: saveAs })) $("track-name").value = "";
+}
+
+const tabs = [...document.querySelectorAll("[role=tab]")];
+const openTab = (tab) => {
+  for (const one of tabs) {
+    one.setAttribute("aria-selected", one === tab);
+    one.tabIndex = one === tab ? 0 : -1;
+    $(one.getAttribute("aria-controls")).hidden = one !== tab;
+  }
+};
+for (const [i, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => openTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    openTab(next);
+    next.focus();
+  });
+}
+
+// The key comes in the link's fragment, which browsers do not send to servers or keep in logs.
+
+$("ask-key").addEventListener("close", () => {
+  if ($("key").value) open($("key").value.trim());
+});
+
+function open(text) {
+  const key = text.includes("#key=") ? text.split("#key=")[1] : text;
+  localStorage.setItem("key", key);
+  link.open(key);
+}
+
+showLayers();
+openTab(tabs[0]);
+const given = new URLSearchParams(location.hash.slice(1)).get("key");
+if (given) history.replaceState(null, "", location.pathname);
+open(given ?? localStorage.getItem("key") ?? "");

@@ -260,6 +260,64 @@ def test_waiting_for_a_slow_module_to_stop_does_not_make_the_others_late(runtime
     assert np.diff(counter.times[before:]) == pytest.approx(0.01)
 
 
+def test_time_can_speed_up_and_slow_down(runtime):
+    with runtime:
+        for speed in (4.0, 0.25):
+            runtime.set_speed(speed)
+            before, began = runtime.now, time.perf_counter()
+            time.sleep(0.5)
+            passed = time.perf_counter() - began
+            assert runtime.now - before == pytest.approx(speed * passed, rel=0.1)
+        counter = status(runtime, "counter")
+        assert counter.steps + counter.skipped == pytest.approx(runtime.now * 100, rel=0.2)
+    with pytest.raises(ValueError, match="speed must be 0 to"):
+        runtime.set_speed(-1.0)
+
+
+def test_frozen_time_takes_changes_and_steps_only_when_asked(runtime):
+    counter = runtime.slots["counter"]
+    with runtime:
+        wait_for(lambda: runtime.read("count"))
+        runtime.set_speed(0.0)
+        time.sleep(0.05)
+        now, count = runtime.now, runtime.read("count").value
+        counter.tune(by=5)
+        wait_for(lambda: counter.params.by == 5)
+        assert (runtime.now, runtime.read("count").value) == (now, count)
+        runtime.refresh("counter", "reader")
+        assert (runtime.now, runtime.read("count").value) == (now, count + 5)
+        assert runtime.read("seen").value[-1][1] == count + 5
+        runtime.set_speed(1.0)
+        wait_for(lambda: runtime.read("count").value > count + 5)
+
+
+def test_the_app_can_write_a_topic(runtime):
+    runtime.publish("wind", 3.0)
+    runtime.publish("wind", 4.0)
+    assert runtime.read("wind").value == 4.0
+    assert runtime.read("wind").count == 2
+    with pytest.raises(WiringError, match="'counter' already does"):
+        runtime.publish("count", 1)
+
+
+def test_the_timeline_and_load_show_where_time_goes():
+    class Busy(Module):
+        def step(self, inputs, now):
+            end = time.perf_counter() + 0.01
+            while time.perf_counter() < end:
+                pass
+
+    runtime = Runtime()
+    runtime.add("busy", Busy)
+    with runtime:
+        time.sleep(0.5)
+        steps = runtime.timeline(0.2)["busy"]
+        assert 3 <= len(steps) <= 11
+        assert all(taken >= 0.01 for _, taken in steps)
+        assert steps == sorted(steps)
+        assert 0.3 < status(runtime, "busy").load < 0.9
+
+
 def test_many_threads_can_tune_one_module(runtime):
     counter = runtime.slots["counter"]
 

@@ -2,7 +2,7 @@
 
 PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, simulation first and the real car later.
 
-**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Safety rules](#safety-rules) · [Build order](#build-order)
+**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Build order](#build-order)
 
 ---
 
@@ -43,15 +43,17 @@ Each family has one interface and a registry. An entry is picked by name in the 
 
 | Family | First entries | Room for |
 |---|---|---|
-| Simulator | Built-in | An external simulator as an optional add-on |
+| Simulator | Built-in | An external simulator as an optional add-on. It writes the same topics in place of the vehicle and LiDAR modules |
 | Vehicle model | Kinematic bicycle, dynamic single-track | Two-track, others |
 | Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
-| Driver: hybrid | Race line plus reactive avoidance | Learned corrections on a classical driver |
+| Driver: hybrid | Race line plus reactive avoidance, several race lines | Learned corrections on a classical driver |
 | Odometry | Sensored and sensorless presets | EKF |
 | Localization | Particle filter, scan matching | Others |
 | Mapping | Scan matching with a pose graph | Others |
+
+The driver with several race lines follows a main one. When something blocks it, the driver moves to the best clear alternative, and returns once the main line is free.
 
 A driver declares what it needs: LiDAR, map, race line, pose, or model file. The page only offers drivers whose needs are met.
 
@@ -92,6 +94,17 @@ A benchmark runs a set of drivers over a set of tracks, vehicle models and seeds
 | Position | Localization error against the true pose |
 | Cost | Compute time per step |
 
+### Live comparison
+
+The same comparison can be watched on the page while it runs.
+
+- Each entry is a car on the same map, with its own color, driver, vehicle model and settings. The cars pass through each other, so none disturbs another.
+- A table shows what is being compared: the settings that differ, then lap time, gap, speed, wall contacts and compute time for each car, updated live.
+- Time can be paused, slowed down or sped up, as for a single car.
+- A finished run can be watched again in the same view, with every car starting at the same moment.
+
+### Results
+
 Results are saved with the settings, seed, package version and machine used, so a run can be repeated. The page compares runs side by side. Lap results are comparable across machines; compute times are not.
 
 ## Options per part
@@ -110,7 +123,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| Server | FastAPI with a WebSocket: binary scans, JSON state | Pushes data as it arrives, and gives a documented HTTP API | **HTTP polling:** simpler, more requests and delay. **aiohttp:** lighter, less built in |
+| Server | Starlette with one WebSocket: binary scans, JSON state | Pushes data as it arrives. One connection means one place to check who may do what | **FastAPI:** adds a documented HTTP API and more dependencies. **HTTP polling:** simpler, more requests and delay |
 | Page | Plain JavaScript modules and a canvas map | No build step, and it ships inside the Python package | **WebGL renderer:** faster with many points, more code |
 | Map drawing | Modules publish shapes in named layers | A new module appears on the map without changing the page | **Drawing code per module:** more control, page changes every time |
 
@@ -118,7 +131,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| Vehicle model | Kinematic bicycle, then dynamic single-track with tyre saturation | The first is enough for low speed, and the second shows sliding at race pace | **Two-track:** models each wheel, needs more measured values |
+| Vehicle model | Kinematic bicycle, then dynamic single-track with tire saturation | The first is enough for low speed, and the second shows sliding at race pace | **Two-track:** models each wheel, needs more measured values |
 | LiDAR | Distance-field ray marching: 1081 beams, 270°, 40 Hz, with noise | Fast in both NumPy and numba, and matches a Hokuyo UTM-30LX-EW | **Exact grid traversal:** precise at grazing angles, slow in NumPy. **Lookup table:** fastest, uses more memory and setup time |
 | Track generator | Random closed loop from a smoothed spline | Short, and repeatable from a seed | **Voronoi-based loop:** more varied shapes, more code |
 | Opponents | Extra simulated cars, each running any driver | Reuses the driver family | **Replayed trajectories:** repeatable, but they do not react |
@@ -130,7 +143,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 | Reactive | Follow-the-gap, then disparity extender | Needs only LiDAR, so it can drive before maps or localization exist | **Potential field:** smoother, harder to tune |
 | Race line | Minimum curvature with SciPy bounded least squares, plus a friction-limited speed profile | No extra dependency | **OSQP or Clarabel:** faster solvers with hard limits. **Minimum time with CasADi:** quicker laps, heavier and slower to plan |
 | Line following | Pure pursuit, then Stanley | Few parameters, well understood | **LQR:** smoother at speed, needs a model. **PD with feedforward:** simple, more tuning |
-| Overtaking | Frenet path sampling | Works with any race line and is easy to inspect | **Shifting the race line with a spline:** cheaper, fewer choices |
+| Overtaking | Frenet path sampling | Works with any race line and is easy to inspect | **Switching between planned race lines:** each line is already optimized, but there are only a few. **Shifting the race line with a spline:** cheaper, fewer choices |
 | MPC | Linear time-varying MPC with OSQP | Quick, predictable solves | **CasADi nonlinear MPC:** more accurate, slower. **MPPI:** no solver and easy to extend, needs many rollouts |
 | Learned policies | Run with ONNX Runtime, train elsewhere through a Gymnasium wrapper around the simulator | Keeps training libraries out of the install | **PyTorch in the stack:** trains and runs in one place, large and not available everywhere |
 
@@ -150,6 +163,8 @@ Results are saved with the settings, seed, package version and machine used, so 
 | VESC | Own driver on `serialx` | Few commands are needed, and packet code can be tested without hardware. `serialx` is actively maintained on all three systems | **`pyserial`:** long proven, but its last release is from 2020. **Third-party VESC package:** less code, depends on its upkeep |
 | Hokuyo LiDAR | Own SCIP 2.0 driver over TCP | Same reasons | **Third-party package:** same trade-off |
 | Gamepad | Browser Gamepad API in simulation, direct Linux device on the car | No install on a laptop, and no Wi-Fi between pad and car | **pygame-ce:** one path for both, larger dependency |
+
+Gamepads to support: PlayStation 4, Xbox One, Logitech F710 and 8BitDo Ultimate 2C Wireless. On the car, each one gets a small layout file, so adding another needs no code.
 
 ## Choices that may change with performance
 
@@ -179,8 +194,8 @@ Maps can be copied to and from the F1TENTH stack without conversion.
 
 - **Files:** a folder per track with `<track>.yaml` and `<track>.png`. Both share one name, because the F1TENTH gym finds the image from the YAML's name.
 - **YAML fields:** `image` (relative path), `resolution`, `origin`, `negate`, `occupied_thresh`, `free_thresh`.
-- **Pixels:** pure black and white, with unknown areas black. Tools disagree on grey: the gym reads it as free.
-- **Extras:** PySSARV data, such as the start line, goes in a separate file that other tools ignore.
+- **Pixels:** pure black and white, with unknown areas black. Tools disagree on gray: the gym reads it as free.
+- **Extras:** PySSARV data, such as the start line, goes in `<track>.toml`, which other tools ignore.
 - **Race lines and centerlines:** CSV with the columns used by the public F1TENTH racetracks.
 
   | File | Columns |
@@ -201,6 +216,41 @@ Speed and turning sources are chosen separately, with a preset per motor type.
 
 The simulator produces the same signals, including poor low-speed telemetry, so both presets are tested before the car.
 
+## Rates
+
+How often each part runs decides how well the car drives, so every rate is a parameter, and the page always shows the measured value next to the one asked for.
+
+| Part | Rate | Why |
+|---|---|---|
+| Simulated vehicle | 100 Hz, in 5 ms steps inside | Smooth motion, and the tire model stays stable |
+| Command priority | 100 Hz | Adds at most 10 ms of delay |
+| LiDAR | 40 Hz | As the Hokuyo UTM-30LX-EW |
+| Driver | 40 Hz | Once per scan |
+| Page | 60 Hz | Smooth to watch. It never slows the car down |
+
+For each module, the page shows its rate, how late its steps start, how long they take, its load, and the steps it missed. Once a driver exists, it also shows the delay from a scan to the command based on it.
+
+## Access from other devices
+
+The car drives without a screen, so its page is opened from laptops and phones on the same network. At a race, that network also holds other cars and other teams.
+
+| Risk | Answer |
+|---|---|
+| Someone opens the wrong car's page | Every car has a name, and its own keys |
+| Someone else drives the car | One key to watch and another to control. Sharing is off by default |
+| Two developers drive at once | One page is in control. Taking over is a deliberate click, and shows on every page |
+| Another website sends commands through a developer's browser | Connections are only accepted from the car's own page |
+| Someone listens on the network and reads a key | An SSH tunnel, which is encrypted |
+| The network fails | The car stops after 0.25 s without a command. On the car, the held button is on a gamepad connected to it directly |
+
+For encryption without a tunnel:
+
+| Option | For | Against |
+|---|---|---|
+| **SSH tunnel (recommended)** | Works today with no setup beyond an account on the car | One command to type, and awkward on a phone |
+| HTTPS with the car's own certificate | One link, also on phones. Browsers then allow gamepads too | A browser warning on first use, and certificates to manage |
+| A private network such as WireGuard | Covers every service on the car | Software on every device |
+
 ## Safety rules
 
 These apply from phase 1.
@@ -208,23 +258,23 @@ These apply from phase 1.
 - **Priority:** gamepad, then keyboard, then autonomy.
 - **Stale commands:** anything older than 0.25 s stops the car.
 - **Deadman:** on the real car, autonomy runs only while a button is held.
-- **Network:** the page is local by default. Opening it to other devices is opt-in, since it can drive the car.
+- **Network:** the page is local by default. Opening it to other devices is opt-in and needs a key, since it can drive the car.
 - **Walls:** the simulator detects contact.
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests.
+Each phase ends with something to run and see, plus tests. Phases 0 and 1 are built, and phase 2 is next.
 
 | # | Phase | Done when |
 |---|---|---|
 | 0 | Packaging, runtime core, registries, live parameters, backend switch | A demo module publishes at its set rate, and is retuned and swapped while running. Tests pass on both backends, on macOS, Windows and Linux |
 | 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The vehicle model is switched and tuned while driving. An F1TENTH map loads unchanged, and a saved one follows the same format |
 | 2 | Reactive driving | Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
-| 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps |
+| 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
 | 4 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
 | 5 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
 | 6 | Mapping | A map built from a recorded lap is saved and raced on |
-| 7 | Opponents, detection, overtaking | The car passes a slower opponent without contact |
+| 7 | Opponents, detection, overtaking | The car passes a slower opponent without contact, by leaving its race line and by switching to another one |
 | 8 | MPC | It is compared with pure pursuit on the same track |
 | 9 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
 | 10 | Hardware and calibration | Wheels-up checks pass, then the car drives slow laps |

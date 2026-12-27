@@ -1,0 +1,298 @@
+import json
+import os
+import socket
+import threading
+import time
+import urllib.error
+import urllib.request
+from contextlib import ExitStack
+
+import numpy as np
+import pytest
+from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.sync.client import connect
+
+from pyssarv.core import ConfigError, ConfigStore
+from pyssarv.maps import TrackOptions, generate
+from pyssarv.sim import Simulation
+from pyssarv.web.access import Access, Keys, load_keys
+from pyssarv.web.server import Page, listen, make_server
+from pyssarv.web.wire import pack
+
+KEYS = Keys(watch="only-watching", control="may-drive-too")
+
+
+def unpack(data):
+    """What link.js does."""
+    length = int.from_bytes(data[:4], "little")
+    content = json.loads(data[4 : 4 + length])
+    start = 4 + length
+    assert start % 4 == 0
+    types = {"f4": "<f4", "u1": "u1"}
+    arrays = [
+        np.frombuffer(data, types[kind], size, start + offset)
+        for offset, size, kind in content["arrays"]
+    ]
+
+    def fill(value):
+        if isinstance(value, dict):
+            if "array" in value:
+                return arrays[value["array"]]
+            return {key: fill(item) for key, item in value.items()}
+        return [fill(item) for item in value] if isinstance(value, list) else value
+
+    return fill(content["message"])
+
+
+def test_messages_survive_packing():
+    message = {
+        "text": "Zürich",
+        "nested": [{"bytes": np.arange(5, dtype=np.uint8)}, None, 1.5],
+        "floats": np.array([0.5, -2.0]),
+        "empty": np.zeros(0),
+    }
+    back = unpack(pack(message))
+    assert back["text"] == "Zürich"
+    assert back["nested"][0]["bytes"].tolist() == [0, 1, 2, 3, 4]
+    assert back["nested"][1:] == [None, 1.5]
+    assert back["floats"].tolist() == [0.5, -2.0]
+    assert back["empty"].size == 0
+
+
+def test_only_our_own_page_may_connect():
+    alone, shared = Access(), Access(KEYS)
+    assert alone.allows("localhost:8000", "http://localhost:8000")
+    assert alone.allows("127.0.0.1:8000", None)
+    assert not alone.allows("localhost:8000", "http://evil.example")
+    assert not alone.allows("evil.example:8000", "http://evil.example:8000")
+    assert shared.allows("192.168.1.7:8000", "http://192.168.1.7:8000")
+    assert not shared.allows("192.168.1.7:8000", "http://192.168.1.8:8000")
+
+
+def test_keys_decide_the_role():
+    assert Access().role("") == "control"
+    access = Access(KEYS)
+    assert access.role("may-drive-too") == "control"
+    assert access.role("only-watching") == "watch"
+    assert access.role("") is None
+    assert access.role("schlüssel") is None
+
+
+def test_keys_are_made_once_and_kept_private(tmp_path):
+    keys = load_keys(tmp_path)
+    assert load_keys(tmp_path) == keys
+    assert keys.watch != keys.control
+    assert len(keys.control) >= 20
+    if os.name == "posix":
+        assert (tmp_path / "keys.toml").stat().st_mode & 0o077 == 0
+    (tmp_path / "keys.toml").write_text('watch = "short"\ncontrol = "long enough"\n')
+    with pytest.raises(ConfigError, match="8 characters"):
+        load_keys(tmp_path)
+
+
+class Visitor:
+    """A page without a browser."""
+
+    def __init__(self, link, key):
+        self.link = link
+        self.latest = {}
+        self._replies = {}
+        self._calls = 0
+        link.send(json.dumps({"key": key, "name": "test"}))
+
+    def wait(self, kind, found=lambda message: True, seconds=8.0):
+        end = time.perf_counter() + seconds
+        while time.perf_counter() < end:
+            message = unpack(self.link.recv(timeout=seconds))
+            self.latest[message["type"]] = message
+            if message["type"] == "reply":
+                self._replies[message["id"]] = message
+            if message["type"] == kind and found(message):
+                return message
+        raise AssertionError(f"no such {kind} in {seconds} s, last: {self.latest.get(kind)}")
+
+    def ask(self, action, **details):
+        """Ask for something. Returns the problem, or `None`."""
+        self._calls += 1
+        self.link.send(
+            json.dumps({"type": "call", "id": self._calls, "do": action, "with": details})
+        )
+        return self.wait("reply", lambda reply: reply["id"] == self._calls).get("error")
+
+    def drive(self, throttle, steering=0.0, active=True):
+        message = {"type": "drive", "source": "keyboard", "throttle": throttle}
+        self.link.send(json.dumps(message | {"steering": steering, "active": active}))
+
+    def drive_until(self, found, throttle=1.0):
+        def step(frame):
+            self.drive(throttle)
+            return found(frame["state"])
+
+        return self.wait("frame", step)["state"]
+
+
+@pytest.fixture
+def serve(tmp_path):
+    """Starts a server, and gives a function that opens a page on it."""
+    with ExitStack() as cleanup:
+
+        def start(access=None):
+            store = ConfigStore(tmp_path / "config")
+            sim = Simulation(generate(TrackOptions(seed=1)), store=store, maps=tmp_path / "maps")
+            listening = cleanup.enter_context(listen("127.0.0.1", 0))
+            port = listening.getsockname()[1]
+            server = make_server(Page(sim, access or Access(), "blue car"))
+            thread = threading.Thread(
+                target=server.run, kwargs={"sockets": [listening]}, daemon=True
+            )
+            cleanup.enter_context(sim.runtime)
+            thread.start()
+
+            def finish():
+                server.should_exit = True
+                thread.join(5)
+                assert not thread.is_alive()
+
+            cleanup.callback(finish)
+
+            def visit(key="", **options):
+                address = f"ws://localhost:{port}/link"
+                link = connect(address, max_size=None, close_timeout=0.5, **options)
+                return Visitor(cleanup.enter_context(link), key)
+
+            visit.sim, visit.port = sim, port
+            return visit
+
+        yield start
+
+
+def test_the_page_gets_everything_it_draws(serve):
+    page = serve()()
+    setup = page.wait("setup")
+    assert (setup["name"], setup["role"]) == ("blue car", "control")
+    assert set(setup["families"]["vehicle"]) == {"kinematic", "single_track"}
+    track = page.wait("track")
+    assert bytes(track["image"][:4]) == b"\x89PNG"
+    assert track["width"] * track["resolution"] > 5
+    frame = page.wait("frame", lambda frame: "lidar" in frame["layers"])
+    assert frame["layers"]["lidar"][0]["points"].size > 1000
+    status = page.wait("status", lambda status: status["modules"][2]["steps"] > 20)
+    assert [module["slot"] for module in status["modules"]] == [
+        "car",
+        "control",
+        "vehicle",
+        "lidar",
+    ]
+    assert status["modules"][2]["starts"].size > 5
+    assert status["driver"] == setup["you"]
+
+
+def test_driving_tuning_and_switching_from_the_page(serve):
+    page = serve()()
+    page.drive_until(lambda state: state and state["speed"] > 0.8)
+    assert page.ask("tune", slot="control", values={"forward_speed": 1.5}) is None
+    assert page.ask("switch", slot="vehicle", entry="kinematic") is None
+    page.drive_until(lambda state: abs(state["speed"] - 1.5) < 0.1)
+    page.wait("status", lambda status: status["slots"]["vehicle"]["entry"] == "kinematic")
+    assert "less than or equal to 20" in page.ask(
+        "tune", slot="control", values={"forward_speed": 1000}
+    )
+    assert "no module called" in page.ask("tune", slot="wings", values={})
+    assert "unknown action" in page.ask("format_disk")
+    assert page.ask("save", slot="control", preset="slow") is None
+    status = page.wait("status", lambda status: status["slots"]["control"]["presets"])
+    assert status["slots"]["control"]["values"]["forward_speed"] == 1.5
+
+
+def test_the_car_stops_when_the_page_goes_away(serve):
+    visit = serve()
+    page = visit()
+    page.drive_until(lambda state: state and state["speed"] > 1.0)
+    page.link.close()
+    other = visit()
+    other.wait("frame", lambda frame: abs(frame["state"]["speed"]) < 0.01)
+
+
+def test_one_page_is_in_control_at_a_time(serve):
+    visit = serve()
+    first, second = visit(), visit()
+    first.wait("setup")
+    second.wait("setup")
+    assert second.ask("reset") == "take control first"
+    assert second.ask("hold", held=True) is None  # but anyone may stop the car
+    second.wait("frame", lambda frame: frame["control"]["held"])
+    assert second.ask("hold", held=False) == "take control first"
+    assert second.ask("take_control") is None
+    assert second.ask("hold", held=False) is None
+    assert first.ask("reset") == "take control first"
+    first.drive(1.0)  # ignored
+    for _ in range(20):
+        assert second.wait("frame")["control"]["source"] == "none"
+
+
+def test_stopping_does_not_wait_for_slower_work(serve, monkeypatch):
+    visit = serve()
+    page = visit()
+    page.wait("setup")
+    monkeypatch.setattr(visit.sim, "maps", None)
+    slow = threading.Event()
+    monkeypatch.setattr(visit.sim.runtime, "set_speed", lambda value: slow.wait(5))
+    page.link.send(json.dumps({"type": "call", "id": 99, "do": "speed", "with": {"value": 1}}))
+    began = time.perf_counter()
+    assert page.ask("hold", held=True) is None
+    assert time.perf_counter() - began < 2.0
+    slow.set()
+
+
+def test_a_shared_page_needs_a_key(serve):
+    visit = serve(Access(KEYS))
+    stranger = visit("guess")
+    with pytest.raises(ConnectionClosed) as refused:
+        stranger.wait("setup")
+    assert refused.value.rcvd.code == 4401
+
+    watcher = visit(KEYS.watch)
+    assert watcher.wait("setup")["role"] == "watch"
+    for action in ("take_control", "reset", "hold"):
+        assert "only allows watching" in watcher.ask(action, held=True)
+
+    driver = visit(KEYS.control)
+    assert driver.wait("status")["driver"] is None
+    assert driver.ask("reset") == "take control first"
+    assert driver.ask("take_control") is None
+    assert driver.ask("reset") is None
+
+
+def test_other_websites_cannot_connect(serve):
+    with pytest.raises(InvalidStatus):
+        serve()(origin="http://evil.example")
+
+
+def test_nonsense_does_not_break_the_link(serve):
+    page = serve()()
+    page.wait("setup")
+    for text in ("[]", "{}", "no", '{"type":"drive"}', '{"type":"call"}', '{"type":"ping"}'):
+        page.link.send(text)
+    page.drive(float("nan"))
+    page.link.send('{"type":"call","id":5,"do":"tune","with":{"slot":"car","values":7}}')
+    assert page.wait("reply", lambda reply: reply["id"] == 5)["error"]
+    assert page.ask("reset") is None
+
+
+def test_the_files_are_served_with_safe_headers(serve):
+    port = serve().port
+    with urllib.request.urlopen(f"http://localhost:{port}/") as page:
+        assert b"<title>PySSARV</title>" in page.read()
+        assert "default-src 'self'" in page.headers["content-security-policy"]
+    with urllib.request.urlopen(f"http://localhost:{port}/main.js") as script:
+        assert "javascript" in script.headers["content-type"]
+    with pytest.raises(urllib.error.HTTPError):
+        urllib.request.urlopen(f"http://localhost:{port}/../server.py")
+
+
+def test_a_port_in_use_is_noticed():
+    with listen("127.0.0.1", 0) as first:
+        first.listen()
+        with pytest.raises(OSError):
+            listen("127.0.0.1", first.getsockname()[1])
+    assert isinstance(first, socket.socket)

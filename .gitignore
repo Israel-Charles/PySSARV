@@ -227,5 +227,8 @@ notes.md
 thoughts.md
 references/
 
+# Keys that open a car's page
+keys.toml
+
 # Other files and directories to ignore
 .DS_Store

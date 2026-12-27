@@ -22,8 +22,14 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=2.0",
+    "pillow>=11.0",
     "pydantic>=2.10",
+    "pyyaml>=6.0.2",
+    "scipy>=1.14",
+    "starlette>=0.45",
     "tomlkit>=0.13.2",
+    "uvicorn>=0.34",
+    "websockets>=14.0",
 ]
 
 [project.optional-dependencies]
@@ -44,7 +50,7 @@ Repository = "https://github.com/Israel-Charles/pyssarv"
 packages = ["src/pyssarv"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "README.md", "LICENSE"]
+include = ["src", "tests", "docs", "maps", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

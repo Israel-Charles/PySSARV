@@ -8,6 +8,7 @@ import numpy as np
 
 _WINDOW = 512  # steps kept for the statistics
 _RATE_WINDOW_S = 2.0
+_SPREAD_WINDOW_S = 5.0
 
 
 class Schedule:
@@ -66,11 +67,20 @@ class Timing:
         self._rows[self.steps % _WINDOW] = start, late, duration
         self.steps += 1
 
-    def summary(self, now: float, target_hz: float) -> tuple[float, Spread, Spread]:
-        """Measured rate in Hz, lateness, and time per step."""
+    def since(self, time: float) -> list[tuple[float, float]]:
+        """Start and duration of the steps after `time`, oldest first."""
+        rows = self._rows[: min(self.steps, _WINDOW)].copy()
+        rows = rows[rows[:, 0] > time]
+        return [(float(row[0]), float(row[2])) for row in rows[np.argsort(rows[:, 0])]]
+
+    def summary(self, now: float, target_hz: float) -> tuple[float, Spread, Spread, float]:
+        """Measured rate in Hz, lateness, time per step, and share of the time spent working."""
         rows = self._rows[: min(self.steps, _WINDOW)].copy()
         window = max(_RATE_WINDOW_S, 4.0 / target_hz)
-        starts = rows[rows[:, 0] > now - window, 0]
+        recent = rows[rows[:, 0] > now - window]
+        starts = recent[:, 0]
         span = np.ptp(starts) if starts.size > 1 else 0.0
         rate = float((starts.size - 1) / span) if span > 0 else 0.0
-        return rate, Spread.of(rows[:, 1]), Spread.of(rows[:, 2])
+        load = rate * float(recent[:, 2].mean()) if rate else 0.0
+        rows = rows[rows[:, 0] > now - max(_SPREAD_WINDOW_S, window)]
+        return rate, Spread.of(rows[:, 1]), Spread.of(rows[:, 2]), load

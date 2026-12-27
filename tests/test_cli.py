@@ -1,3 +1,9 @@
+import signal
+import socket
+import subprocess
+import sys
+import urllib.request
+
 import pytest
 
 from pyssarv import compute
@@ -46,3 +52,47 @@ def test_demo_runs_to_the_end(run, tmp_path):
     assert "square  running" in text
     assert "failed" not in text
     assert list(tmp_path.iterdir()) == []
+
+
+def test_maps_are_generated_imported_and_listed(run, tmp_path):
+    folder = ["--maps", str(tmp_path / "maps")]
+    assert run("generate-map", *folder, "--seed", "4", "--name", "four")[0] == 0
+    source = str(tmp_path / "maps" / "four" / "four.png")
+    code, text = run("import-map", source, *folder, "--name", "copy", "--resolution", "0.05")
+    assert code == 0
+    assert "copy.yaml" in text
+    code, text = run("maps", *folder)
+    assert text.count("0.05 m per pixel") == 2
+    code, text = run("generate-map", *folder, "--name", "four")
+    assert (code, text) == (1, "error: there is already a map called 'four'\n")
+    assert run("generate-map", *folder, "--width", "50")[0] == 1
+
+
+def test_sim_reports_a_port_in_use(run, tmp_path):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = str(other.getsockname()[1])
+        code, text = run("sim", "--no-browser", "--port", port, "--maps", str(tmp_path / "none"))
+    assert code == 1
+    assert f"port {port} cannot be used" in text
+
+
+def test_sim_serves_until_it_is_interrupted(tmp_path):
+    command = [sys.executable, "-m", "pyssarv", "sim", "--no-browser", "--port", "0"]
+    folders = ["--config", str(tmp_path / "config"), "--maps", str(tmp_path / "maps")]
+    windows = sys.platform == "win32"
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if windows else 0
+    with subprocess.Popen(
+        [*command, *folders], stdout=subprocess.PIPE, text=True, creationflags=flags
+    ) as process:
+        try:
+            lines = [process.stdout.readline() for _ in range(3)]
+            assert "http://localhost:" in lines[1]
+            assert lines[2] == "Ctrl-C to quit.\n"
+            with urllib.request.urlopen(lines[1].strip(), timeout=10) as page:
+                assert page.status == 200
+            process.send_signal(signal.CTRL_BREAK_EVENT if windows else signal.SIGINT)
+            process.wait(10)
+        finally:
+            process.kill()

@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import logging
 import platform
+import socket
 import sys
+import threading
 import time
+import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
@@ -14,18 +17,22 @@ from typing import Literal
 import numpy as np
 
 from pyssarv import __version__, compute, demo
-from pyssarv.core import ConfigError, ConfigStore, Params, Runtime, describe, param
+from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.demo.signals import SIGNALS
+from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
+from pyssarv.sim import VEHICLES, Simulation
 
-FAMILIES = (SIGNALS,)
+FAMILIES = (VEHICLES, SIGNALS)
 
 
 class Settings(Params):
     """Application settings, kept in `pyssarv.toml` in the config folder."""
 
     backend: Literal["auto", "numpy", "numba"] = param(
-        "auto", help="What runs the heavy maths. auto uses numba when it is installed."
+        "auto", help="What runs the heavy math. auto uses numba when it is installed."
     )
+    name: str = param("", help="Shown on the page, to tell cars apart. Empty for the computer's.")
+    port: int = param(8000, min=1, max=65535, help="Where the page is served.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -39,8 +46,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         settings = store.load("pyssarv", Settings)
         compute.use_backend(args.backend or settings.backend)
+        args.settings = settings
         args.run(args, store)
-    except (ConfigError, compute.BackendError) as error:
+    except (ConfigError, MapError, ParamError, compute.BackendError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -62,17 +70,141 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(required=True, metavar="command")
     for name, run, about in (
+        ("sim", _sim, "drive a simulated car in the browser"),
+        ("maps", _maps, "list the maps"),
+        ("import-map", _import_map, "copy a map from a YAML file or an image"),
+        ("generate-map", _generate_map, "make a random track and save it"),
         ("demo", _demo, "run two modules, retuning and swapping one live"),
         ("list", _list, "show the components available and their parameters"),
         ("info", _info, "show versions and the active backend"),
     ):
         command = commands.add_parser(name, parents=[common], help=about, description=about)
         command.set_defaults(run=run)
-        if run is _demo:
-            command.add_argument(
-                "--seconds", type=float, default=2.0, help="length of each part (default: 2)"
-            )
+        add_options = _OPTIONS.get(name)
+        if add_options:
+            add_options(command)
     return parser
+
+
+def _sim_options(command: argparse.ArgumentParser) -> None:
+    _map_folder_option(command)
+    command.add_argument("--map", help="which map to start on (default: the first)")
+    command.add_argument(
+        "--vehicle", choices=VEHICLES.names(), default="single_track", help="how the car moves"
+    )
+    command.add_argument("--port", type=int, help="overrides the setting")
+    command.add_argument(
+        "--share", action="store_true", help="let other devices on the network open the page"
+    )
+    command.add_argument("--no-browser", action="store_true", help="do not open the page")
+
+
+def _import_options(command: argparse.ArgumentParser) -> None:
+    _map_folder_option(command)
+    command.add_argument("file", type=Path, help="a map's YAML file, or an image")
+    command.add_argument("--name", help="what to call it (default: the file's name)")
+    command.add_argument("--resolution", type=float, help="meters per pixel, for an image")
+    command.add_argument(
+        "--origin",
+        type=float,
+        nargs=2,
+        metavar=("X", "Y"),
+        help="where an image's lower left corner is (default: its middle is at 0, 0)",
+    )
+
+
+def _generate_options(command: argparse.ArgumentParser) -> None:
+    _map_folder_option(command)
+    command.add_argument("--name", help="what to call it (default: generated_<seed>)")
+    for info in describe(TrackOptions):
+        command.add_argument(
+            f"--{info.name}",
+            type=type(info.default),
+            default=info.default,
+            help=f"{info.help} (default: {info.default})",
+        )
+
+
+def _demo_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--seconds", type=float, default=2.0, help="length of each part (default: 2)"
+    )
+
+
+def _map_folder_option(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--maps", type=Path, default=Path("maps"), help="map folder (default: ./maps)"
+    )
+
+
+_OPTIONS = {
+    "sim": _sim_options,
+    "maps": _map_folder_option,
+    "import-map": _import_options,
+    "generate-map": _generate_options,
+    "demo": _demo_options,
+}
+
+
+def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
+    from pyssarv.web.access import Access, load_keys, network_address
+    from pyssarv.web.server import Page, listen, make_server
+
+    maps = MapFolder(args.maps)
+    chosen = args.map or next(iter(maps.names()), None)
+    sim = Simulation(
+        maps.load(chosen) if chosen else None, store=store, maps=args.maps, vehicle=args.vehicle
+    )
+    keys = load_keys(args.config) if args.share else None
+    computer = socket.gethostname().removesuffix(".local")
+    name = args.settings.name or computer
+    port = args.port if args.port is not None else args.settings.port
+    try:
+        listening = listen("0.0.0.0" if keys else "127.0.0.1", port)
+    except (OSError, OverflowError) as error:
+        raise ConfigError(f"port {port} cannot be used ({error}). Try --port") from None
+    port = listening.getsockname()[1]
+
+    link = f"http://localhost:{port}/"
+    print(f"{name}: simulation on {sim.track.name}, with {compute.active_backend()}")
+    if keys:
+        shared = f"http://{network_address()}:{port}/"
+        print(f"  to control  {shared}#key={keys.control}")
+        print(f"  to watch    {shared}#key={keys.watch}")
+        print(f"  {computer}.local may work in place of the address, if that is not reachable.")
+        print("  Traffic is not encrypted. On a network you do not trust, use an SSH tunnel.")
+        link += f"#key={keys.control}"
+    else:
+        print(f"  {link}")
+    print("Ctrl-C to quit.", flush=True)
+    if not args.no_browser:
+        threading.Timer(0.5, webbrowser.open, [link]).start()
+    with listening, sim.runtime:
+        make_server(Page(sim, Access(keys), name)).run(sockets=[listening])
+
+
+def _maps(args: argparse.Namespace, store: ConfigStore) -> None:
+    maps = MapFolder(args.maps)
+    for name in maps.names():
+        try:
+            track = maps.load(name)
+        except MapError as error:
+            print(f"{name}: {error}")
+            continue
+        height, width = track.free.shape
+        size = f"{width * track.resolution:.1f} x {height * track.resolution:.1f} m"
+        print(f"{name}: {size}, {track.resolution:g} m per pixel")
+
+
+def _import_map(args: argparse.Namespace, store: ConfigStore) -> None:
+    track = import_track(args.file, args.name, args.resolution, args.origin)
+    print(f"saved {MapFolder(args.maps).save(track)}")
+
+
+def _generate_map(args: argparse.Namespace, store: ConfigStore) -> None:
+    wanted = {info.name: getattr(args, info.name) for info in describe(TrackOptions)}
+    track = generate(TrackOptions.checked(wanted), args.name)
+    print(f"saved {MapFolder(args.maps).save(track)}")
 
 
 def _info(args: argparse.Namespace, store: ConfigStore) -> None:

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>PySSARV</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header>
+    <h1><span id="car-name">PySSARV</span> <span class="tag">simulation</span></h1>
+    <p id="link-state" role="status">Connecting</p>
+    <div class="group" role="group" aria-label="Time">
+      <button id="pause" class="needs-control" data-tip="Freeze or resume time (P)">Pause</button>
+      <label>Speed
+        <select id="speed" class="needs-control" data-tip="How fast simulated time passes">
+          <option value="0.1">0.1x</option>
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x</option>
+          <option value="5">5x</option>
+          <option value="10">10x</option>
+        </select>
+      </label>
+      <output id="clock" data-tip="Simulated time">0.0 s</output>
+    </div>
+    <div class="group">
+      <span id="who"></span>
+      <button id="take-control" hidden>Take control</button>
+      <button id="stop" data-tip="Stop the car and hold it still (Space)">Stop</button>
+    </div>
+  </header>
+
+  <main>
+    <canvas id="map" aria-label="Map with the car and its LiDAR"></canvas>
+    <dl id="readout">
+      <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
+      <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
+      <div><dt>Side slip</dt><dd><span id="slip">0.0</span> m/s</dd></div>
+      <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
+      <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
+    </dl>
+    <div id="view-tools" role="group" aria-label="View">
+      <button id="follow" aria-pressed="true" data-tip="Keep the car in view (F)">Follow</button>
+      <button id="whole" data-tip="Show the whole map">Whole map</button>
+      <button id="zoom-in" aria-label="Zoom in">+</button>
+      <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+    </div>
+    <p id="hint" hidden></p>
+    <div id="problems" role="alert"></div>
+  </main>
+
+  <section id="timing" aria-label="Timing">
+    <div class="scroller">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Module</th>
+            <th scope="col" data-tip="Steps per second: measured, of the number asked for">Rate, Hz</th>
+            <th scope="col" data-tip="How long after its due time a step starts. 99 of 100 start within this">Late 99%, ms</th>
+            <th scope="col" data-tip="How long one step usually takes to compute: half take less, half take more">Step typical, ms</th>
+            <th scope="col" data-tip="How long the slow steps take: 99 of 100 finish within this. Keep it well below the time between steps, 10 ms at 100 Hz">Step 99%, ms</th>
+            <th scope="col" data-tip="Share of the time the module spends computing">Load</th>
+            <th scope="col" data-tip="Steps missed because the module fell a whole period behind">Skipped</th>
+            <th scope="col" class="strip">Each step in the last <span id="timeline-length">300</span> ms</th>
+          </tr>
+        </thead>
+        <tbody id="timing-rows"></tbody>
+      </table>
+    </div>
+    <p class="note"><span id="page-rate"></span> <span id="backend"></span></p>
+  </section>
+
+  <aside>
+    <nav role="tablist" aria-label="Panels">
+      <button role="tab" id="tab-drive" aria-controls="panel-drive" aria-selected="true">Drive</button>
+      <button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="false">Map</button>
+      <button role="tab" id="tab-tune" aria-controls="panel-tune" aria-selected="false">Tune</button>
+      <button role="tab" id="tab-topics" aria-controls="panel-topics" aria-selected="false">Topics</button>
+    </nav>
+
+    <section role="tabpanel" id="panel-drive" aria-labelledby="tab-drive">
+      <h2>Keyboard</h2>
+      <dl class="keys">
+        <div><dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Forward, reverse</dd></div>
+        <div><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Left, right</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Stop and hold</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
+        <div><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
+      </dl>
+      <p class="note">The arrow keys drive too.</p>
+      <h2>Gamepad</h2>
+      <p id="gamepad">None found. Press a button on it.</p>
+      <dl class="keys">
+        <div><dt>Right trigger</dt><dd>Forward</dd></div>
+        <div><dt>Left trigger</dt><dd>Reverse</dd></div>
+        <div><dt>Left stick</dt><dd>Steer</dd></div>
+        <div><dt>B or Circle</dt><dd>Stop and hold</dd></div>
+      </dl>
+      <p class="note">The gamepad wins over the keyboard. Speeds are under Tune, control.</p>
+      <h2>Open pages</h2>
+      <ul id="visitors"></ul>
+    </section>
+
+    <section role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden>
+      <h2>Map</h2>
+      <p>In use: <b id="map-name"></b></p>
+      <div class="row">
+        <select id="maps" class="needs-control" aria-label="Saved maps"></select>
+        <button id="load-map" class="needs-control">Load</button>
+      </div>
+      <h2>Car</h2>
+      <div class="row">
+        <button id="reset" class="needs-control" data-tip="Put the car at the start line (R)">Back to start</button>
+        <button id="place" class="needs-control" aria-pressed="false" data-tip="Press where the car goes, and drag to where it faces">Place car</button>
+        <button id="start-here" class="needs-control" data-tip="Make this the start, with the line across the track at the car">Start here</button>
+      </div>
+      <h2>New track</h2>
+      <form id="generate">
+        <div id="track-options" class="params"></div>
+        <label class="row">Save as <input id="track-name" placeholder="not saved" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" data-tip="Letters, digits, _ and -. Leave it empty to not save"></label>
+        <div class="row">
+          <button type="submit" class="needs-control">Generate</button>
+          <button type="button" id="next-seed" class="needs-control">Next seed</button>
+        </div>
+      </form>
+      <h2>Layers</h2>
+      <ul id="layers"></ul>
+    </section>
+
+    <section role="tabpanel" id="panel-tune" aria-labelledby="tab-tune" hidden></section>
+
+    <section role="tabpanel" id="panel-topics" aria-labelledby="tab-topics" hidden>
+      <p class="note">What the modules send each other, and how often.</p>
+      <table>
+        <thead><tr><th scope="col">Topic</th><th scope="col">Written by</th><th scope="col">Hz</th><th scope="col">Age, ms</th></tr></thead>
+        <tbody id="topic-rows"></tbody>
+      </table>
+    </section>
+  </aside>
+
+  <dialog id="ask-key">
+    <form method="dialog">
+      <h2>This car needs a key</h2>
+      <p>Open the link shown where PySSARV was started, or paste its key here.</p>
+      <label>Key <input id="key" autocomplete="off" spellcheck="false" required></label>
+      <button type="submit">Open</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 How modules are written, connected, tuned and swapped. The examples run in order, as one script.
 
-**Contents:** [Overview](#overview) · [Write a module](#write-a-module) · [Run it](#run-it) · [Tune it live](#tune-it-live) · [Swap it live](#swap-it-live) · [Save settings](#save-settings) · [Add an entry from a file](#add-an-entry-from-a-file) · [Speed up a calculation](#speed-up-a-calculation) · [When something goes wrong](#when-something-goes-wrong)
+**Contents:** [Overview](#overview) · [Write a module](#write-a-module) · [Run it](#run-it) · [Tune it live](#tune-it-live) · [Swap it live](#swap-it-live) · [Control time](#control-time) · [Save settings](#save-settings) · [Add an entry from a file](#add-an-entry-from-a-file) · [Speed up a calculation](#speed-up-a-calculation) · [When something goes wrong](#when-something-goes-wrong)
 
 ---
 
@@ -164,6 +164,19 @@ print(controller.entry, runtime.read("speed").value)  # below 2 m/s, since drag 
 - To pass on state, such as a pose, return it from `hand_over` and read it in `take_over`.
 - `runtime.pause("controller")` stops a module from stepping. It can still be tuned and swapped before `runtime.resume("controller")`.
 
+## Control time
+
+While running live, time can pass faster or slower, or stand still. Rates count in this time, so a 50 Hz module steps 100 times per real second at double speed.
+
+```python
+with runtime:
+    runtime.set_speed(2.0)  # twice as fast
+    runtime.set_speed(0.0)  # frozen: changes still apply, but no module steps
+    runtime.refresh("car")  # step one module, without letting time pass
+```
+
+`runtime.publish("throttle", 1.0)` writes a topic from outside the modules, if no module writes it. Key presses reach the simulator this way.
+
 ## Save settings
 
 Give the runtime a config folder to save and load parameters.
@@ -250,3 +263,5 @@ print(closest(np.array([3.0, 1.0, 2.0])))  # 1.0
 | Two modules write one topic | `add` or `switch` raises `WiringError` |
 | Nothing writes an input | It reads as `None`, and `runtime.unwritten()` lists it |
 | A step runs late | Later steps keep to the original times. Steps missed completely are skipped and counted |
+
+`runtime.status()` also gives each module's measured rate, how late its steps start, how long they take, and its load. The [simulator page](simulator.md#timing) shows the same numbers live.

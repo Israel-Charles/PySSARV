@@ -1,0 +1,188 @@
+# Simulator
+
+A simulated car with a LiDAR, driven and tuned from the browser. The Python examples run in order, as one script.
+
+**Contents:** [Start](#start) · [The page](#the-page) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Vehicle models](#vehicle-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
+
+---
+
+## Start
+
+```sh
+pyssarv sim                                  # the first map in maps/, or a generated track
+pyssarv sim --map ICRA_2025 --vehicle kinematic
+pyssarv sim --share                          # let other devices open the page
+```
+
+```mermaid
+flowchart LR
+    P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
+    C -- command --> V["vehicle, 100 Hz"]
+    V -- true_state --> L["lidar, 40 Hz"]
+    M["Map"] -- track --> V
+    M -- track --> L
+    K["car, 10 Hz"] -- "size and limits" --> C
+    K --> V
+    K --> L
+```
+
+Each box is a [module](core.md), and each arrow is a topic.
+
+## The page
+
+| Part | What it does |
+|---|---|
+| Top bar | Freeze time or change its speed, see who is in control, stop the car |
+| Map | Drag to move, scroll or pinch to zoom |
+| Timing | How often each module runs, and how well it keeps up |
+| Drive | Keys, gamepad, and the pages that are open |
+| Map tab | Load or generate a track, place the car, move the start, show or hide layers |
+| Tune | Every parameter of every module, and the vehicle model. Changes apply at once |
+| Topics | What the modules send each other, and how often |
+
+- Point at a column heading, a parameter name or a button to see what it means.
+- **Stop** brakes the car and holds it until you press Release. Holding it still is a good time to change settings.
+- **Pause** freezes time. The car keeps its speed for when time resumes.
+- **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
+- The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
+
+## Timing
+
+A car is only as quick as its loops. A command that comes 20 ms late at 8 m/s comes 16 cm too late.
+
+| Column | Meaning | Look closer when |
+|---|---|---|
+| Rate | Steps per second: measured, of the number asked for | It is below what was asked |
+| Late 99% | How long after its due time a step starts. 99 of 100 start within this | Above 5 ms |
+| Step typical | How long one step usually takes to compute: half take less, half take more | It rises after a change |
+| Step 99% | How long the slow steps take: 99 of 100 finish within this | It nears the time between steps, 10 ms at 100 Hz |
+| Load | Share of the time spent working | The loads add up to more than about 70% |
+| Skipped | Steps missed, because the module fell a whole period behind | It keeps growing |
+
+Late and Step cover the last 5 seconds, Rate and Load the last 2. The strip on the right draws each step of the last 300 ms, and its width is how long the step took. Even gaps mean a steady loop.
+
+- Rates count in simulated time. At 5x speed, everything steps five times as often in real time, and the load grows with it.
+- If a module cannot keep up, install the `fast` extra, lower its rate, or slow time down.
+
+## Gamepads
+
+| Control | Does |
+|---|---|
+| Right and left trigger | Forward and reverse |
+| Left stick | Steer |
+| B or Circle | Stop and hold |
+
+Press any button to wake the gamepad, since browsers hide it until then. The Drive tab shows its name when it is ready.
+
+- PlayStation and Xbox controllers use the layout browsers call standard, and so do others that present themselves as one.
+- The Logitech F710 has an X/D switch on its back. Use X on Windows and Linux, and D on a Mac.
+- If a gamepad is found but not usable, the Drive tab says so. Chrome knows the most layouts.
+- Firefox, and possibly others, only allow gamepads on this computer or over a secure connection. The SSH tunnel [below](#other-devices) counts as this computer.
+
+## Other devices
+
+`pyssarv sim --share` prints two links, one to control the car and one to only watch. Each contains a key.
+
+| | Control key | Watch key |
+|---|---|---|
+| See everything | Yes | Yes |
+| Stop the car | Yes | No |
+| Take control, drive, tune, change maps | Yes | No |
+
+- **One page is in control at a time.** The others watch. Anyone with the control key can take over, and the driver sees that it happened.
+- **Each car has its own keys**, kept in `config/keys.toml`. A key for one car does not open another. Delete the file to get new ones, and never commit it.
+- **Each car has a name**, shown in the page and its tab. Set `name` in `config/pyssarv.toml`.
+- **Traffic is not encrypted**, so someone who can listen on the network could read a key. Where that matters, do not use `--share`. Start `pyssarv sim --no-browser` on the car, and open a tunnel from your computer:
+
+  ```sh
+  ssh -L 8000:localhost:8000 user@car
+  ```
+
+  Then open <http://localhost:8000>. This is encrypted, and only people with an account on the car can connect.
+
+## Maps
+
+One folder per map, in the format shared by ROS and the F1TENTH tools:
+
+| File | Contents |
+|---|---|
+| `<name>/<name>.yaml` | Resolution, origin, and the image's name |
+| `<name>/<name>.png` | White is free, black is not |
+| `<name>/<name>.toml` | The start line. Other tools ignore it |
+| `<name>/<name>_centerline.csv` | Optional: the middle of the track and its width |
+
+Copy an F1TENTH map into `maps/` and it appears on the page, also when its files are named `<name>_map.yaml` or lie side by side.
+
+```sh
+pyssarv import-map track.yaml                         # also cleans up the image
+pyssarv import-map track.tiff --resolution 0.05       # PNG, PGM, TIFF, BMP or JPEG
+pyssarv generate-map --seed 7 --length 80 --bends 0.9
+```
+
+- Without a start line, the car starts in the widest place. To set one, put the car there and press **Start here**.
+- The same seed and options always give the same track.
+
+## Vehicle models
+
+| Model | Behavior | Use it for |
+|---|---|---|
+| `kinematic` | The wheels never slip | First tests, low speed |
+| `single_track` | Tires slip, and lose grip when pushed too hard | Racing |
+
+To feel the difference, take a corner fast with each, or lower `grip` while driving. The side slip readout shows the slide.
+
+To add a model, put a file in `src/pyssarv/sim/vehicles/` with a class that has a `move` method. The base class takes care of steering, motor limits and walls. [kinematic.py](../src/pyssarv/sim/vehicles/kinematic.py) is a short one to start from.
+
+## Use it from Python
+
+No page is needed, and time passes as fast as the computer allows.
+
+```python
+from pyssarv.maps import TrackOptions, generate
+from pyssarv.messages import ManualInput
+from pyssarv.sim import Simulation
+
+sim = Simulation(generate(TrackOptions(seed=7)), vehicle="kinematic")
+for _ in range(20):
+    sim.drive("keyboard", ManualInput(throttle=0.5, steering=0.0, active=True))
+    sim.runtime.advance(0.05)
+
+print(sim.state.speed)  # 1.5 m/s, half of the full speed by hand
+scan = sim.runtime.read("scan").value
+print(scan.ranges.size)  # 1081
+```
+
+The same steps with the same seeds give exactly the same result.
+
+## Draw on the map
+
+A module draws by writing a `Drawing` to a topic called `draw_<layer>`. The page adds the layer by itself.
+
+```python
+import numpy as np
+
+from pyssarv.core import Module
+from pyssarv.messages import CarState, Drawing, Shape
+
+
+class Trail(Module):
+    """A line behind the car."""
+
+    inputs = {"true_state": CarState}
+    outputs = {"draw_trail": Drawing}
+
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.points = []
+
+    def step(self, inputs, now):
+        if inputs["true_state"] is None:
+            return None
+        self.points = [*self.points[-200:], inputs["true_state"].pose[:2]]
+        return {"draw_trail": Drawing((Shape("line", np.array(self.points), "orange"),))}
+
+
+sim.runtime.add("trail", Trail)
+sim.runtime.advance(1.0)
+print(len(sim.runtime.read("draw_trail").value.shapes[0].points))  # 50
+```
