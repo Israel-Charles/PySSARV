@@ -2,7 +2,7 @@
 
 A simulated car with a LiDAR, driven and tuned from the browser. The Python examples run in order, as one script.
 
-**Contents:** [Start](#start) · [The page](#the-page) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
+**Contents:** [Start](#start) · [The page](#the-page) · [Views](#views) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
 
 ---
 
@@ -32,8 +32,8 @@ Each box is a [module](core.md), and each arrow is a topic.
 
 | Part | What it does |
 |---|---|
-| Top bar | Freeze time or change its speed, see who is in control, stop the car |
-| Map | Drag to move, scroll or pinch to zoom |
+| Top bar | Freeze time or change its speed, see who is in control, stop the car, and choose [what to show](#views) |
+| Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn |
 | Timing | How often each module runs, and how well it keeps up |
 | Drive | Keys, gamepad, and the pages that are open |
 | Map tab | Load or generate a track, place the car, move the start, show or hide layers |
@@ -45,6 +45,20 @@ Each box is a [module](core.md), and each arrow is a topic.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
 - The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
+
+## Views
+
+| View | Key | Shows |
+|---|---|---|
+| Follow | <kbd>F</kbd> | The map around the car |
+| Car up | <kbd>T</kbd> | The same, turned so that the car always faces up |
+| First person | <kbd>V</kbd> | The walls and LiDAR hits as seen from the car, with a small map of the whole track above |
+| Whole map | | The whole track, also after the window changes size |
+
+- <kbd>Q</kbd> and <kbd>E</kbd> turn the map. The arrow between their buttons turns it upright again.
+- In first person, + and − change how wide the car sees. Walls are drawn 40 cm high and the eye is at 25 cm, since maps do not hold heights. Switch off the Walls layer to see only what the LiDAR sees.
+- **Clean view** (<kbd>C</kbd>) hides all panels except the car's readings, which move below the map so that they cover nothing. Stop stays within reach.
+- The top bar also has buttons for dark or light, the timing panel, the side panel, and full screen. The browser remembers these choices, except for full screen. iPhones may not offer full screen.
 
 ## Timing
 

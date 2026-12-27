@@ -28,16 +28,28 @@
       </label>
       <output id="clock" data-tip="Simulated time">0.0 s</output>
     </div>
+    <div class="group" role="group" aria-label="Page">
+      <button id="theme" class="icon" aria-label="Dark or light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path class="part" d="M8 1.8a6.2 6.2 0 0 1 0 12.4z"/></svg></button>
+      <button id="show-timing" class="icon" aria-label="Timing panel" data-tip="Show or hide the timing panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M1.5 10h13v2a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12z"/></svg></button>
+      <button id="show-side" class="icon" aria-label="Side panel" data-tip="Show or hide the side panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M10 2.5h3A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5h-3z"/></svg></button>
+      <button id="clean" class="icon" aria-label="Clean view" data-tip="Clean view: only the map and the car's readings (C)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 10.5h7"/></svg></button>
+      <button id="full-screen" class="icon" aria-label="Full screen" data-tip="Full screen" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+    </div>
     <div class="group">
       <span id="who"></span>
       <button id="take-control" hidden>Take control</button>
       <button id="change-key" data-tip="Open this page with another key, or forget the one kept in this browser" hidden>Key</button>
-      <button id="stop" data-tip="Stop the car and hold it still (Space)">Stop</button>
+      <button id="stop" class="stop" data-tip="Stop the car and hold it still (Space)">Stop</button>
     </div>
   </header>
 
   <main>
-    <canvas id="map" aria-label="Map with the car and its LiDAR"></canvas>
+    <div id="scene">
+      <canvas id="map" aria-label="Map with the car and its LiDAR"></canvas>
+      <canvas id="mini" aria-label="The whole map, with the car" hidden></canvas>
+      <p id="hint" hidden></p>
+      <div id="problems" role="alert"></div>
+    </div>
     <dl id="readout">
       <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
       <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
@@ -47,12 +59,21 @@
     </dl>
     <div id="view-tools" role="group" aria-label="View">
       <button id="follow" aria-pressed="true" data-tip="Keep the car in view (F)">Follow</button>
+      <button id="car-up" aria-pressed="false" data-tip="Follow the car, and turn the map so that it always faces up (T)">Car up</button>
+      <button id="first-person" aria-pressed="false" data-tip="See what the car sees, with the whole map above (V)">First person</button>
       <button id="whole" data-tip="Show the whole map">Whole map</button>
-      <button id="zoom-in" aria-label="Zoom in">+</button>
-      <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+      <span class="joined">
+        <button id="turn-left" aria-label="Turn the map left" data-tip="Turn the map left (Q), or drag it with Shift held"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v4h4M3.4 7A5.3 5.3 0 1 1 3 10"/></svg></button>
+        <button id="upright" aria-label="Turn the map upright" data-tip="Turn the map upright again" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path class="part" d="M8 1.5l4 12-4-2.6-4 2.6z"/></svg></button>
+        <button id="turn-right" aria-label="Turn the map right" data-tip="Turn the map right (E), or drag it with Shift held"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 3v4H9M12.6 7A5.3 5.3 0 1 0 13 10"/></svg></button>
+      </span>
+      <span class="joined">
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+      </span>
+      <button id="leave-clean" data-tip="Bring the panels back (C)">Show panels</button>
+      <button id="clean-stop" class="stop" data-tip="Stop the car and hold it still (Space)">Stop</button>
     </div>
-    <p id="hint" hidden></p>
-    <div id="problems" role="alert"></div>
   </main>
 
   <section id="timing" aria-label="Timing">
@@ -93,6 +114,10 @@
         <div><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
         <div><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Car always faces up</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>First person</dd></div>
+        <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn the map</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Clean view</dd></div>
       </dl>
       <p class="note">The arrow keys drive too.</p>
       <h2>Gamepad</h2>

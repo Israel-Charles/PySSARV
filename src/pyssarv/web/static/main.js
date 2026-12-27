@@ -1,4 +1,5 @@
 import { Input } from "./input.js";
+import { isClean, setClean } from "./layout.js";
 import { Link } from "./link.js";
 import { MapView } from "./map.js";
 import { ParamControls } from "./params.js";
@@ -12,14 +13,23 @@ const make = (tag, properties = {}, ...children) => {
   return element;
 };
 
+const TURN = Math.PI / 12;
+const stops = document.querySelectorAll(".stop");
+
 let setup = null;
 let status = null;
 let held = false;
 let placing = false;
 const cards = new Map();
 
-const view = new MapView($("map"), {
-  follow: (following) => $("follow").setAttribute("aria-pressed", following),
+const view = new MapView($("map"), $("mini"), {
+  view: ({ mode, carUp, angle }) => {
+    $("follow").setAttribute("aria-pressed", mode === "follow");
+    $("car-up").setAttribute("aria-pressed", carUp);
+    $("first-person").setAttribute("aria-pressed", mode === "first");
+    $("upright").hidden = angle === 0;
+    $("upright").firstElementChild.style.rotate = `${-angle}rad`;
+  },
   layers: showLayers,
   place: (x, y, heading) => {
     setPlacing(false);
@@ -33,6 +43,7 @@ const link = new Link({
   state: (text) => {
     $("link-state").textContent = text;
     document.body.classList.toggle("offline", text !== "");
+    if (isClean() || !text) hint(text); // the header is hidden then
   },
   refused: () => askKey(true),
   setup: begin,
@@ -51,7 +62,12 @@ const input = new Input({
   keys: {
     KeyR: () => ask("reset"),
     KeyP: togglePause,
-    KeyF: () => view.follow(!view.following),
+    KeyF: () => toggleFollow(),
+    KeyT: () => view.carUp(!isPressed("car-up")),
+    KeyV: () => view.firstPerson(view.mode !== "first"),
+    KeyQ: () => view.turn(TURN),
+    KeyE: () => view.turn(-TURN),
+    KeyC: () => setClean(!isClean()),
     Escape: () => setPlacing(false),
   },
 });
@@ -70,6 +86,14 @@ async function ask(action, details) {
 
 function inControl() {
   return setup !== null && status?.driver === setup.you;
+}
+
+function isPressed(id) {
+  return $(id).getAttribute("aria-pressed") === "true";
+}
+
+function toggleFollow() {
+  view.look(view.mode === "follow" ? "free" : "follow");
 }
 
 function togglePause() {
@@ -106,8 +130,10 @@ function showFrame(frame) {
   view.update(frame);
   $("clock").textContent = `${fixed(frame.now, 1)} s`;
   held = frame.control?.held ?? false;
-  $("stop").textContent = held ? "Release" : "Stop";
-  $("stop").classList.toggle("held", held);
+  for (const stop of stops) {
+    stop.textContent = held ? "Release" : "Stop";
+    stop.classList.toggle("held", held);
+  }
   const source = frame.control?.source ?? "none";
   $("source").textContent = held ? "held still" : source === "none" ? "nobody" : source;
   const state = frame.state;
@@ -127,7 +153,8 @@ function showStatus(message) {
   document.body.classList.toggle("watching", !mine);
   for (const control of document.querySelectorAll(".needs-control")) control.disabled = !mine;
   $("take-control").hidden = mine || setup.role !== "control";
-  $("stop").disabled = setup.role !== "control" || (held && !mine);
+  for (const stop of stops) stop.disabled = setup.role !== "control" || (held && !mine);
+  view.eyeForward = status.slots.car_specs.values.lidar_forward;
   $("who").textContent = mine ? "You are in control" : driver ? `${driver.name} is in control` : "Nobody is in control";
   if (mine && !placing) hint("");
 
@@ -282,13 +309,18 @@ function problem(text) {
 // Buttons
 
 $("take-control").addEventListener("click", () => ask("take_control"));
-$("stop").addEventListener("click", () => ask("hold", { held: !held }));
+for (const stop of stops) stop.addEventListener("click", () => ask("hold", { held: !held }));
 $("pause").addEventListener("click", togglePause);
 $("speed").addEventListener("change", () => {
   ask("speed", { value: Number($("speed").value) });
   $("speed").blur();
 });
-$("follow").addEventListener("click", () => view.follow(!view.following));
+$("follow").addEventListener("click", toggleFollow);
+$("car-up").addEventListener("click", () => view.carUp(!isPressed("car-up")));
+$("first-person").addEventListener("click", () => view.firstPerson(view.mode !== "first"));
+$("turn-left").addEventListener("click", () => view.turn(TURN));
+$("turn-right").addEventListener("click", () => view.turn(-TURN));
+$("upright").addEventListener("click", () => view.upright());
 $("whole").addEventListener("click", () => view.showAll());
 $("zoom-in").addEventListener("click", () => view.zoom(1.4));
 $("zoom-out").addEventListener("click", () => view.zoom(1 / 1.4));

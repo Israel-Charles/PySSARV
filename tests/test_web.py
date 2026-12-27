@@ -1,11 +1,13 @@
 import json
 import os
+import re
 import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 from contextlib import ExitStack
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +17,7 @@ from websockets.sync.client import connect
 from pyssarv.core import ConfigError, ConfigStore
 from pyssarv.maps import TrackOptions, generate
 from pyssarv.sim import Simulation
+from pyssarv.web import server
 from pyssarv.web.access import Access, Keys, load_keys
 from pyssarv.web.server import Page, listen, make_server
 from pyssarv.web.wire import pack
@@ -148,15 +151,13 @@ def serve(tmp_path):
             sim = Simulation(generate(TrackOptions(seed=1)), store=store, maps=tmp_path / "maps")
             listening = cleanup.enter_context(listen("127.0.0.1", 0))
             port = listening.getsockname()[1]
-            server = make_server(Page(sim, access or Access(), "blue car"))
-            thread = threading.Thread(
-                target=server.run, kwargs={"sockets": [listening]}, daemon=True
-            )
+            web = make_server(Page(sim, access or Access(), "blue car"))
+            thread = threading.Thread(target=web.run, kwargs={"sockets": [listening]}, daemon=True)
             cleanup.enter_context(sim.runtime)
             thread.start()
 
             def finish():
-                server.should_exit = True
+                web.should_exit = True
                 thread.join(5)
                 assert not thread.is_alive()
 
@@ -308,6 +309,16 @@ def test_the_files_are_served_with_safe_headers(serve):
         assert "javascript" in script.headers["content-type"]
     with pytest.raises(urllib.error.HTTPError):
         urllib.request.urlopen(f"http://localhost:{port}/../server.py")
+
+
+def test_the_scripts_only_use_elements_that_the_page_has():
+    static = Path(server.__file__).parent / "static"
+    page = (static / "index.html").read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))
+    for script in static.glob("*.js"):
+        used = re.findall(r'\$\("([^"]+)"\)', script.read_text(encoding="utf-8"))
+        assert set(used) <= set(ids), script.name
 
 
 def test_visitors_can_connect_before_the_server_runs():

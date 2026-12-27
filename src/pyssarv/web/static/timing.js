@@ -114,6 +114,7 @@ function verdict(module, frozen) {
 }
 
 function draw(strip) {
+  if (!strip.clientWidth) return; // the panel is hidden
   const { module, span, speed } = strip.data;
   const ratio = devicePixelRatio, width = strip.clientWidth, height = strip.clientHeight;
   strip.width = width * ratio;
