@@ -29,8 +29,9 @@ class PathBraking(Braking):
 
     class Params(Braking.Params):
         side_margin: float = param(
-            0.05, min=0.0, max=0.5, step=0.01, unit="m", help="Room to leave beside the car."
-        )
+            0.05, min=0.0, max=0.5, step=0.01, unit="m",
+            help="Room to leave beside the car. Higher slows down more between close walls.",
+        )  # fmt: skip
 
     def __init__(self, params: Any = None) -> None:
         super().__init__(params)
@@ -53,20 +54,20 @@ class PathBraking(Braking):
 
         side = self.params.side_margin
         room, least, touched = look(side, side)
-        fastest = self.safe_speed(room, motion.speed, car)
+        fastest = float(self.safe_speed(room - self.params.margin, motion.speed, car))
         left, right = _gaps(points, front, rear, half)
         if min(left, right) < side and fastest < _CREEP:
             # Already too close to a wall beside it. Let the car leave it, but slowly.
             left, right = (max(-_NARROWER_M, min(gap, side)) for gap in (left, right))
-            closer = look(left, right)
-            fastest = max(fastest, min(_CREEP, self.safe_speed(closer[0], motion.speed, car)))
-        acting = asked.speed > fastest
+            closer = look(left, right)[0] - self.params.margin
+            fastest = max(fastest, min(_CREEP, float(self.safe_speed(closer, motion.speed, car))))
+        braking = self.brakes(fastest, motion, asked)
         reach = min(room, self.stopping_distance(motion.speed, car))
         shapes = [Shape("area", lane(curves[least], front, reach, half),
-                        "blocked" if acting else "clear")]  # fmt: skip
-        if acting and touched >= 0:
+                        "blocked" if braking else "clear")]  # fmt: skip
+        if braking and touched >= 0:
             shapes.append(Shape("mark", points[[touched]], "danger", 14.0))
-        return Advice(acting, fastest=fastest), Drawing(tuple(shapes), from_car=True)
+        return self.limit(fastest, motion, asked), Drawing(tuple(shapes), from_car=True)
 
 
 def _gaps(points: np.ndarray, front: float, rear: float, half: float) -> tuple[float, float]:

@@ -31,7 +31,7 @@ from pyssarv import __version__, compute
 from pyssarv.control import PRIORITY
 from pyssarv.core import ConfigError, ParamError, UnknownEntry, WiringError, describe
 from pyssarv.maps import MapError, Track, TrackOptions
-from pyssarv.messages import Drawing, ManualInput, Pose, Scale
+from pyssarv.messages import ControlState, Drawing, ManualInput, Pose, Scale
 from pyssarv.sim import Simulation
 from pyssarv.web.access import Access, Role
 from pyssarv.web.wire import pack
@@ -294,8 +294,14 @@ class Page:
             "now": runtime.now,
             "state": asdict(state) if state else None,
             "control": asdict(control.value) if control else None,
+            "doing": self._doing(control.value) if control else {},
             "layers": layers,
         }
+
+    def _doing(self, control: ControlState) -> dict[str, str]:
+        """What each assist does right now, or would do, in words."""
+        names = (*control.helping, *control.showing)
+        return {name: self.sim.runtime.read(name).value.doing for name in names}
 
     async def _send_status(self, visitor: Visitor) -> None:
         while True:

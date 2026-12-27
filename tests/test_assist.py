@@ -137,8 +137,7 @@ def follow_the_middle(sim, speed, seconds):
 @pytest.mark.parametrize("physics", PHYSICS.names())
 @pytest.mark.parametrize("speed", [1.5, 3.0, 8.0])
 def test_the_car_stops_before_a_wall_whoever_holds_the_throttle(method, physics, speed):
-    # ITTC also slows the car down for walls beside it, so the hall is wide.
-    sim = simulation(hall(width=8.0), method, physics, x=20.0 if speed < 5 else 10.0)
+    sim = simulation(hall(width=1.2), method, physics, x=20.0 if speed < 5 else 10.0)
     fastest, _ = hold(sim, 7.5 if speed < 3 else 5.0, speed)
     assert fastest == pytest.approx(speed, abs=0.05)
     assert sim.state.contacts == 0
@@ -154,16 +153,56 @@ def test_watching_the_curve_does_not_brake_on_a_clean_drive(width):
     assert sim.state.contacts == 0
 
 
-def test_time_to_collision_brakes_for_walls_the_car_would_pass():
-    sim = simulation(generate(TrackOptions(seed=3, width=1.2)), "ittc")
-    assert follow_the_middle(sim, 2.5, 4.0) > 0.5
-    # A long fixed time makes it worse.
-    calm = simulation(hall(), "ittc")
-    hold(calm, 1.0, 2.0)
-    assert not calm.runtime.read("brake_assist").value.acting
-    calm.runtime.slots["brake_assist"].tune(brake_below=3.0)
-    hold(calm, 0.1, 2.0)
-    assert calm.runtime.read("brake_assist").value.acting
+def ittc_limit(points, speed=3.0, **params):
+    method = BRAKING.create("ittc", BRAKING.get("ittc").Params(**params))
+    return method.advise(np.array(points), Odometry(speed, 0.0), DriveCommand(9.0, 0.0), CAR)[0]
+
+
+def test_time_to_collision_uses_the_share_of_the_speed_along_each_beam():
+    ahead, beside, speed = 0.6, 0.35, 2.0
+    limit = ittc_limit([[CAR.lidar_forward + ahead, beside]], speed, side_margin=1.0)
+    beam = math.hypot(ahead, beside)
+    share = ahead / beam
+    left = beam - HALF / (beside / beam)  # with the margin, it leaves the car at its side
+    after_reacting = left - speed * share * 0.15
+    assert limit.fastest * share == pytest.approx(
+        math.sqrt(2 * 0.8 * CAR.max_braking * after_reacting)
+    )
+    fixed = ittc_limit([[CAR.lidar_forward + ahead, beside]], side_margin=1.0, brake_below=0.5)
+    left = beam - (FRONT - CAR.lidar_forward) / share  # and without, at its front
+    assert fixed.fastest * share == pytest.approx(left / 0.5)
+
+
+def test_time_to_collision_leaves_out_what_the_car_passes():
+    ahead, beside = CAR.lidar_forward + 0.5, HALF + 0.12
+    for side in (beside, -beside):
+        assert ittc_limit([[ahead, side]]).fastest == math.inf
+        assert ittc_limit([[ahead, side]], side_margin=0.15).fastest < 3.0
+    assert ittc_limit([[0.3, 0.0], [-1.0, 0.0]]).fastest == math.inf  # over or behind the car
+
+
+def test_time_to_collision_brakes_in_bends_but_not_for_walls_beside_the_car():
+    straight = simulation(hall(width=0.8), "ittc")
+    hold(straight, 2.0, 3.0)
+    assert straight.state.speed == pytest.approx(3.0, abs=0.05)
+    assert not straight.runtime.read("brake_assist").value.acting
+    straight.runtime.slots["brake_assist"].tune(side_margin=0.5)
+    hold(straight, 1.0, 3.0)
+    assert straight.state.speed < 2.0
+
+    bends = simulation(generate(TrackOptions(seed=3, width=1.2)), "ittc")
+    assert 0.05 < follow_the_middle(bends, 3.0, 8.0) < 0.5
+
+
+def test_a_limit_is_only_called_braking_when_it_slows_the_car_down():
+    sim = simulation(hall(), x=29.0 - FRONT)
+    advice = lambda: sim.runtime.read("brake_assist").value  # noqa: E731
+    hold(sim, 0.1, 4.0)
+    assert advice().acting
+    assert advice().doing == "limiting speed"  # still getting faster
+    hold(sim, 3.0, 4.0)
+    assert sim.state.speed == pytest.approx(0.0, abs=0.02)
+    assert advice().doing == "braking"  # holds it
 
 
 @EVERY_METHOD

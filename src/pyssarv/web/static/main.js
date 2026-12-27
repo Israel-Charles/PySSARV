@@ -140,7 +140,7 @@ function showFrame(frame) {
   }
   const source = frame.control?.source ?? "none";
   $("source").textContent = held ? "held still" : source === "none" ? "nobody" : source;
-  assists.show(frame.control);
+  assists.show(frame.control, frame.doing);
   const state = frame.state;
   if (!state) return;
   $("car-speed").textContent = fixed(state.speed, 1);

@@ -3,9 +3,8 @@
 import { ParamControls } from "./params.js";
 import { explain } from "./tips.js";
 
-// What each one is called, and what to say when it changes the command or only shows that it would.
 const NAMES = {
-  brake_assist: { title: "Braking", helping: "braking", showing: "would brake", key: "B" },
+  brake_assist: { title: "Braking", key: "B" },
 };
 const MODES = {
   off: "Does nothing",
@@ -13,10 +12,11 @@ const MODES = {
   on: "Helps whoever drives",
 };
 const SHOWN_MS = 400; // at least, so that a short moment can be seen
+const WORDS_MS = 150; // at least, so that the words do not flicker
 
 export class AssistPanel {
   #rows = new Map(); // slot: { element, buttons, state, strength, entry }
-  #active = new Map(); // slot: { how, until }
+  #active = new Map(); // slot: { how, words, since, until }
 
   // `reading` shows what they do. `tune(slot, param, value)` asks for a change.
   constructor(list, reading, tune) {
@@ -53,19 +53,24 @@ export class AssistPanel {
     if (wanted.some((element, i) => element !== this.list.children[i])) this.list.replaceChildren(...wanted);
   }
 
-  // Which ones act now, from the newest frame.
-  show(control) {
+  // Which ones act now, from the newest frame. `doing` has a few words for each.
+  show(control, doing) {
     const now = performance.now();
     for (const how of ["showing", "helping"]) {
-      for (const slot of control?.[how] ?? []) this.#active.set(slot, { how, until: now + SHOWN_MS });
+      for (const slot of control?.[how] ?? []) {
+        const words = how === "helping" ? doing[slot] : `would be ${doing[slot]}`, last = this.#active.get(slot);
+        const keep = last?.how === how && (last.words === words || now - last.since < WORDS_MS);
+        this.#active.set(slot, { ...(keep ? last : { how, words, since: now }), until: now + SHOWN_MS });
+      }
     }
     for (const [slot, { until }] of this.#active) if (until < now) this.#active.delete(slot);
     const words = [];
     let most = "";
     for (const [slot, row] of this.#rows) {
-      const how = row.failed ? "failed" : row.mode === "off" ? "" : this.#active.get(slot)?.how ?? "";
+      const active = row.mode === "off" ? null : this.#active.get(slot);
+      const how = row.failed ? "failed" : active?.how ?? "";
       row.element.dataset.now = how;
-      if (how) words.push(how === "failed" ? `${titleOf(slot).toLowerCase()} failed` : NAMES[slot]?.[how] ?? `${titleOf(slot).toLowerCase()} acts`);
+      if (how) words.push(row.failed ? `${titleOf(slot).toLowerCase()} failed` : active.words);
       if (how && most !== "failed" && most !== "helping") most = how;
     }
     const ready = [...this.#rows.values()].filter((row) => row.mode !== "off").length;

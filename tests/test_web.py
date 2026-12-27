@@ -228,6 +228,11 @@ def test_what_an_assist_draws_moves_with_the_car(serve):
     x, y, _ = frame["state"]["pose"]
     assert np.hypot(points[:, 0] - x, points[:, 1] - y).min() == pytest.approx(0.465, abs=0.02)
 
+    page.ask("tune", slot="brake_assist", values={"margin": 1.0, "reaction": 1.0, "braking": 10})
+    page.drive_until(lambda state: state["speed"] > 1.0)
+    frame = page.wait("frame", lambda frame: frame["doing"])
+    assert frame["doing"]["brake_assist"] in ("braking", "limiting speed")
+
 
 def test_the_car_stops_when_the_page_goes_away(serve):
     visit = serve()
