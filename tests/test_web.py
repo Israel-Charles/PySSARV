@@ -290,9 +290,11 @@ def test_the_files_are_served_with_safe_headers(serve):
         urllib.request.urlopen(f"http://localhost:{port}/../server.py")
 
 
+def test_visitors_can_connect_before_the_server_runs():
+    with listen("127.0.0.1", 0) as listening:
+        socket.create_connection(listening.getsockname(), timeout=2).close()
+
+
 def test_a_port_in_use_is_noticed():
-    with listen("127.0.0.1", 0) as first:
-        first.listen()
-        with pytest.raises(OSError):
-            listen("127.0.0.1", first.getsockname()[1])
-    assert isinstance(first, socket.socket)
+    with listen("127.0.0.1", 0) as first, pytest.raises(OSError):
+        listen("127.0.0.1", first.getsockname()[1])

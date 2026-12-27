@@ -416,7 +416,7 @@ class _Headers:
 
 
 def listen(host: str, port: int) -> socket.socket:
-    """Open the port, so that a port in use is known before anything starts."""
+    """Open the port. Visitors who come before the server runs wait for it."""
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows would share the port otherwise
@@ -424,6 +424,7 @@ def listen(host: str, port: int) -> socket.socket:
         else:
             server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind((host, port))
+        server.listen()
     except OSError:
         server.close()
         raise
