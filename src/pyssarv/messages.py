@@ -122,9 +122,9 @@ class Scale:
 
 @dataclass(frozen=True, eq=False)
 class Shape:
-    """Something to draw on the map. `size` is in pixels for dots and lines."""
+    """Something to draw on the map. `size` is in pixels, and an area has none."""
 
-    kind: str  # dots, line or area
+    kind: str  # dots, line, area, or mark: a ring around each point, on top of all else
     points: np.ndarray  # one row per point, in the map frame unless the drawing says otherwise
     color: str | Scale  # a CSS color, a name from the page's palette, or a scale for dots
     size: float = 2.0

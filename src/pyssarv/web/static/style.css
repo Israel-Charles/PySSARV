@@ -21,6 +21,10 @@
   --map-car-detail: light-dark(#191919, #ffffff);
   --map-tire: light-dark(#3a3e44, #16181a);
   --map-touching: #dc3c3d;
+  /* Where an assist looks: nothing in the way, something in the way, and what that is. */
+  --map-clear: light-dark(rgb(37 125 224 / 0.22), rgb(51 140 237 / 0.3));
+  --map-blocked: rgb(220 60 61 / 0.45);
+  --map-danger: #dc3c3d;
   /* From low to high. The steps in lightness keep them apart for color-blind people. */
   --scale-1: light-dark(#a10107, #fe3962);
   --scale-2: light-dark(#945905, #fa8603);
@@ -133,6 +137,10 @@ main { grid-area: map; position: relative; min-height: 0; }
 .scale .marks { position: relative; height: 1.3em; font-size: 0.8rem; }
 .scale .marks span { position: absolute; translate: -50%; }
 #contacts.touching { color: var(--bad); font-weight: 700; }
+#assisting { border-radius: 4px; padding: 0 6px; margin-right: -6px; border: 1px solid transparent; }
+#assisting[data-now="showing"] { border-color: var(--quiet); }
+#assisting[data-now="helping"] { background: var(--warn); color: #191919; font-weight: 600; }
+#assisting[data-now="failed"] { background: var(--bad); color: #fff; font-weight: 600; }
 #view-tools { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 226px); }
 .joined { display: flex; gap: 2px; }
 .joined button { min-width: 32px; display: grid; place-items: center; }
@@ -192,6 +200,12 @@ nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(
 #panel-tune, #panel-topics { padding-top: 10px; }
 #panel-topics .note { margin-bottom: 6px; }
 #panel-topics td:last-child, #panel-topics th:last-child { padding-right: 0; }
+#assists li { border-left: 3px solid var(--line); padding-left: 10px; margin: 8px 0; }
+#assists li[data-now="showing"] { border-color: var(--quiet); }
+#assists li[data-now="helping"] { border-color: var(--warn); }
+#assists li[data-now="failed"] { border-color: var(--bad); }
+#assists .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+#assists b[data-tip] { cursor: help; }
 .keys { margin-top: 6px; }
 .keys div { display: flex; gap: 10px; padding: 2px 0; }
 .keys dt { width: 105px; }

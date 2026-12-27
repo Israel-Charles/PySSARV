@@ -65,7 +65,7 @@ class PathBraking(Braking):
         shapes = [Shape("area", lane(curves[least], front, reach, half),
                         "blocked" if acting else "clear")]  # fmt: skip
         if acting and touched >= 0:
-            shapes.append(Shape("dots", points[[touched]], "danger", 9.0))
+            shapes.append(Shape("mark", points[[touched]], "danger", 14.0))
         return Advice(acting, fastest=fastest), Drawing(tuple(shapes), from_car=True)
 
 

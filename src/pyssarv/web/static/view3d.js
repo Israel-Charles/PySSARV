@@ -47,7 +47,7 @@ export function drawView(c, ratio, camera, { field, around, above }, scene) {
   c.fillRect(0, Math.max(view.horizon, 0), width, height);
   floorLines(view);
   const shapes = [...layers].filter(([name, layer]) => layer.shown && name !== "car").flatMap(([, layer]) => layer.shapes);
-  for (const shape of shapes) if (shape.kind !== "dots") onFloor(view, shape);
+  for (const shape of shapes) if (shape.kind === "line" || shape.kind === "area") onFloor(view, shape);
 
   const [cx, cy] = fromCar(pose, car.wheelbase / 2, 0);
   const things = shapes.filter(({ kind }) => kind === "dots").flatMap((shape) => dots(view, shape));
@@ -72,6 +72,7 @@ export function drawView(c, ratio, camera, { field, around, above }, scene) {
   }
   drawAll(hiding);
   if (inside && view.z > WALL) tops(view, walls.loops, touch.tops);
+  for (const shape of shapes) if (shape.kind === "mark") marks(view, shape);
   if (!showCar) return;
   if (inside && edge.some((corner) => isHidden(view, grid, corner))) {
     throughWalls(view, scene);
@@ -202,6 +203,25 @@ function dots(view, { points, color: chosen, size }) {
     });
   }
   return found;
+}
+
+function marks(view, { points, color: name, size }) {
+  const { c, focus, middle: [mx, my], ratio } = view;
+  for (let i = 0; i < points.length; i += 2) {
+    const [ahead, left, up] = seen(view, points[i], points[i + 1], DOTS);
+    if (ahead > NEAR) ring(c, mx - (focus * left) / ahead, my - (focus * up) / ahead, (size / 2) * ratio, ratio, name);
+  }
+}
+
+// `pixel` is the size of one on the screen, in the units of the canvas.
+export function ring(c, x, y, radius, pixel, name) {
+  c.beginPath();
+  c.arc(x, y, radius, 0, 2 * Math.PI);
+  for (const [chosen, width] of [["floor", 6], [name, 3]]) {
+    c.strokeStyle = paint(chosen);
+    c.lineWidth = width * pixel;
+    c.stroke();
+  }
 }
 
 function drawAll(things) {

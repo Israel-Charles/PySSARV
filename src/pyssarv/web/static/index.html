@@ -55,6 +55,7 @@
       <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
       <div><dt>Side slip</dt><dd><span id="slip">0.0</span> m/s</dd></div>
       <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
+      <div><dt>Assists</dt><dd><span id="assisting">off</span></dd></div>
       <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
     </dl>
     <div id="view-tools" role="group" aria-label="View">
@@ -108,11 +109,15 @@
     </nav>
 
     <section role="tabpanel" id="panel-drive" aria-labelledby="tab-drive">
+      <h2>Assists</h2>
+      <ul id="assists"></ul>
+      <p class="note">They help whoever drives. Below 100%, braking softens a crash but may not prevent it. More settings are under Tune.</p>
       <h2>Keyboard</h2>
       <dl class="keys">
         <div><dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Forward, reverse</dd></div>
         <div><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Left, right</dd></div>
         <div><dt><kbd>Space</kbd></dt><dd>Stop and hold</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>Braking assist off, on</dd></div>
         <div><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
         <div><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>

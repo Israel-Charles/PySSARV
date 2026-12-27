@@ -1,3 +1,4 @@
+import { AssistPanel } from "./assists.js";
 import { Input } from "./input.js";
 import { isClean, setClean } from "./layout.js";
 import { Link } from "./link.js";
@@ -40,6 +41,7 @@ const view = new MapView($("map"), $("mini"), {
 });
 const timing = new TimingTable($("timing-rows"));
 const topics = new TopicTable($("topic-rows"));
+const assists = new AssistPanel($("assists"), $("assisting"), (...change) => tune(...change));
 
 const link = new Link({
   state: (text) => {
@@ -62,6 +64,7 @@ const input = new Input({
   stop: () => ask("hold", { held: true }),
   gamepad: (text) => { if ($("gamepad").textContent !== text) $("gamepad").textContent = text; },
   keys: {
+    KeyB: () => assists.toggle("brake_assist"),
     KeyR: () => ask("reset"),
     KeyP: togglePause,
     KeyF: () => toggleFollow(),
@@ -137,6 +140,7 @@ function showFrame(frame) {
   }
   const source = frame.control?.source ?? "none";
   $("source").textContent = held ? "held still" : source === "none" ? "nobody" : source;
+  assists.show(frame.control);
   const state = frame.state;
   if (!state) return;
   $("car-speed").textContent = fixed(state.speed, 1);
@@ -170,6 +174,7 @@ function showStatus(message) {
   $("backend").textContent = `Heavy math runs on ${status.backend}.`;
 
   for (const [name, slot] of Object.entries(status.slots)) showSlot(name, slot);
+  assists.update(status, setup.families, mine);
   for (const module of status.modules) showFailure(module);
   showMaps();
   $("visitors").replaceChildren(...status.visitors.map((one) => make("li", {},
@@ -246,7 +251,7 @@ function buildCard(name, slot) {
       ask("switch", { slot: name, entry: choose.value });
       choose.blur();
     });
-    fields.append(make("label", { className: "row" }, "Model ", choose));
+    fields.append(make("label", { className: "row" }, slot.family === "physics" ? "Model " : "Method ", choose));
   }
   const failure = make("p", { className: "failure", hidden: true });
   const restart = make("button", { type: "button", textContent: "Restart" });

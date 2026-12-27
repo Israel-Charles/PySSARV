@@ -48,7 +48,7 @@ class IttcBraking(Braking):
         acting = asked.speed > fastest
         hit = lidar + np.array([x[nearest], y[nearest]])
         color = "danger" if acting else "faint"
-        beam = Shape("line", np.stack([lidar, hit]), color, 2.0)
-        return Advice(acting, fastest=fastest), Drawing(
-            (beam, Shape("dots", hit[None], color, 9.0)), from_car=True
-        )
+        shapes = [Shape("line", np.stack([lidar, hit]), color, 2.0)]
+        if acting:
+            shapes.append(Shape("mark", hit[None], color, 14.0))
+        return Advice(acting, fastest=fastest), Drawing(tuple(shapes), from_car=True)

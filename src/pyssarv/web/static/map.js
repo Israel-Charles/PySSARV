@@ -1,7 +1,7 @@
 // The map and everything drawn on it. Positions are in meters, with y pointing up.
 
 import { onColorChange, paint, painter } from "./color.js";
-import { BEHIND, CAMERAS, HIGHEST, LOWEST, drawView } from "./view3d.js";
+import { BEHIND, CAMERAS, HIGHEST, LOWEST, drawView, ring } from "./view3d.js";
 import { traceWalls } from "./walls.js";
 
 const NEAREST = 5, FARTHEST = 400; // pixels per meter
@@ -50,7 +50,7 @@ export class MapView {
   }
 
   label(layer) {
-    return LAYER_NAMES[layer] ?? layer[0].toUpperCase() + layer.slice(1);
+    return LAYER_NAMES[layer] ?? layer[0].toUpperCase() + layer.slice(1).replaceAll("_", " ");
   }
 
   async setTrack(track) {
@@ -207,7 +207,10 @@ export class MapView {
     const scale = this.#scale * ratio;
     this.#drawMap(c, this.#middle, scale, this.#shownAngle());
     for (const layer of this.layers.values()) {
-      if (layer.shown) for (const shape of layer.shapes) this.#shape(c, shape, ratio / scale);
+      if (layer.shown) for (const shape of layer.shapes) if (shape.kind !== "mark") this.#shape(c, shape, ratio / scale);
+    }
+    for (const layer of this.layers.values()) {
+      if (layer.shown) for (const shape of layer.shapes) if (shape.kind === "mark") this.#shape(c, shape, ratio / scale);
     }
     if (this.#placing?.from) this.#arrow(c, ratio / scale);
   }
@@ -265,6 +268,10 @@ export class MapView {
         c.fillStyle = colorOf(i / 2);
         c.fillRect(points[i] - width / 2, points[i + 1] - width / 2, width, width);
       }
+      return;
+    }
+    if (kind === "mark") {
+      for (let i = 0; i < points.length; i += 2) ring(c, points[i], points[i + 1], width / 2, pixel, color);
       return;
     }
     c.fillStyle = c.strokeStyle = paint(color);

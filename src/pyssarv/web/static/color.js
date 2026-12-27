@@ -8,6 +8,7 @@ document.documentElement.append(probe);
 // Names that modules may use, taken from the stylesheet.
 const PALETTE = new Set([
   "floor", "solid", "wall", "raised", "top", "faint", "start", "car", "car-detail", "tire", "touching",
+  "clear", "blocked", "danger",
 ]);
 
 const found = new Map();
