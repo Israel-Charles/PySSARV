@@ -289,6 +289,7 @@ def command(control=None, now=0.0, age=0.0, **inputs):
         "hold": False,
         "gamepad": ManualInput(),
         "keyboard": ManualInput(),
+        "driver": None,
     }
     given = Inputs.of(now - age, **(everything | inputs))
     given._now = now
@@ -303,6 +304,16 @@ def test_the_gamepad_wins_over_the_keyboard():
     assert asked.steering == pytest.approx(0.7 * CAR.max_steering)
     asked, by = command(keyboard=keyboard, gamepad=gamepad)
     assert (asked.speed, by.source) == (-0.75, "gamepad")
+
+
+def test_an_algorithm_drives_until_a_person_does():
+    driver = DriveCommand(6.0, -0.4)
+    assert command(driver=driver)[0] == driver
+    asked, by = command(driver=driver, keyboard=ManualInput(1.0, 0.0, True))
+    assert (asked.speed, by.source) == (3.0, "keyboard")
+    assert command(driver=driver, now=5.0, age=0.3) == command()
+    asked, by = command(driver=driver, hold=True)
+    assert (asked, by.source) == (DriveCommand(0.0, 0.0), "driver")
 
 
 def test_the_car_stops_when_nobody_drives_or_the_input_is_old():
@@ -338,6 +349,22 @@ def test_the_car_drives_turns_and_stops(sim):
     assert state.pose.heading > 0.3  # left is positive
     sim.runtime.advance(1.5)  # nobody repeats the command, so it goes stale
     assert sim.state.speed == pytest.approx(0.0, abs=0.01)
+
+
+def test_a_program_drives_within_the_limits_of_the_car(sim):
+    for _ in range(40):
+        sim.command(DriveCommand(np.float64(4.0), 0.0))
+        sim.runtime.advance(0.025)
+    assert sim.state.speed == pytest.approx(4.0, abs=0.1)
+    sim.command(DriveCommand(-100.0, 0.0))
+    sim.runtime.advance(0.2)
+    assert sim.state.speed > 4.0 - 0.2 * CAR.max_braking - 0.1
+    sim.command(DriveCommand(0.0, 9.0))
+    sim.runtime.advance(0.2)
+    assert sim.state.steering == CAR.max_steering
+    for wrong in (math.nan, math.inf):
+        with pytest.raises(ValueError, match="cannot follow"):
+            sim.command(DriveCommand(1.0, wrong))
 
 
 @AT_WALLS

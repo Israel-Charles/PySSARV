@@ -39,6 +39,6 @@ def test_the_core_guide_works_as_written(tmp_path, run_guide):
 
 
 def test_the_simulator_guide_works_as_written(run_guide):
-    _, _, (speed, beams, points) = run_guide("simulator.md")
+    _, _, (speed, beams, contacts, points) = run_guide("simulator.md")
     assert abs(float(speed) - 1.5) < 0.05
-    assert (beams, points) == ("1081", "50")
+    assert (beams, contacts, points) == ("1081", "0", "50")

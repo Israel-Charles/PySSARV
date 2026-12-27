@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import math
 import threading
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.control import PRIORITY, Control
 from pyssarv.core import ConfigStore, Runtime
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
-from pyssarv.messages import CarState, ManualInput, Pose
+from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
 from pyssarv.sim.lidar import Lidar
 from pyssarv.sim.physics import PHYSICS, fits
 from pyssarv.sim.raycast import cast
@@ -122,6 +123,16 @@ class Simulation:
         if source not in PRIORITY:
             raise ValueError(f"'{source}' cannot drive (use {' or '.join(PRIORITY)})")
         self.runtime.publish(source, asked)
+
+    def command(self, command: DriveCommand) -> None:
+        """Drive from a program. A person at the keyboard or gamepad takes over.
+
+        Repeat it, since an old command stops the car. The car's limits apply.
+        """
+        command = DriveCommand(float(command.speed), float(command.steering))
+        if not (math.isfinite(command.speed) and math.isfinite(command.steering)):
+            raise ValueError(f"the car cannot follow {command}")
+        self.runtime.publish("driver", command)
 
     def _folder(self) -> MapFolder:
         if self.maps is None:

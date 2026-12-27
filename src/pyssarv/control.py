@@ -9,14 +9,20 @@ from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.messages import STALE_S, ControlState, DriveCommand, ManualInput
 
-# The first one active drives.
+# What a person drives with. The first one active drives, and a driver only when none is.
 PRIORITY = ("gamepad", "keyboard")
+_STOP = DriveCommand(0.0, 0.0)
 
 
 class Control(Module):
     """Takes the first active source, and stops the car when there is none or it goes quiet."""
 
-    inputs: ClassVar = {"car_specs": CarSpecs, "hold": bool, **dict.fromkeys(PRIORITY, ManualInput)}
+    inputs: ClassVar = {
+        "car_specs": CarSpecs,
+        "hold": bool,
+        **dict.fromkeys(PRIORITY, ManualInput),
+        "driver": DriveCommand,
+    }
     outputs: ClassVar = {"command": DriveCommand, "control": ControlState}
 
     class Params(ModuleParams):
@@ -36,12 +42,19 @@ class Control(Module):
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
         held = bool(inputs["hold"])
+        source, command = self._choose(inputs)
+        if held:
+            command = _STOP
+        return {"command": command, "control": ControlState(source, held)}
+
+    def _choose(self, inputs: Inputs) -> tuple[str, DriveCommand]:
         for source in PRIORITY:
             asked = inputs[source]
             if asked and asked.active and inputs.age(source) <= STALE_S:
-                command = DriveCommand(0.0, 0.0) if held else self._command(source, asked, inputs)
-                return {"command": command, "control": ControlState(source, held)}
-        return {"command": DriveCommand(0.0, 0.0), "control": ControlState("none", held)}
+                return source, self._command(source, asked, inputs)
+        if inputs["driver"] and inputs.age("driver") <= STALE_S:
+            return "driver", inputs["driver"]
+        return "none", _STOP
 
     def _command(self, source: str, asked: ManualInput, inputs: Inputs) -> DriveCommand:
         car = inputs["car_specs"] or CarSpecs()

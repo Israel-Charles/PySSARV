@@ -17,6 +17,7 @@ pyssarv sim --share                          # let other devices open the page
 ```mermaid
 flowchart LR
     P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
+    A["Your algorithm"] -- driver --> C
     C -- command --> V["physics, 100 Hz"]
     V -- true_state --> L["lidar, 40 Hz"]
     M["Map"] -- track --> V
@@ -192,6 +193,30 @@ print(scan.ranges.size)  # 1081
 ```
 
 The same steps with the same seeds give exactly the same result.
+
+### Drive with your own algorithm
+
+`sim.command` takes a speed in m/s and a front wheel angle in radians, positive to the left. This loop steers toward the side with more room:
+
+```python
+import numpy as np
+
+from pyssarv.messages import DriveCommand
+
+for _ in range(800):  # 20 seconds
+    ranges = sim.runtime.read("scan").value.ranges
+    front = ranges[180:-180].clip(max=5.0)  # from 90° right to 90° left
+    right, ahead, left = (part.mean() for part in np.split(front, [240, 481]))
+    sim.command(DriveCommand(speed=ahead, steering=0.5 * (left - right)))
+    sim.runtime.advance(0.025)  # one turn of the LiDAR
+
+print(sim.state.contacts)  # 0, it touched no wall
+```
+
+- It gets around generated tracks. Tighter ones, such as ICRA 2025, need a better algorithm.
+- `sim.state` holds the true pose, speed and wall contacts, for a reward or a score. [Hitting a wall](#hitting-a-wall) helps to choose what a crash does.
+- `sim.reset()` puts the car back at the start, and `sim.place(Pose(x, y, heading))` anywhere it fits.
+- A command counts for 0.25 s, then the car stops. The gamepad and the keyboard go first, and `sim.hold()` stops the car whoever drives.
 
 ## Draw on the map
 
