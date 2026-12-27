@@ -165,7 +165,10 @@ def serve(tmp_path):
 
             def visit(key="", **options):
                 address = f"ws://localhost:{port}/link"
-                link = connect(address, max_size=None, close_timeout=0.5, **options)
+                # Pings run in a thread that also waits for the link to end. Before Python 3.13,
+                # two threads that wait for the same one can fail with "release unlocked lock".
+                options |= {"ping_interval": None, "max_size": None, "close_timeout": 0.5}
+                link = connect(address, **options)
                 return Visitor(cleanup.enter_context(link), key)
 
             visit.sim, visit.port = sim, port
