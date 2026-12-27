@@ -10,8 +10,10 @@ import numpy as np
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
-from pyssarv.messages import CarState, Drawing, Pose, Scan, Shape
+from pyssarv.messages import CarState, Drawing, Pose, Scale, Scan, Shape
 from pyssarv.sim.raycast import cast, cast_cells
+
+_RED_M = 0.3  # hits closer than this all look the same
 
 
 class Lidar(Module):
@@ -31,6 +33,9 @@ class Lidar(Module):
             0.01, min=0.0, max=0.5, step=0.005, unit="m", help="Spread of the measured distance."
         )
         seed: int = param(0, min=0, max=2**31 - 1, help="The same seed gives the same noise.")
+        color_far: float = param(
+            10.0, min=1.0, max=100.0, step=1.0, unit="m", help="Where the colors of the hits end."
+        )
 
     def __init__(self, params: Any = None) -> None:
         super().__init__(params)
@@ -61,7 +66,8 @@ class Lidar(Module):
             ranges = np.where(hit, np.clip(noisy, 0.0, p.max_range), ranges)
         ranges.setflags(write=False)
         dots = np.stack([np.cos(angles[hit]), np.sin(angles[hit])], axis=1) * ranges[hit, None]
+        colors = Scale("LiDAR distance", ranges[hit], _RED_M, p.color_far, "m", log=True)
         return {
             "scan": Scan(ranges, -view / 2, step, p.max_range),
-            "draw_lidar": Drawing((Shape("dots", dots + np.array([at.x, at.y]), "lidar", 3.0),)),
+            "draw_lidar": Drawing((Shape("dots", dots + np.array([at.x, at.y]), colors, 4.0),)),
         }

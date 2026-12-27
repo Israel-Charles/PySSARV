@@ -20,8 +20,15 @@
   --map-car: light-dark(#f47230, #e76624);
   --map-car-detail: light-dark(#191919, #ffffff);
   --map-tire: light-dark(#3a3e44, #16181a);
-  --map-lidar: light-dark(#00a383, #00c9a2);
   --map-touching: #dc3c3d;
+  /* From low to high. The steps in lightness keep them apart for color-blind people. */
+  --scale-1: light-dark(#a10107, #fe3962);
+  --scale-2: light-dark(#945905, #fa8603);
+  --scale-3: light-dark(#a79412, #ffd55f);
+  --scale-4: light-dark(#13a797, #a7ffcc);
+  --scale-5: light-dark(#006e85, #69d8fe);
+  --scale-6: light-dark(#3037d2, #87a3fd);
+  --scale-7: light-dark(#53006b, #996dfe);
   font: 14px/1.45 system-ui, sans-serif;
 }
 
@@ -120,6 +127,11 @@ main { grid-area: map; position: relative; min-height: 0; }
 #readout .speed { align-items: baseline; }
 #readout b { font-size: 2.1rem; line-height: 1.15; font-weight: 600; }
 #wheel { display: inline-block; width: 6px; height: 16px; border-radius: 2px; background: var(--text); vertical-align: -2px; margin-right: 6px; }
+#readout .scale { display: block; margin-top: 4px; }
+.scale i { display: block; font-style: normal; min-width: 140px; }
+.scale .colors { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--scale-1), var(--scale-2), var(--scale-3), var(--scale-4), var(--scale-5), var(--scale-6), var(--scale-7)); }
+.scale .marks { position: relative; height: 1.3em; font-size: 0.8rem; }
+.scale .marks span { position: absolute; translate: -50%; }
 #contacts.touching { color: var(--bad); font-weight: 700; }
 #view-tools { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 226px); }
 .joined { display: flex; gap: 2px; }

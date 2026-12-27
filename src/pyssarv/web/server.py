@@ -31,7 +31,7 @@ from pyssarv import __version__, compute
 from pyssarv.control import PRIORITY
 from pyssarv.core import ConfigError, ParamError, UnknownEntry, WiringError, describe
 from pyssarv.maps import MapError, Track, TrackOptions
-from pyssarv.messages import Drawing, ManualInput, Pose
+from pyssarv.messages import Drawing, ManualInput, Pose, Scale
 from pyssarv.sim import Simulation
 from pyssarv.web.access import Access, Role
 from pyssarv.web.wire import pack
@@ -281,7 +281,7 @@ class Page:
                 layers[name.removeprefix(_LAYER)] = [
                     {
                         "kind": shape.kind,
-                        "color": shape.color,
+                        "color": _color(shape.color),
                         "size": shape.size,
                         "points": np.asarray(shape.points, dtype=np.float32).ravel(),
                     }
@@ -473,6 +473,12 @@ def _describe_track(track: Track) -> dict[str, Any]:
         "start_line": [list(end) for end in track.start_line] if track.start_line else None,
         "centerline": None if line is None else line[:, :2].astype(np.float32).ravel(),
     }
+
+
+def _color(color: str | Scale) -> str | dict[str, Any]:
+    if isinstance(color, str):
+        return color
+    return vars(color) | {"values": np.asarray(color.values, dtype=np.float32)}
 
 
 def _pose(x: float, y: float, heading: float) -> Pose:

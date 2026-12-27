@@ -3,6 +3,7 @@ import { isClean, setClean } from "./layout.js";
 import { Link } from "./link.js";
 import { MapView } from "./map.js";
 import { ParamControls } from "./params.js";
+import { showScales } from "./scales.js";
 import { explain } from "./tips.js";
 import { TimingTable, TopicTable, fixed } from "./timing.js";
 
@@ -155,6 +156,7 @@ function showStatus(message) {
   $("take-control").hidden = mine || setup.role !== "control";
   for (const stop of stops) stop.disabled = setup.role !== "control" || (held && !mine);
   view.car = status.slots.car_specs.values;
+  showScales($("readout"), view.layers);
   $("who").textContent = mine ? "You are in control" : driver ? `${driver.name} is in control` : "Nobody is in control";
   if (mine && !placing) hint("");
 
@@ -204,6 +206,7 @@ function showLayers() {
     box.addEventListener("change", () => {
       layer.shown = box.checked;
       view.redraw();
+      showScales($("readout"), view.layers);
     });
     return make("li", {}, make("label", {}, box, ` ${view.label(name)}`));
   }));

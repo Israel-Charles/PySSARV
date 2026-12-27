@@ -186,7 +186,9 @@ def test_the_page_gets_everything_it_draws(serve):
     assert bytes(track["image"][:4]) == b"\x89PNG"
     assert track["width"] * track["resolution"] > 5
     frame = page.wait("frame", lambda frame: "lidar" in frame["layers"])
-    assert frame["layers"]["lidar"][0]["points"].size > 1000
+    hits = frame["layers"]["lidar"][0]
+    assert hits["points"].size > 1000
+    assert hits["color"]["values"].size == hits["points"].size / 2
     status = page.wait("status", lambda status: status["modules"][2]["steps"] > 20)
     assert [module["slot"] for module in status["modules"]] == [
         "car_specs",

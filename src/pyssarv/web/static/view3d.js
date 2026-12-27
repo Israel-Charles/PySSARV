@@ -3,7 +3,7 @@
 // There is no depth buffer. Things are drawn from far to near, so that near ones cover the others.
 
 import { BUMPER, backToFront, carShape, corners } from "./car_shape.js";
-import { color, onColorChange, paint } from "./color.js";
+import { color, onColorChange, paint, painter } from "./color.js";
 import { isFree, touches } from "./walls.js";
 
 const WALL = 0.4, DOTS = 0.15; // heights in meters
@@ -185,9 +185,9 @@ function onFloor(view, { kind, points, color: name, size }) {
   }
 }
 
-function dots(view, { points, color: name, size }) {
+function dots(view, { points, color: chosen, size }) {
   const { c, focus, middle: [mx, my], ratio } = view;
-  const fill = paint(name), found = [];
+  const colorOf = painter(chosen), found = [];
   for (let i = 0; i < points.length; i += 2) {
     const [ahead, left, up] = seen(view, points[i], points[i + 1], DOTS);
     const x = mx - (focus * left) / ahead, y = my - (focus * up) / ahead;
@@ -196,7 +196,7 @@ function dots(view, { points, color: name, size }) {
     found.push({
       away: Math.hypot(points[i] - view.x, points[i + 1] - view.y) - 0.3, // in front of the wall it is on
       draw: () => {
-        c.fillStyle = fill;
+        c.fillStyle = colorOf(i / 2);
         c.fillRect(x - wide / 2, y - wide / 2, wide, wide);
       },
     });

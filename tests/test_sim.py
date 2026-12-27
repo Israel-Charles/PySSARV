@@ -88,6 +88,17 @@ def test_a_scan_starts_at_the_lidar_and_covers_its_field_of_view(backend):
     assert hits[forward] == pytest.approx([5.0, 20.0], abs=1e-3)
 
 
+def test_every_hit_is_colored_by_its_distance(backend):
+    lidar = Lidar(Lidar.Params(max_range=10.0, color_far=6.0))
+    at = Pose(5.0, 8.0, 0.0)
+    written = lidar.step(Inputs.of(car_specs=CAR, true_state=state_at(at), track=room()), 0.0)
+    (shape,) = written["draw_lidar"].shapes
+    away = np.linalg.norm(shape.points - at.to_map(np.array([CAR.lidar_forward, 0.0])), axis=1)
+    assert shape.color.values == pytest.approx(away)
+    assert 0 < len(away) < len(written["scan"].ranges)  # some beams reach no wall
+    assert (shape.color.high, shape.color.unit) == (6.0, "m")
+
+
 def test_noise_repeats_with_the_seed(backend):
     inputs = Inputs.of(car_specs=CAR, true_state=state_at(Pose(5.0, 8.0, 0.0)), track=room())
 

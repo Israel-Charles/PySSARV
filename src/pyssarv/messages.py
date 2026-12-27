@@ -82,12 +82,24 @@ class Scan:
 
 
 @dataclass(frozen=True, eq=False)
+class Scale:
+    """Colors each dot by a number. The page shows what the colors stand for."""
+
+    label: str
+    values: np.ndarray  # one per dot
+    low: float  # where the colors start, above zero for a `log` scale
+    high: float  # where they end
+    unit: str = ""
+    log: bool = False  # the same change of color for each doubling, rather than for each step
+
+
+@dataclass(frozen=True, eq=False)
 class Shape:
     """Something to draw on the map. `size` is in pixels for dots and lines."""
 
     kind: str  # dots, line or area
     points: np.ndarray  # one row per point, in the map frame
-    color: str  # a CSS color, or a name from the page's palette
+    color: str | Scale  # a CSS color, a name from the page's palette, or a scale for dots
     size: float = 2.0
 
 

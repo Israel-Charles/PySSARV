@@ -35,7 +35,7 @@ export function carShape({ length, width, wheelbase, lidar_forward: lidar, max_s
     const wide = 0.8 * inner, slope = Math.min(0.03, (to - from) / 4);
     solids.push(between("car", ring4(from, -wide, to, wide, 0.07), ring4(from + slope, 0.012 - wide, to - slope, wide - 0.012, 0.125)));
   }
-  solids.push(between("lidar", round(mast, lidar, 0.07), round(mast, lidar, 0.16)));
+  solids.push(between("tire", round(mast, lidar, 0.07), round(mast, lidar, 0.16)));
   return solids;
 }
 

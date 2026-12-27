@@ -1,6 +1,6 @@
 // The map and everything drawn on it. Positions are in meters, with y pointing up.
 
-import { onColorChange, paint } from "./color.js";
+import { onColorChange, paint, painter } from "./color.js";
 import { BEHIND, CAMERAS, HIGHEST, LOWEST, drawView } from "./view3d.js";
 import { traceWalls } from "./walls.js";
 
@@ -258,14 +258,16 @@ export class MapView {
 
   // `pixel` is the size of one on the screen, in meters.
   #shape(c, { kind, points, color, size }, pixel) {
-    c.fillStyle = c.strokeStyle = paint(color);
     const width = size * pixel;
     if (kind === "dots") {
+      const colorOf = painter(color);
       for (let i = 0; i < points.length; i += 2) {
+        c.fillStyle = colorOf(i / 2);
         c.fillRect(points[i] - width / 2, points[i + 1] - width / 2, width, width);
       }
       return;
     }
+    c.fillStyle = c.strokeStyle = paint(color);
     c.beginPath();
     for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
     if (kind === "area") {

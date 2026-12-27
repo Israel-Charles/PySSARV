@@ -59,6 +59,7 @@ Each box is a [module](core.md), and each arrow is a topic.
 
 - <kbd>Q</kbd> and <kbd>E</kbd> turn the map. The arrow between their buttons turns it upright again.
 - First person, Hood and Chase are cameras on the car, with a small map of the whole track in the corner. + and − change how wide they see.
+- **LiDAR hits** have the color of their distance: red is near, violet is far. The key is below the car's readings. Each doubling of the distance changes the color by the same amount, since most walls are within 2 m. `color_far` under Tune, lidar sets where the colors end.
 - **Touching a wall:** the cameras show the part of the wall and the edge of the car in red when they are less than 2.5 cm apart. In Chase, a car behind a wall shows through it.
 - Walls are drawn 40 cm high, since maps do not hold heights, and their lines may be up to 3 cm off the map's pixels. The red parts are exact. Switch off the Walls layer to see only what the LiDAR sees.
 - **Clean view** (<kbd>C</kbd>) hides all panels except the car's readings, which move below the map so that they cover nothing. Stop stays within reach.
@@ -206,4 +207,14 @@ class Trail(Module):
 sim.runtime.add("trail", Trail)
 sim.runtime.advance(1.0)
 print(len(sim.runtime.read("draw_trail").value.shapes[0].points))  # 50
+```
+
+Dots can have a color each. Give them a `Scale` with a number per dot, and the page adds a key for it:
+
+```python
+from pyssarv.messages import Scale
+
+points = np.array([(1.0, 2.0), (1.5, 2.0), (2.0, 2.0)])
+speeds = Scale("Speed", np.array([0.5, 2.0, 4.5]), low=0.0, high=5.0, unit="m/s")
+dots = Drawing((Shape("dots", points, speeds, 6.0),))
 ```
