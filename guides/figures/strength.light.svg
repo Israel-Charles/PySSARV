@@ -1,0 +1,30 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240"><title>How far each strength moves the driver&#x27;s speed</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="239" rx="8" fill="#ffffff" stroke="#dddfe2"></rect>
+<line x1="150" x2="150" y1="48" y2="192" stroke="#dddfe2"></line>
+<text x="150" y="210" fill="#5f6368" text-anchor="middle" class="small">0 m/s</text>
+<line x1="330" x2="330" y1="48" y2="192" stroke="#dddfe2"></line>
+<text x="330" y="210" fill="#5f6368" text-anchor="middle" class="small">1 m/s</text>
+<line x1="510" x2="510" y1="48" y2="192" stroke="#dddfe2"></line>
+<text x="510" y="210" fill="#5f6368" text-anchor="middle" class="small">2 m/s</text>
+<line x1="690" x2="690" y1="48" y2="192" stroke="#dddfe2"></line>
+<text x="690" y="210" fill="#5f6368" text-anchor="middle" class="small">3 m/s</text>
+<text x="330" y="34" fill="#5f6368" text-anchor="middle">The assist allows</text>
+<text x="690" y="34" fill="#5f6368" text-anchor="middle">The driver asks</text>
+<text x="134" y="87" fill="#191919" text-anchor="end" class="strong">30%</text>
+<line x1="330" x2="690" y1="82" y2="82" stroke="#dddfe2" stroke-width="6" stroke-linecap="round"></line>
+<line x1="582" x2="690" y1="82" y2="82" stroke="#257de0" stroke-width="6" stroke-linecap="round"></line>
+<circle cx="582" cy="82" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="582" y="68" fill="#191919" text-anchor="middle">2.4</text>
+<text x="134" y="133" fill="#191919" text-anchor="end" class="strong">60%</text>
+<line x1="330" x2="690" y1="128" y2="128" stroke="#dddfe2" stroke-width="6" stroke-linecap="round"></line>
+<line x1="474" x2="690" y1="128" y2="128" stroke="#257de0" stroke-width="6" stroke-linecap="round"></line>
+<circle cx="474" cy="128" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="474" y="114" fill="#191919" text-anchor="middle">1.8</text>
+<text x="134" y="179" fill="#191919" text-anchor="end" class="strong">100%</text>
+<line x1="330" x2="690" y1="174" y2="174" stroke="#dddfe2" stroke-width="6" stroke-linecap="round"></line>
+<line x1="330" x2="690" y1="174" y2="174" stroke="#257de0" stroke-width="6" stroke-linecap="round"></line>
+<circle cx="330" cy="174" r="8" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="330" y="160" fill="#191919" text-anchor="middle">1.0</text></svg>

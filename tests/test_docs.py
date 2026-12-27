@@ -3,7 +3,25 @@ from pathlib import Path
 
 import pytest
 
-DOCS = Path(__file__).parents[1] / "docs"
+REPO = Path(__file__).parents[1]
+LOCAL_ONLY = ("notes.md", "thoughts.md")
+PAGES = sorted(
+    page
+    for pattern in ("*.md", "docs/*.md", "guides/*.md")
+    for page in REPO.glob(pattern)
+    if page.name not in LOCAL_ONLY
+)
+
+
+def prose(page):
+    """A page's text without its code blocks."""
+    return re.sub(r"^```.*?^```", "", page.read_text(encoding="utf-8"), flags=re.S | re.M)
+
+
+def anchors(page):
+    """The names GitHub gives to a page's headings."""
+    titles = re.findall(r"^#+ (.+)$", prose(page), re.M)
+    return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
 
 
 @pytest.fixture
@@ -12,7 +30,7 @@ def run_guide(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
 
     def run(name):
-        path = DOCS / name
+        path = REPO / name
         text = path.read_text(encoding="utf-8")
         code = "\n".join(re.findall(r"```python\n(.*?)```", text, re.S))
         names = {"__name__": "guide"}
@@ -23,7 +41,7 @@ def run_guide(tmp_path, monkeypatch, capsys):
 
 
 def test_the_core_guide_works_as_written(tmp_path, run_guide):
-    text, names, (speed, throttle, faster, swapped, closest) = run_guide("core.md")
+    text, names, (speed, throttle, faster, swapped, closest) = run_guide("docs/core.md")
     assert abs(float(speed) - 3.0) < 0.2
     assert throttle == "{'throttle': 1.0}"
     assert abs(float(faster) - 5.0) < 0.2
@@ -39,6 +57,42 @@ def test_the_core_guide_works_as_written(tmp_path, run_guide):
 
 
 def test_the_simulator_guide_works_as_written(run_guide):
-    _, _, (speed, beams, contacts, points) = run_guide("simulator.md")
+    _, _, (speed, beams, contacts, points) = run_guide("docs/simulator.md")
     assert abs(float(speed) - 1.5) < 0.05
     assert (beams, contacts, points) == ("1081", "0", "50")
+
+
+def test_the_braking_guide_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/emergency_braking.md")
+    assert printed == ["True", "0", "0"]
+
+
+@pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(REPO)))
+def test_links_and_pictures_lead_somewhere(page):
+    text = prose(page)
+    targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(
+        r'(?:src|srcset|href)="([^"]+)"', text
+    )
+    for target in targets:
+        if re.match(r"[a-z]+:", target):
+            continue
+        name, _, anchor = target.partition("#")
+        found = (page.parent / name).resolve() if name else page
+        assert found.exists(), target
+        assert found.name not in LOCAL_ONLY, target
+        if anchor and found.suffix == ".md":
+            assert anchor in anchors(found), target
+
+
+def test_every_figure_has_a_light_and_a_dark_version_and_is_used():
+    shown = "".join(page.read_text(encoding="utf-8") for page in REPO.glob("guides/*.md"))
+    figures = sorted(path.name for path in REPO.glob("guides/figures/*.svg"))
+    assert figures
+    for name in figures:
+        other = (
+            name.replace(".dark.", ".light.")
+            if ".dark." in name
+            else name.replace(".light.", ".dark.")
+        )
+        assert other in figures, name
+        assert f"figures/{name}" in shown, name
