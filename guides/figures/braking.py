@@ -6,24 +6,14 @@ import math
 
 import numpy as np
 from figure import Figure, arrow, element
+from scene import CAR, FRONT, HALF, REAR, along_the_line, hall
 
 from pyssarv.assist import Situation, hits
-from pyssarv.assist.arcs import free_distances, lane
+from pyssarv.assist.arcs import along, free_distances, lane
 from pyssarv.assist.braking import BRAKING
-from pyssarv.car_specs import CarSpecs
-from pyssarv.maps import Track, TrackOptions, generate
+from pyssarv.maps import TrackOptions, generate
 from pyssarv.messages import DriveCommand, Odometry, Pose
 from pyssarv.sim import Simulation
-
-CAR = CarSpecs()
-FRONT, REAR, HALF = CAR.corners()[0, 0], CAR.corners()[1, 0], CAR.width / 2
-
-
-def hall(length: float, width: float) -> Track:
-    """A straight hall. It ends at x = `length`, and its middle is at y = 0."""
-    free = np.zeros((round(width / 0.05) + 2, round(length / 0.05) + 2), dtype=bool)
-    free[1:-1, 1:-1] = True
-    return Track("hall", free, 0.05, Pose(-0.05, -width / 2 - 0.05, 0.0))
 
 
 def toward_a_wall(speed: float, start: float, seconds: float, **settings) -> list[dict]:
@@ -316,16 +306,12 @@ def settings() -> None:
 def same_moment() -> None:
     """What the two methods see in the same place."""
     sim = Simulation(generate(TrackOptions(seed=3, width=1.2)))
-    line = sim.track.centerline[:, :2]
     sim.runtime.advance(0.02)
     best = None
     for _ in range(700):  # along the middle of the track, to its sharpest bend
         pose = sim.state.pose
-        nearest = int(np.hypot(*(line - pose[:2]).T).argmin())
-        spacing = np.hypot(*(line[nearest] - line[nearest - 1]))
-        target = line[(nearest + round(0.9 / spacing)) % len(line)] - pose[:2]
-        bend = 2 * math.sin(math.atan2(target[1], target[0]) - pose.heading) / np.hypot(*target)
-        asked = DriveCommand(3.0, math.atan(CAR.wheelbase * bend))
+        asked = along_the_line(sim.track, pose, 3.0)
+        bend = asked.steering
         sim.command(asked)
         sim.runtime.advance(0.02)
         if sim.state.speed > 2.95 and (best is None or bend > best[0]):
@@ -384,16 +370,12 @@ def along_a_curve() -> None:
                 stroke="@wall", stroke_width=10, stroke_linejoin="miter")  # fmt: skip
     figure.path(place(lane(curve, FRONT, room, HALF)), closed=True, fill="@clear")
 
-    def pose(gone: float) -> Pose:
-        turned = curve * gone
-        return Pose(math.sin(turned) / curve, (1 - math.cos(turned)) / curve, turned)
-
-    axle = np.array([pose(gone)[:2] for gone in np.linspace(0, room, 30)])
+    axle = np.array([along(curve, gone)[:2] for gone in np.linspace(0, room, 30)])
     figure.path(place(axle), stroke="@blue", stroke_width=2.5)
     figure.path(place(CAR.corners()), closed=True, fill="@orange", opacity=0.35)
     seconds, steps = 5.0, []
     for i in range(25):
-        now = pose(room * i / 24)
+        now = along(curve, room * i / 24)
         px, py = place(now[:2])[0]
         turn = -math.degrees(now.heading)
         steps.append((0.4 + 2.4 * i / 24, f"transform: translate({px:.1f}px, {py:.1f}px) "
