@@ -5,7 +5,7 @@ import pytest
 
 from driving import CAR, FRONT, HALF, REAR, assisted, follow_the_middle, hall, hold
 from pyssarv.assist import Situation
-from pyssarv.assist.arcs import free_distances
+from pyssarv.assist.arcs import along, free_distances
 from pyssarv.assist.steering import STEERING
 from pyssarv.maps import TrackOptions, generate
 from pyssarv.messages import DriveCommand, Odometry, Pose
@@ -31,34 +31,66 @@ def wall(x, right, left, spacing=0.02):
 # Away from walls
 
 
-def test_the_driver_is_left_alone_while_the_way_is_free():
+def way_out(points, angle, speed=2.0, look_ahead=0.5, distance=0.15, widest=0.42):
+    """How far the car gets with this angle for 0.15 s, and then with the best one."""
+    moved = points - [speed * 0.05, 0.0]  # by the time the wheels have turned
+    body = FRONT, REAR, HALF + distance, HALF + distance
+    first, curve = speed * 0.15, math.tan(angle) / CAR.wheelbase
+    if free_distances(moved, np.array([curve]), *body)[0][0] < first:
+        return 0.0
+    curves = np.tan(np.linspace(-widest, widest, 101)) / CAR.wheelbase
+    rooms = free_distances(along(curve, first).from_map(moved), curves, *body)[0]
+    return first + min(rooms.max(), speed * look_ahead)
+
+
+def test_the_driver_is_left_alone_while_there_is_a_way_out():
     assert not advice().acting
-    assert not advice(wall(1.6, -1.0, 1.0)).acting  # farther than 0.5 s at 2 m/s
-    assert not advice(wall(1.3, 0.5, 1.5)).acting  # beside the way
-    assert advice(wall(1.3, 0.5, 1.5), steering=0.2).acting  # and now in it
+    assert not advice(wall(1.9, -3.0, 3.0)).acting  # farther than 0.15 s + 0.5 s at 2 m/s
+    assert not advice(wall(1.5, -0.3, 3.0)).acting  # there is still time to go around it
+    assert advice(wall(1.5, -3.0, 3.0)).acting
+    assert advice(wall(1.3, -0.3, 3.0)).acting
+    assert advice([[0.85, 0.29]], speed=5.0).acting  # it would be past this one after 0.15 s
 
 
-def test_it_takes_the_free_angle_closest_to_the_one_asked_for():
-    points = wall(1.2, -1.5, 0.05)
+def test_it_takes_the_angle_with_a_way_out_closest_to_the_one_asked_for():
+    points = wall(1.1, -3.0, 0.2)
     straight, right = advice(points), advice(points, steering=-0.05)
     assert straight.acting
     assert straight.doing == "steering left"
     assert straight.steering == pytest.approx(right.steering)
-    side = HALF + 0.15
-    curves = np.tan([straight.steering, straight.steering - 0.03]) / CAR.wheelbase
-    rooms = free_distances(points - [0.1, 0.0], curves, FRONT, REAR, side, side)[0]
-    assert rooms[0] >= 1.0 > rooms[1]
+    assert way_out(points, straight.steering) == pytest.approx(1.3)
+    assert way_out(points, straight.steering - 0.05) < 1.25
 
 
-def test_with_no_free_angle_it_takes_the_one_that_goes_on_for_longest():
-    points = np.concatenate([wall(1.0, -3.0, -0.15), wall(1.35, -0.15, 3.0)])
+def test_with_no_way_out_it_takes_the_longest_way():
+    points = np.concatenate([wall(0.8, -3.0, -0.1), wall(1.15, -0.1, 3.0)])
     for side in (1, -1):
         one = advice(points * [1, side], cornering=3.0)  # too wide to turn around
-        curve = np.array([math.tan(one.steering) / CAR.wheelbase])
-        edge = HALF + 0.14
-        room = free_distances(points * [1, side] - [0.1, 0.0], curve, FRONT, REAR, edge, edge)[0]
-        assert side * one.steering > 0.05
-        assert 0.7 < room[0] < 1.0  # and straight ahead it is 0.46
+        tight = {"distance": 0.05, "widest": 0.24}
+        ways = [way_out(points, angle, **tight) for angle in np.linspace(-0.24, 0.24, 49)]
+        assert way_out(points, side * one.steering, **tight) > max(ways) - 0.05 > min(ways) + 0.3
+
+
+def narrow_bend(radius=1.0, half=0.5):
+    """The walls of a hall that turns left around the point (0, radius), and then goes on."""
+    straight, turned = np.linspace(-1.0, 0.0, 60), np.linspace(0.0, math.pi / 2, 120)
+    walls = []
+    for r in (radius - half, radius + half):
+        walls += [
+            np.stack([straight, np.full(60, radius - r)], axis=1),
+            np.stack([r * np.sin(turned), radius - r * np.cos(turned)], axis=1),
+            np.stack([np.full(60, r), radius + 1 + straight], axis=1),
+        ]
+    return np.concatenate(walls)
+
+
+def test_a_driver_who_takes_a_narrow_bend_well_is_left_alone():
+    walls, steering = narrow_bend(), math.atan(CAR.wheelbase)
+    for driven in np.arange(-0.6, 1.0, 0.05):
+        here = along(1.0, driven) if driven > 0 else Pose(driven, 0.0, 0.0)
+        asked = steering if driven > -0.12 else 0.0  # early, since the wheels need time
+        assert not advice(here.from_map(walls), steering=asked).acting
+    assert advice(along(1.0, 0.3).from_map(walls), steering=0.0).steering > 0.1
 
 
 def test_closer_than_the_distance_it_steers_away_a_little():

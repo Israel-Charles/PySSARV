@@ -7,8 +7,10 @@ import math
 import numpy as np
 
 from pyssarv.compute import kernel
+from pyssarv.messages import Pose
 
 _STRAIGHT = 1e-4  # 1/m: a curve this wide counts as straight
+NOISE_M = 0.01  # how far a LiDAR hit may be off
 
 
 @kernel
@@ -24,20 +26,47 @@ def free_distances(
     Seen from the car, a point moves on a circle around the center of the curve. It touches the
     body where that circle first enters the rectangle.
     """
+    if not len(points):
+        return np.full(curves.size, np.inf), np.full(curves.size, -1)
     x, y = points[:, 0], points[:, 1]
-    distances = np.full(curves.size, np.inf)
-    touched = np.full(curves.size, -1)
-    for i, curve in enumerate(curves):
-        if abs(curve) < _STRAIGHT:
-            ahead = (y > -right) & (y < left) & (x > rear)
-            travel = np.where(ahead, np.maximum(x - front, 0.0), np.inf)
-        else:
-            travel = _around(x, y if curve > 0 else -y, 1 / abs(curve), front, rear,
-                             *((left, right) if curve > 0 else (right, left)))  # fmt: skip
-        if travel.size and travel.min() < np.inf:
-            touched[i] = travel.argmin()
-            distances[i] = travel[touched[i]]
-    return distances, touched
+    travel = np.full((curves.size, x.size), np.inf)
+    straight = np.abs(curves) < _STRAIGHT
+    ahead = (y > -right) & (y < left) & (x > rear)
+    travel[straight] = np.where(ahead, np.maximum(x - front, 0.0), np.inf)
+
+    curve = np.where(straight, np.inf, curves)[:, None]
+    radius, to_left = 1 / np.abs(curve), curve > 0
+    inner, outer = np.where(to_left, left, right), np.where(to_left, right, left)
+    beside = radius - np.where(to_left, y, -y)
+    reach = np.hypot(x, beside)
+    near = (reach > radius - inner) & (reach < np.hypot(max(front, -rear), radius + outer))
+    row, point = np.nonzero(near & ~straight[:, None])
+    radius, inner, outer = radius[row, 0], inner[row, 0], outer[row, 0]
+    reach, angle = reach[row, point], np.arctan2(x[point], beside[row, point])
+    # The angles at which the point is between the front and the rear, and between the sides.
+    top, bottom = _arcsin(front / reach), _arcsin(rear / reach)
+    wide = np.arccos(np.clip((radius - inner) / reach, -1.0, 1.0))
+    narrow = np.arccos(np.clip((radius + outer) / reach, -1.0, 1.0))
+    best = np.full(row.size, np.inf)
+    for enter, leave in (
+        (np.minimum(top, wide), np.maximum(bottom, narrow)),
+        (np.minimum(top, -narrow), np.maximum(bottom, -wide)),
+    ):
+        turn = np.where((angle <= enter) & (angle >= leave), 0.0, (angle - enter) % math.tau)
+        best = np.where(enter >= leave, np.minimum(best, turn), best)
+    travel[row, point] = best * radius
+
+    touched = travel.argmin(axis=1)
+    distances = travel[np.arange(curves.size), touched]
+    return distances, np.where(np.isfinite(distances), touched, -1)
+
+
+def along(curve: float, distance: float) -> Pose:
+    """Where the car is after driving this far along a curve, seen from where it was."""
+    turned = curve * distance
+    if abs(curve) < _STRAIGHT:
+        return Pose(distance, 0.0, turned)
+    return Pose(math.sin(turned) / curve, (1 - math.cos(turned)) / curve, turned)
 
 
 def lane(curve: float, front: float, distance: float, half: float) -> np.ndarray:
@@ -57,30 +86,7 @@ def room_beside(points: np.ndarray, front: float, rear: float, half: float) -> t
     """The room beside the car on the left and on the right, less the noise of the LiDAR."""
     y = points[(points[:, 0] > rear) & (points[:, 0] < front), 1]
     left, right = y[y > 0].min(initial=math.inf), -y[y <= 0].max(initial=-math.inf)
-    return float(left) - half - 0.01, float(right) - half - 0.01
-
-
-def _around(x, y, radius, front, rear, inner, outer):
-    """The same for one curve to the left, for every point."""
-    reach = np.hypot(x, radius - y)
-    travel = np.full(x.size, np.inf)
-    near = np.flatnonzero(
-        (reach > radius - inner) & (reach < math.hypot(max(front, -rear), radius + outer))
-    )
-    reach, angle = reach[near], np.arctan2(x[near], radius - y[near])
-    # The angles at which the point is between the front and the rear, and between the sides.
-    top, bottom = _arcsin(front / reach), _arcsin(rear / reach)
-    wide = np.arccos(np.clip((radius - inner) / reach, -1.0, 1.0))
-    narrow = np.arccos(np.clip((radius + outer) / reach, -1.0, 1.0))
-    best = np.full(near.size, np.inf)
-    for enter, leave in (
-        (np.minimum(top, wide), np.maximum(bottom, narrow)),
-        (np.minimum(top, -narrow), np.maximum(bottom, -wide)),
-    ):
-        turn = np.where((angle <= enter) & (angle >= leave), 0.0, (angle - enter) % math.tau)
-        best = np.where(enter >= leave, np.minimum(best, turn), best)
-    travel[near] = best * radius
-    return travel
+    return float(left) - half - NOISE_M, float(right) - half - NOISE_M
 
 
 def _arcsin(value):

@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from pyssarv.assist import Situation
+from pyssarv.assist.arcs import along
 from pyssarv.assist.steering import STEERING, Steering
 from pyssarv.core import param
 from pyssarv.maps import Track
@@ -58,15 +59,15 @@ class LineSteering(Steering):
         here = np.array(pose[:2])
         nearest = int(np.hypot(*(line - here).T).argmin())
         facing = np.array([math.cos(pose.heading), math.sin(pose.heading)])
-        along = np.roll(line, -1, axis=0) - np.roll(line, 1, axis=0)
-        way = 1 if along[nearest] @ facing >= 0 else -1  # either way around the track
+        onward = np.roll(line, -1, axis=0) - np.roll(line, 1, axis=0)
+        way = 1 if onward[nearest] @ facing >= 0 else -1  # either way around the track
         ahead = nearest + way * np.arange(round(max(_SHOWN_M, 2 * reach) / _SPACING_M))
-        line, along = line[ahead % len(line)], way * along[ahead % len(line)]
-        left = np.stack([-along[:, 1], along[:, 0]], axis=1)
+        line, onward = line[ahead % len(line)], way * onward[ahead % len(line)]
+        left = np.stack([-onward[:, 1], onward[:, 0]], axis=1)
         left /= np.hypot(*left.T)[:, None]
 
         asked = max(-car.max_steering, min(car.max_steering, now.asked.steering))
-        there = pose.to_map(_after(math.tan(asked) / car.wheelbase, reach))[0]
+        there = pose.to_map(along(math.tan(asked) / car.wheelbase, reach)[:2])
         closest = int(np.hypot(*(line - there).T).argmin())
         beside = float((there - line[closest]) @ left[closest])
         shown = Shape("line", line[: round(_SHOWN_M / _SPACING_M)], "clear", 5.0)
@@ -83,14 +84,6 @@ class LineSteering(Steering):
             (shown, Shape("line", np.stack([here, target]), "danger", 2.0),
              Shape("mark", target[None], "danger", 14.0))
         )  # fmt: skip
-
-
-def _after(curve: float, distance: float) -> np.ndarray:
-    """Where a car that starts at the origin is after driving along a curve."""
-    turned = curve * distance
-    if abs(turned) < 1e-6:
-        return np.array([[distance, 0.0]])
-    return np.array([[math.sin(turned) / curve, (1 - math.cos(turned)) / curve]])
 
 
 def _evenly_spaced(line: np.ndarray) -> np.ndarray:
