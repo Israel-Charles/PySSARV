@@ -10,11 +10,43 @@ from functools import cached_property
 import numpy as np
 from scipy import ndimage
 
+from pyssarv.compute import kernel
 from pyssarv.messages import Pose
 
 log = logging.getLogger(__name__)
 
 Line = tuple[tuple[float, float], tuple[float, float]]
+
+_MARGIN = 2  # cells of wall around the map
+
+
+@kernel
+def interpolate(values: np.ndarray, cells: np.ndarray) -> np.ndarray:
+    """Values between those at whole columns and rows. Off the edge, they stay the same."""
+    height, width = values.shape
+    x = np.minimum(np.maximum(cells[:, 0], 0), width - 1.001)
+    y = np.minimum(np.maximum(cells[:, 1], 0), height - 1.001)
+    column, row = x.astype(np.intp), y.astype(np.intp)
+    x, y = x - column, y - row
+    first = row * width + column
+    low = values.take(first) * (1 - x) + values.take(first + 1) * x
+    high = values.take(first + width) * (1 - x) + values.take(first + width + 1) * x
+    return low * (1 - y) + high * y
+
+
+@interpolate.loop
+def _interpolate_loop(values, cells):
+    height, width = values.shape
+    result = np.empty(len(cells))
+    for i in range(len(cells)):
+        x = min(max(cells[i, 0], 0.0), width - 1.001)
+        y = min(max(cells[i, 1], 0.0), height - 1.001)
+        column, row = int(x), int(y)
+        x, y = x - column, y - row
+        low = values[row, column] * (1 - x) + values[row, column + 1] * x
+        high = values[row + 1, column] * (1 - x) + values[row + 1, column + 1] * x
+        result[i] = low * (1 - y) + high * y
+    return result
 
 
 class MapError(Exception):
@@ -71,6 +103,32 @@ class Track:
         height, width = self.free.shape
         row, column = np.clip(cells[..., 1], 0, height - 1), np.clip(cells[..., 0], 0, width - 1)
         return np.where(self.is_free(points), self.distance[row, column] * self.resolution, 0.0)
+
+    @cached_property
+    def depths(self) -> np.ndarray:
+        """Cells from each cell's center to the edge of the wall: above zero in walls."""
+        free = np.pad(self.free, _MARGIN)
+        inside = ndimage.distance_transform_edt(~free)
+        outside = ndimage.distance_transform_edt(free)
+        return np.where(free, 0.5 - outside, inside - 0.5)
+
+    def depth(self, points: np.ndarray) -> np.ndarray:
+        """How deep each map point is in a wall, in meters. Below zero is the distance to a wall.
+
+        Values between cell centers are interpolated, so a slanted wall has no steps. The edge may
+        be up to half a cell from that of the map's cells.
+        """
+        cells = self.to_cells(points) + (_MARGIN - 0.5)
+        depths = interpolate(self.depths, cells.reshape(-1, 2))
+        return depths.reshape(cells.shape[:-1]) * self.resolution
+
+    def way_out(self, points: np.ndarray) -> np.ndarray:
+        """Where `depth` drops fastest at each map point: length 1, or 0 if it does not."""
+        r = self.resolution
+        around = self.depth(points[:, None] + np.array([(-r, 0.0), (0.0, -r), (r, 0.0), (0.0, r)]))
+        falls = around[:, :2] - around[:, 2:]
+        lengths = np.sqrt((falls * falls).sum(axis=1, keepdims=True))
+        return np.where(lengths > 1e-9, falls / np.maximum(lengths, 1e-9), 0.0)
 
     @cached_property
     def start(self) -> Pose:

@@ -158,6 +158,18 @@ def test_a_turned_map_puts_points_in_the_right_cells():
     assert track.start[:2] == pytest.approx((8.5, 23.5))
 
 
+@pytest.mark.parametrize("heading", [0.0, 1.0])
+def test_depth_is_the_distance_to_the_edge_of_a_wall(backend, heading):
+    free = np.ones((20, 40), dtype=bool)
+    free[:, 30:] = False  # a wall from 3 m on
+    origin = Pose(5.0, -2.0, heading)
+    track = Track("wall", free, 0.1, origin)
+    points = np.array([(2.5, 1.0), (2.93, 1.02), (3.0, 1.0), (3.27, 0.98)])
+    assert track.depth(origin.to_map(points)) == pytest.approx([-0.5, -0.07, 0.0, 0.27])
+    ways = track.way_out(origin.to_map(points[1:]))
+    assert ways == pytest.approx(np.tile([-math.cos(heading), -math.sin(heading)], (3, 1)))
+
+
 @pytest.mark.parametrize("bends", [0.0, 0.7, 1.0])
 @pytest.mark.parametrize("seed", range(4))
 def test_generated_tracks_are_loops_a_car_can_drive(seed, bends):

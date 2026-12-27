@@ -46,6 +46,10 @@ class SingleTrack(Physics):
             0.07, min=0.0, max=0.3, step=0.01, unit="m", help="Moves load when braking."
         )
 
+    def weight(self, car: CarSpecs) -> tuple[float, float]:
+        p = self.params
+        return p.weight_forward * car.wheelbase, math.sqrt(p.yaw_inertia / p.mass)
+
     def move(
         self, motion: Motion, steering: float, acceleration: float, car: CarSpecs, dt: float
     ) -> Motion:

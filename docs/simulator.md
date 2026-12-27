@@ -153,7 +153,24 @@ pyssarv generate-map --seed 7 --length 80 --bends 0.9
 
 To feel the difference, take a corner fast with each, or lower `grip` while driving. The side slip readout shows the slide.
 
-To add a model, put a file in `src/pyssarv/sim/physics/` with a class that has a `move` method. The base class takes care of steering, motor limits and walls. [kinematic.py](../src/pyssarv/sim/physics/kinematic.py) is a short one to start from.
+### Hitting a wall
+
+Two settings under Tune, physics decide what a wall does to the car. Each model keeps its own values.
+
+| Setting | Value | Behavior |
+|---|---|---|
+| `at_walls` | `slide` (default) | The wall pushes the car back and turns it along the wall. A glancing hit costs some speed, a square one stops the car |
+| | `stop` | The car stops dead at the first touch, at any angle. It can drive away, but not along the wall |
+| `wall_friction` | 0 to 2, default 0.3 | How much speed is lost while sliding. At 0 the wall is like ice, at 2 a car that leans on it hardly moves |
+
+- **For a driver that learns,** `stop` is the safer choice: with `slide`, leaning on a wall can be a fast way around a corner.
+- The car's state has `touching`, true during contact, and `contacts`, the number of hits. Sliding along a wall for a long time is one contact, so use `touching` to count the time spent at walls.
+- With `stop`, a car that keeps pressing against a rough wall can wedge itself, in about 1 of 500 crashes. Go back to the start with <kbd>R</kbd>, or choose `slide` until it is free.
+- With `kinematic`, a glancing hit costs more speed, since its wheels cannot slip sideways.
+
+### Add a model
+
+Put a file in `src/pyssarv/sim/physics/` with a class that has a `move` method. The base class takes care of steering, motor limits and walls. Add `weight` if the model knows where the car's mass is, since that decides how a hit turns it. [kinematic.py](../src/pyssarv/sim/physics/kinematic.py) is a short one to start from.
 
 ## Use it from Python
 

@@ -8,10 +8,10 @@ import pytest
 from pyssarv.car_specs import CarSpecs
 from pyssarv.control import Control
 from pyssarv.core import Inputs, ModuleParams
-from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
+from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate, load_track
 from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
-from pyssarv.sim import PHYSICS, Lidar, Simulation
-from pyssarv.sim.physics import Motion
+from pyssarv.sim import PHYSICS, Lidar, Simulation, contact
+from pyssarv.sim.physics import Motion, fits
 from pyssarv.sim.raycast import cast
 
 MAPS = Path(__file__).parents[1] / "maps"
@@ -108,6 +108,136 @@ def test_noise_repeats_with_the_seed(backend):
     assert (scan(1) == scan(1)).all()
     assert not (scan(1) == scan(2)).all()
     assert np.std(scan(1) - scan(1, noise=0.0)) == pytest.approx(0.05, rel=0.1)
+
+
+# Walls
+
+AT_WALLS = pytest.mark.parametrize("at_walls", ["slide", "stop"])
+EVERY_MODEL = pytest.mark.parametrize("name", PHYSICS.names())
+
+
+def states(name, track, start, command, seconds, car=CAR, **params):
+    """Every state of a car that starts at `start`, in 10 ms steps."""
+    model = PHYSICS.create(name)
+    model.params = model.params.changed(params)
+    model.take_over({"_track": track, "_motion": start})
+    for i in range(round(seconds / 0.01) + 1):
+        now = i * 0.01
+        inputs = Inputs.of(now, track=track, car_specs=car, placement=None, command=command)
+        yield model.step(inputs, now)["true_state"]
+
+
+def slowest_after_a_graze(name, degrees, **params):
+    heading = math.radians(degrees)
+    speed = 5.0
+    start = Motion(5.0, 1.0, -heading, speed, 0.0, 0.0)
+    run = list(states(name, room(), start, DriveCommand(speed, 0.0), 2.0, **params))
+    first = next(i for i, state in enumerate(run) if state.touching)
+    return min(state.speed for state in run[first:])
+
+
+@EVERY_MODEL
+def test_a_car_that_grazes_a_wall_slides_on(name):
+    assert slowest_after_a_graze(name, 10.0) > 3.5
+    by_friction = [slowest_after_a_graze(name, 20.0, wall_friction=f) for f in (0.0, 0.3, 1.0)]
+    assert by_friction == sorted(by_friction, reverse=True)
+    assert by_friction[0] > by_friction[2] + 1.0
+
+
+@EVERY_MODEL
+def test_a_car_can_be_set_to_stop_at_the_first_touch(name):
+    assert slowest_after_a_graze(name, 10.0, at_walls="stop") == 0.0
+
+
+@AT_WALLS
+@EVERY_MODEL
+@pytest.mark.parametrize(
+    ("track", "pose"),
+    [
+        ("ICRA_2025", Pose(-6.5591, -11.4289, -0.726)),
+        ("generated", Pose(10.0831, 6.658, 0.4852)),
+    ],
+)
+def test_a_car_hooked_on_a_rough_wall_can_leave(name, at_walls, track, pose):
+    if track == "generated":
+        track = generate(TrackOptions(seed=1, width=1.6))
+    else:
+        track = load_track(MAPS / track / f"{track}.yaml")
+    assert abs(contact.depth(track, pose, CAR.outline(0.025))) < 0.02  # it is at a wall
+
+    def leaves(speed, steering):
+        start = Motion(*pose, 0.0, 0.0, 0.0)
+        run = states(name, track, start, DriveCommand(speed, steering), 1.0, at_walls=at_walls)
+        return any(math.dist(state.pose[:2], pose[:2]) > 0.3 for state in run)
+
+    assert any(leaves(v, s * CAR.max_steering) for v in (1.5, -1.5) for s in (-1, 0, 1))
+
+
+@pytest.mark.parametrize("resolution", [0.05, 0.2])
+def test_a_car_that_stops_at_a_wall_is_close_to_it(resolution):
+    track, command = room(resolution=resolution), DriveCommand(8.0, 0.0)
+    for away in np.arange(1.0, 1.08, 0.01):
+        start = Motion(20.0 - away, 10.0, 0.0, 8.0, 0.0, 0.0)
+        *_, state = states("kinematic", track, start, command, 0.2, at_walls="stop")
+        assert state.touching
+        assert 0.0 <= 20.0 - (state.pose.x + CAR.corners()[0, 0]) <= 0.02
+
+
+def room_with_a_wall(x, thickness):
+    free = room().free.copy()
+    free[:, round(x / 0.05) + 1 : round((x + thickness) / 0.05) + 1] = False
+    return Track("wall", free, 0.05, Pose(-0.05, -0.05, 0.0))
+
+
+@AT_WALLS
+@EVERY_MODEL
+def test_no_car_passes_through_a_thin_wall(name, at_walls):
+    track = room_with_a_wall(10.0, 0.05)
+    car, command = CAR.changed({"max_speed": 20.0}), DriveCommand(20.0, 0.0)
+    for degrees in (0.0, 30.0, 60.0):
+        for away in np.arange(0.0, 0.1, 0.02):  # the car moves 10 cm in 5 ms
+            start = Motion(9.0 - away, 3.0, math.radians(degrees), 20.0, 0.0, 0.0)
+            run = list(states(name, track, start, command, 0.15, car, at_walls=at_walls))
+            assert any(state.touching for state in run)
+            farthest = max(state.pose.to_map(car.corners())[:, 0].max() for state in run)
+            assert farthest < 10.0 + 0.02
+
+
+@AT_WALLS
+@pytest.mark.parametrize("thickness", [0.05, 0.25, 1.0])
+def test_a_car_made_longer_at_a_wall_can_reverse_out(at_walls, thickness):
+    track = room_with_a_wall(10.0, thickness)
+    pose = Pose(10.0 - CAR.corners()[0, 0] - 0.01, 10.0, 0.0)
+    longer = CAR.changed({"length": 0.9})
+    assert fits(track, CAR, pose)
+    assert not fits(track, longer, pose)
+    start, command = Motion(*pose, 0.0, 0.0, 0.0), DriveCommand(-1.5, 0.0)
+    *_, state = states("kinematic", track, start, command, 1.0, longer, at_walls=at_walls)
+    assert state.pose.x < pose.x - 0.5
+    assert not state.touching
+
+
+@pytest.mark.parametrize("friction", [0.0, 0.3, 2.0])
+def test_a_wall_never_adds_energy(friction):
+    ahead, spread = weight = 0.17, 0.12
+    track, outline = room(), CAR.outline(0.025)
+    rng = np.random.default_rng(0)
+
+    def energy(motion):
+        side = motion.side + ahead * motion.yaw_rate
+        return motion.forward**2 + side**2 + (spread * motion.yaw_rate) ** 2
+
+    touched = 0
+    for _ in range(300):
+        heading = rng.uniform(-math.pi, math.pi)
+        reach = Pose(0.0, 0.0, heading).to_map(outline)[:, 0].max()
+        x = 20.0 - reach + rng.uniform(0.0, 0.02)
+        motion = Motion(x, 10.0, heading, *rng.uniform(-6.0, 6.0, 3))
+        after, touching = contact.slide(track, motion, motion, outline, friction, weight)
+        assert energy(after) <= energy(motion) + 1e-9
+        assert contact.depth(track, after, outline) < 0.001
+        touched += touching
+    assert touched > 250
 
 
 # Physics models
@@ -210,7 +340,9 @@ def test_the_car_drives_turns_and_stops(sim):
     assert sim.state.speed == pytest.approx(0.0, abs=0.01)
 
 
-def test_a_wall_stops_the_car_and_it_can_reverse_away(sim):
+@AT_WALLS
+def test_a_wall_stops_the_car_and_it_can_reverse_away(sim, at_walls):
+    sim.runtime.slots["physics"].tune(at_walls=at_walls)
     state = drive(sim, 7.0, throttle=1.0)
     front = state.pose.x + CAR.corners()[0, 0]
     assert front == pytest.approx(20.0, abs=0.06)

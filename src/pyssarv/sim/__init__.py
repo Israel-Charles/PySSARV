@@ -60,7 +60,8 @@ class Simulation:
 
     def use_track(self, track: Track) -> None:
         """Change the track. The car goes to its start."""
-        _ = track.distance, track.start  # slow the first time, so not left to a module
+        # Slow the first time, so not left to a module.
+        _ = track.distance, track.depths, track.start
         with self._lock:
             self._track = track
             self.runtime.publish("track", track)
@@ -108,7 +109,7 @@ class Simulation:
             if self.maps and self._track.name in self.maps.names():
                 self.maps.save_start_line(self._track.name, line)
             self._track = dataclasses.replace(self._track, start_line=line)
-            _ = self._track.distance
+            _ = self._track.distance, self._track.depths
             self.runtime.publish("track", self._track)
             self._show()
 

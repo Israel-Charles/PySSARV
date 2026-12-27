@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar, NamedTuple
+from typing import Any, ClassVar, Literal, NamedTuple
 
 import numpy as np
 
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Family, Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
+from pyssarv.maps.track import interpolate
 from pyssarv.messages import STALE_S, CarState, Drawing, DriveCommand, Pose, Shape, wrap
+from pyssarv.sim import contact
 
 _SUBSTEP_S = 0.005
+_MOVE_AT_WALLS_M = 0.02  # at a time, so that a car that stops at a wall is close to it
 _LONGEST_STEP_S = 0.25  # time beyond this is skipped, such as after the computer slept
 _SAME_CONTACT_S = 0.3
-_OUTLINE_SPACING_M = 0.05
 # What a new model takes over from the one it replaces.
 _KEPT = (
     "_motion",
@@ -44,7 +46,7 @@ class Motion(NamedTuple):
 class Physics(Module):
     """The parts every model shares: steering and motor limits, walls, and being placed.
 
-    A model provides `move`.
+    A model provides `move`, and may say where its `weight` is.
     """
 
     inputs: ClassVar = {
@@ -60,9 +62,17 @@ class Physics(Module):
         speed_gain: float = param(
             8.0, min=0.5, max=50.0, step=0.5, unit="1/s", help="How hard it chases the asked speed."
         )
+        at_walls: Literal["slide", "stop"] = param(
+            "slide", help="Slide along a wall, or stop dead at the first touch."
+        )
+        wall_friction: float = param(
+            0.3, min=0.0, max=2.0, step=0.05, help="How much a wall slows a car that slides."
+        )
 
     def __init__(self, params: Any = None) -> None:
         super().__init__(params)
+        # Compile now rather than at the first wall.
+        interpolate(np.zeros((2, 2)), np.zeros((1, 2)))
         self._motion = Motion(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self._steering = 0.0
         self._acceleration = 0.0
@@ -77,6 +87,10 @@ class Physics(Module):
     ) -> Motion:
         """The motion `dt` seconds later."""
         raise NotImplementedError
+
+    def weight(self, car: CarSpecs) -> tuple[float, float]:
+        """Meters from the rear axle to the center of mass, and how far the mass is spread."""
+        return car.wheelbase / 2, math.hypot(car.length, car.width) / math.sqrt(12)
 
     def hand_over(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in _KEPT}
@@ -131,10 +145,18 @@ class Physics(Module):
         count = math.ceil(elapsed / _SUBSTEP_S - 1e-9)
         if count == 0:
             return False
+        outline = _outline(track, car)
+        farthest = float(np.hypot(*outline.T).max())
+        motion = self._motion
+        fastest = math.hypot(motion.forward, motion.side) + abs(motion.yaw_rate) * farthest
+        travel = (fastest + car.max_acceleration * elapsed) * elapsed
+        room = float(track.clearance(np.array([motion.x, motion.y]))) - 2 * track.resolution
+        near = room < farthest + travel
+        if near:
+            count = max(count, math.ceil(travel / _MOVE_AT_WALLS_M))
         dt = elapsed / count
         speed = _clip(command.speed, car.max_speed)
         steering = _clip(command.steering, car.max_steering)
-        outline = car.outline(_OUTLINE_SPACING_M)
         touching = False
         for _ in range(count):
             self._steering += _clip(steering - self._steering, car.steering_speed * dt)
@@ -144,13 +166,22 @@ class Physics(Module):
             self._acceleration = _clip(asked, limit)
             following = self.move(motion, self._steering, self._acceleration, car, dt)
             following = following._replace(heading=wrap(following.heading))
-            # A car that already overlaps a wall, after being made longer, may still drive out.
-            if _hits(track, following, outline) and not _hits(track, motion, outline):
-                following = Motion(motion.x, motion.y, motion.heading, 0.0, 0.0, 0.0)
-                self._acceleration = 0.0
-                touching = True
+            if near:
+                following, touched = self._meet_walls(track, motion, following, outline, car)
+                touching = touching or touched
             self._motion = following
         return touching
+
+    def _meet_walls(
+        self, track: Track, before: Motion, after: Motion, outline: np.ndarray, car: CarSpecs
+    ) -> tuple[Motion, bool]:
+        if self.params.at_walls == "stop":
+            motion, touched = contact.stop(track, before, after, outline)
+            if touched:
+                self._acceleration = 0.0
+            return motion, touched
+        friction = self.params.wall_friction
+        return contact.slide(track, before, after, outline, friction, self.weight(car))
 
 
 def runge_kutta(rates: Callable[[Motion], tuple[float, ...]], motion: Motion, dt: float) -> Motion:
@@ -169,11 +200,12 @@ def runge_kutta(rates: Callable[[Motion], tuple[float, ...]], motion: Motion, dt
 
 def fits(track: Track, car: CarSpecs, pose: Pose) -> bool:
     """Whether the car can stand there without touching a wall."""
-    return not _hits(track, pose, car.outline(_OUTLINE_SPACING_M))
+    return contact.depth(track, pose, _outline(track, car)) <= 0
 
 
-def _hits(track: Track, at: Pose | Motion, outline: np.ndarray) -> bool:
-    return not track.is_free(Pose(at.x, at.y, at.heading).to_map(outline)).all()
+def _outline(track: Track, car: CarSpecs) -> np.ndarray:
+    """Points around the car, close enough together that a wall does not fit between them."""
+    return car.outline(max(track.resolution / 2, 0.01))
 
 
 def _clip(value: float, limit: float) -> float:
