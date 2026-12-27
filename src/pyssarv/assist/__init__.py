@@ -6,7 +6,6 @@ An assist never drives. It writes advice, and `control` applies it to what the d
 from __future__ import annotations
 
 import dataclasses
-import math
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
@@ -105,7 +104,4 @@ def hits(scan: Scan, car: CarSpecs, motion: Odometry, age: float) -> np.ndarray:
 
 def passed(points: np.ndarray, motion: Odometry, seconds: float) -> np.ndarray:
     """The same points, seen from where the car is `seconds` later if it goes on as it does."""
-    x, y = points[:, 0] - motion.speed * seconds, points[:, 1]
-    turned = motion.yaw_rate * seconds
-    c, s = math.cos(turned), math.sin(turned)
-    return np.stack([c * x + s * y, c * y - s * x], axis=1)
+    return Pose(motion.speed * seconds, 0.0, motion.yaw_rate * seconds).from_map(points)

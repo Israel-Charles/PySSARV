@@ -190,16 +190,17 @@ def test_the_page_gets_everything_it_draws(serve):
     hits = frame["layers"]["lidar"][0]
     assert hits["points"].size > 1000
     assert hits["color"]["values"].size == hits["points"].size / 2
-    status = page.wait("status", lambda status: status["modules"][4]["steps"] > 20)
+    status = page.wait("status", lambda status: status["modules"][5]["steps"] > 20)
     assert [module["slot"] for module in status["modules"]] == [
         "car_specs",
         "control",
         "steer_assist",
         "brake_assist",
+        "recovery",
         "physics",
         "lidar",
     ]
-    assert status["modules"][4]["starts"].size > 5
+    assert status["modules"][5]["starts"].size > 5
     assert status["driver"] == setup["you"]
 
 

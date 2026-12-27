@@ -27,6 +27,11 @@ class Pose(NamedTuple):
         c, s = math.cos(self.heading), math.sin(self.heading)
         return np.asarray(points) @ np.array([[c, s], [-s, c]]) + (self.x, self.y)
 
+    def from_map(self, points: np.ndarray) -> np.ndarray:
+        """The other way: turn map points into points relative to this pose."""
+        c, s = math.cos(self.heading), math.sin(self.heading)
+        return (np.asarray(points) - (self.x, self.y)) @ np.array([[c, -s], [s, c]])
+
 
 @dataclass(frozen=True)
 class ManualInput:

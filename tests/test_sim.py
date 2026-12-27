@@ -362,6 +362,14 @@ def test_of_two_with_the_same_priority_the_later_one_in_the_list_wins():
         assert (asked.speed, by.helping) == (len(ASSISTS) - 1.0, ASSISTS)
 
 
+def test_an_assist_that_is_covered_completely_does_not_count_as_helping():
+    low, top = Advice(True, steering=0.1, priority=3), {"speed": -1.0, "steering": 0.2}
+    for strength, helping in ((1.0, ("recovery",)), (0.5, ("steer_assist", "recovery"))):
+        over = Advice(True, priority=7, strength=strength, **top)
+        by = command(driver=DriveCommand(1.0, 0.0), steer_assist=low, recovery=over)[1]
+        assert by.helping == helping
+
+
 def test_advice_counts_until_it_is_old_and_never_moves_a_held_car():
     driver, pushing = DriveCommand(2.0, 0.0), Advice(True, speed=5.0)
     asked, by = command(driver=driver, brake_assist=pushing)

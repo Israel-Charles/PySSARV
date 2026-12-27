@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from pyssarv.assist.braking import BRAKING
+from pyssarv.assist.recovery import RECOVERY
 from pyssarv.assist.steering import STEERING
 from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.control import PRIORITY, Control
@@ -44,6 +45,7 @@ class Simulation:
         self.runtime.add("control", Control)
         self.runtime.add("steer_assist", STEERING, "walls")
         self.runtime.add("brake_assist", BRAKING, "path")
+        self.runtime.add("recovery", RECOVERY, "back_out")
         self.runtime.add("physics", PHYSICS, physics)
         self.runtime.add("lidar", Lidar)
         self._lock = threading.RLock()

@@ -66,6 +66,7 @@ const input = new Input({
   keys: {
     KeyB: () => assists.toggle("brake_assist"),
     KeyL: () => assists.toggle("steer_assist"),
+    KeyX: () => assists.toggle("recovery"),
     KeyR: () => ask("reset"),
     KeyP: togglePause,
     KeyF: () => toggleFollow(),

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any, ClassVar
 
 from pyssarv.car_specs import CarSpecs
@@ -13,7 +13,7 @@ from pyssarv.messages import STALE_S, Advice, ControlState, DriveCommand, Manual
 # What a person drives with. The first one active drives, and a driver only when none is.
 PRIORITY = ("gamepad", "keyboard")
 # The topics with advice for whoever drives. Of two with the same priority, the later one wins.
-ASSISTS = ("steer_assist", "brake_assist")
+ASSISTS = ("steer_assist", "brake_assist", "recovery")
 _STOP = DriveCommand(0.0, 0.0)
 
 
@@ -63,7 +63,7 @@ class Control(Module):
             "control": ControlState(
                 source,
                 held,
-                helping=tuple(name for name, one in acting.items() if one.strength > 0),
+                helping=_helping(acting),
                 showing=tuple(name for name, one in acting.items() if one.strength == 0),
             ),
         }
@@ -88,6 +88,17 @@ class Control(Module):
         return DriveCommand(
             speed=asked.throttle * min(full, car.max_speed), steering=steering * car.max_steering
         )
+
+
+def _helping(acting: Mapping[str, Advice]) -> tuple[str, ...]:
+    """Those that change the command, without the ones that a higher one covers completely."""
+    helping = []
+    for name, one in sorted(acting.items(), key=lambda item: item[1].priority):
+        if one.strength == 1 and one.speed is not None and one.steering is not None:
+            helping.clear()
+        if one.strength > 0:
+            helping.append(name)
+    return tuple(helping)
 
 
 def merge(asked: DriveCommand, advice: Iterable[Advice]) -> DriveCommand:

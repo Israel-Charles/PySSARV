@@ -13,15 +13,25 @@ CAR = CarSpecs()
 FRONT, REAR, HALF = CAR.corners()[0, 0], CAR.corners()[1, 0], CAR.width / 2
 
 
-def hall(length=30.0, width=3.0):
-    """A straight hall that ends at a wall, `length` meters from 0."""
+def hall(length=30.0, width=3.0, blocks=()):
+    """A straight hall that ends at a wall, `length` meters from 0.
+
+    A block is a solid rectangle from one x to another and from one y to another.
+    """
     free = np.zeros((round(width / 0.05) + 2, round(length / 0.05) + 2), dtype=bool)
     free[1:-1, 1:-1] = True
+    for x1, x2, y1, y2 in blocks:
+        rows, columns = ((np.array(ends) / 0.05).round().astype(int) + 1
+                         for ends in ((y1 + width / 2, y2 + width / 2), (x1, x2)))  # fmt: skip
+        free[slice(*rows), slice(*columns)] = False
     return Track("hall", free, 0.05, Pose(-0.05, -width / 2 - 0.05, 0.0))
 
 
-def assisted(track, physics="single_track", x=2.0, **assists):
-    """A simulation with some assists switched on, given by slot with their settings."""
+def assisted(track, physics="single_track", x=2.0, y=0.0, **assists):
+    """A simulation with some assists switched on, given by slot with their settings.
+
+    In a hall, the car starts at x and y.
+    """
     sim = Simulation(track, physics=physics)
     for slot, values in assists.items():
         method = values.pop("method", None)
@@ -30,7 +40,7 @@ def assisted(track, physics="single_track", x=2.0, **assists):
         sim.runtime.slots[slot].tune(**({"mode": "on"} | values))
     sim.runtime.advance(0.02)
     if track.name == "hall":
-        sim.place(Pose(x, 0.0, 0.0))
+        sim.place(Pose(x, y, 0.0))
         sim.runtime.advance(0.02)
     return sim
 

@@ -11,7 +11,7 @@ from pyssarv.assist import Situation
 from pyssarv.assist.steering import STEERING, Steering
 from pyssarv.core import param
 from pyssarv.maps import Track
-from pyssarv.messages import Advice, Drawing, Pose, Shape
+from pyssarv.messages import Advice, Drawing, Shape
 
 _SPACING_M = 0.05
 _NEAREST_M = 0.6  # it aims at least this far ahead, also when slow
@@ -76,7 +76,7 @@ class LineSteering(Steering):
 
         aim = round(reach / _SPACING_M)
         target = line[aim] + math.copysign(allowed, beside) * left[aim]
-        x, y = _from_car(pose, target)
+        x, y = pose.from_map(target)
         most = self.widest_angle(now)
         angle = math.atan(2 * car.wheelbase * y / (x * x + y * y))
         return max(-most, min(most, angle)), Drawing(
@@ -91,12 +91,6 @@ def _after(curve: float, distance: float) -> np.ndarray:
     if abs(turned) < 1e-6:
         return np.array([[distance, 0.0]])
     return np.array([[math.sin(turned) / curve, (1 - math.cos(turned)) / curve]])
-
-
-def _from_car(pose: Pose, point: np.ndarray) -> tuple[float, float]:
-    c, s = math.cos(pose.heading), math.sin(pose.heading)
-    x, y = point - np.array(pose[:2])
-    return c * x + s * y, c * y - s * x
 
 
 def _evenly_spaced(line: np.ndarray) -> np.ndarray:

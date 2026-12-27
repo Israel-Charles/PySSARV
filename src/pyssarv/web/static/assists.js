@@ -6,6 +6,7 @@ import { explain } from "./tips.js";
 const NAMES = {
   brake_assist: { title: "Braking", key: "B" },
   steer_assist: { title: "Steering", key: "L" },
+  recovery: { title: "Recovery", key: "X" },
 };
 const MODES = {
   off: "Does nothing",
