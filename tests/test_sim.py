@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from pyssarv.car_specs import CarSpecs
-from pyssarv.control import Control, merge
+from pyssarv.control import ASSISTS, Control, merge
 from pyssarv.core import Inputs, ModuleParams
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate, load_track
 from pyssarv.messages import Advice, CarState, DriveCommand, ManualInput, Pose
@@ -290,7 +290,7 @@ def command(control=None, now=0.0, age=0.0, **inputs):
         "gamepad": ManualInput(),
         "keyboard": ManualInput(),
         "driver": None,
-        "brake_assist": None,
+        **dict.fromkeys(ASSISTS),
     }
     given = Inputs.of(now - age, **(everything | inputs))
     given._now = now
@@ -353,6 +353,13 @@ def test_the_highest_priority_has_the_last_word(first, second, speed):
     limit = Advice(True, priority=second, fastest=1.0)
     faster = Advice(True, priority=first, speed=2.0)
     assert merge(DriveCommand(0.0, 0.0), [limit, faster]).speed == speed
+
+
+def test_of_two_with_the_same_priority_the_later_one_in_the_list_wins():
+    for order in (ASSISTS, ASSISTS[::-1]):
+        given = {name: Advice(True, speed=float(ASSISTS.index(name))) for name in order}
+        asked, by = command(driver=DriveCommand(9.0, 0.0), **given)
+        assert (asked.speed, by.helping) == (len(ASSISTS) - 1.0, ASSISTS)
 
 
 def test_advice_counts_until_it_is_old_and_never_moves_a_held_car():

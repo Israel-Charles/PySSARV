@@ -53,6 +53,13 @@ def lane(curve: float, front: float, distance: float, half: float) -> np.ndarray
     return np.concatenate([edges[0], edges[1][::-1]])
 
 
+def room_beside(points: np.ndarray, front: float, rear: float, half: float) -> tuple[float, float]:
+    """The room beside the car on the left and on the right, less the noise of the LiDAR."""
+    y = points[(points[:, 0] > rear) & (points[:, 0] < front), 1]
+    left, right = y[y > 0].min(initial=math.inf), -y[y <= 0].max(initial=-math.inf)
+    return float(left) - half - 0.01, float(right) - half - 0.01
+
+
 def _around(x, y, radius, front, rear, inner, outer):
     """The same for one curve to the left, for every point."""
     reach = np.hypot(x, radius - y)

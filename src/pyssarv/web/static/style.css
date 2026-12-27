@@ -137,7 +137,8 @@ main { grid-area: map; position: relative; min-height: 0; }
 .scale .marks { position: relative; height: 1.3em; font-size: 0.8rem; }
 .scale .marks span { position: absolute; translate: -50%; }
 #contacts.touching { color: var(--bad); font-weight: 700; }
-#assisting { border-radius: 4px; padding: 0 6px; margin-right: -6px; border: 1px solid transparent; }
+/* A line for each that acts. It comes first, so that the readings below stay in place. */
+#assisting { display: block; border-radius: 4px; padding: 0 6px; margin-right: -6px; border: 1px solid transparent; text-align: right; white-space: pre-line; }
 #assisting[data-now="showing"] { border-color: var(--quiet); }
 #assisting[data-now="helping"] { background: var(--warn); color: #191919; font-weight: 600; }
 #assisting[data-now="failed"] { background: var(--bad); color: #fff; font-weight: 600; }
@@ -156,6 +157,8 @@ body.clean { height: 100dvh; grid-template: minmax(0, 1fr) / minmax(0, 1fr); gri
 .clean #readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; }
 .clean #readout b { display: inline-block; font-size: 1.6rem; min-width: 2.2em; text-align: right; }
 .clean #readout dd { min-width: 2.5em; }
+.clean #readout .assists { order: 1; }
+.clean #assisting { white-space: normal; }
 .clean .joined { display: contents; }
 .clean .joined button:not(#upright) { display: none; } /* scrolling, pinching and keys do the same */
 #hint, #problems p {
@@ -206,6 +209,10 @@ nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(
 #assists li[data-now="failed"] { border-color: var(--bad); }
 #assists .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 #assists b[data-tip] { cursor: help; }
+#assists .head > span:not(.joined) { margin: 0 8px 0 auto; }
+#assists .move { padding: 4px 6px; background: none; border-color: transparent; color: var(--quiet); }
+#assists .move:disabled { opacity: 0.3; }
+#assists .note:empty { display: none; }
 .keys { margin-top: 6px; }
 .keys div { display: flex; gap: 10px; padding: 2px 0; }
 .keys dt { width: 105px; }

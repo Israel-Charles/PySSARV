@@ -19,12 +19,13 @@ import numpy as np
 
 from pyssarv import __version__, compute, demo
 from pyssarv.assist.braking import BRAKING
+from pyssarv.assist.steering import STEERING
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.demo.signals import SIGNALS
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
 from pyssarv.sim import PHYSICS, Simulation
 
-FAMILIES = (PHYSICS, BRAKING, SIGNALS)
+FAMILIES = (PHYSICS, STEERING, BRAKING, SIGNALS)
 
 
 class Settings(Params):

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from pyssarv.assist import Situation
-from pyssarv.assist.arcs import free_distances, lane
+from pyssarv.assist.arcs import free_distances, lane, room_beside
 from pyssarv.assist.braking import BRAKING, Braking
 from pyssarv.core import param
 from pyssarv.messages import Advice, Drawing, Shape
@@ -53,7 +53,7 @@ class PathBraking(Braking):
         side = self.params.side_margin
         room, least, touched = look(side, side)
         fastest = float(self.safe_speed(room - self.params.margin, motion.speed, car))
-        left, right = _gaps(points, front, rear, half)
+        left, right = room_beside(points, front, rear, half)
         if min(left, right) < side and fastest < _CREEP:
             # Already too close to a wall beside it. Let the car leave it, but slowly.
             left, right = (max(-_NARROWER_M, min(gap, side)) for gap in (left, right))
@@ -66,10 +66,3 @@ class PathBraking(Braking):
         if braking and touched >= 0:
             shapes.append(Shape("mark", points[[touched]], "danger", 14.0))
         return self.limit(fastest, motion, asked), Drawing(tuple(shapes), from_car=True)
-
-
-def _gaps(points: np.ndarray, front: float, rear: float, half: float) -> tuple[float, float]:
-    """The room beside the car on the left and on the right, less the noise of the LiDAR."""
-    y = points[(points[:, 0] > rear) & (points[:, 0] < front), 1]
-    left, right = y[y > 0].min(initial=math.inf), -y[y <= 0].max(initial=-math.inf)
-    return float(left) - half - 0.01, float(right) - half - 0.01

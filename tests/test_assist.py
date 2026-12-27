@@ -3,16 +3,15 @@ import math
 import numpy as np
 import pytest
 
+from driving import CAR, FRONT, HALF, REAR, assisted, follow_the_middle, hall, hold
 from pyssarv.assist import Situation, hits
 from pyssarv.assist.arcs import free_distances, lane
 from pyssarv.assist.braking import BRAKING
-from pyssarv.car_specs import CarSpecs
-from pyssarv.maps import Track, TrackOptions, generate
+from pyssarv.control import ASSISTS
+from pyssarv.maps import TrackOptions, generate
 from pyssarv.messages import DriveCommand, Odometry, Pose, Scan
-from pyssarv.sim import PHYSICS, Simulation
+from pyssarv.sim import PHYSICS
 
-CAR = CarSpecs()
-FRONT, REAR, HALF = CAR.corners()[0, 0], CAR.corners()[1, 0], CAR.width / 2
 EVERY_METHOD = pytest.mark.parametrize("method", BRAKING.names())
 
 
@@ -82,55 +81,12 @@ def test_old_hits_are_moved_by_how_far_the_car_drove_since():
 # Braking
 
 
-def hall(length=30.0, width=3.0):
-    """A straight hall that ends at a wall, `length` meters from 0."""
-    free = np.zeros((round(width / 0.05) + 2, round(length / 0.05) + 2), dtype=bool)
-    free[1:-1, 1:-1] = True
-    return Track("hall", free, 0.05, Pose(-0.05, -width / 2 - 0.05, 0.0))
-
-
 def simulation(track, method="path", physics="single_track", x=2.0, **values):
-    sim = Simulation(track, physics=physics)
-    sim.runtime.slots["brake_assist"].switch(method)
-    sim.runtime.slots["brake_assist"].tune(**({"mode": "on"} | values))
-    sim.runtime.advance(0.02)
-    if track.name == "hall":
-        sim.place(Pose(x, 0.0, 0.0))
-        sim.runtime.advance(0.02)
-    return sim
-
-
-def hold(sim, seconds, speed, steering=0.0):
-    """Drive with the same command for a while. Returns the fastest speed and that at a wall."""
-    fastest = crash = 0.0
-    for _ in range(round(seconds / 0.02)):
-        before = sim.state.speed
-        sim.command(DriveCommand(speed, steering))
-        sim.runtime.advance(0.02)
-        fastest = max(fastest, sim.state.speed)
-        if sim.state.contacts and not crash:
-            crash = before
-    return fastest, crash
+    return assisted(track, physics, x, brake_assist={"method": method} | values)
 
 
 def room_ahead(sim):
     return 30.0 - sim.state.pose.x - FRONT
-
-
-def follow_the_middle(sim, speed, seconds):
-    """Drive along the middle of a generated track. Returns the share of time braking acts."""
-    line, acting, steps = sim.track.centerline[:, :2], 0, round(seconds / 0.02)
-    for _ in range(steps):
-        pose = sim.state.pose
-        nearest = int(np.hypot(*(line - pose[:2]).T).argmin())
-        spacing = np.hypot(*(line[nearest] - line[nearest - 1]))
-        target = line[(nearest + round(0.9 / spacing)) % len(line)] - pose[:2]
-        toward = math.atan2(target[1], target[0]) - pose.heading
-        bend = 2 * math.sin(toward) / np.hypot(*target)
-        sim.command(DriveCommand(speed, math.atan(CAR.wheelbase * bend)))
-        sim.runtime.advance(0.02)
-        acting += sim.runtime.read("brake_assist").value.acting
-    return acting / steps
 
 
 @EVERY_METHOD
@@ -149,7 +105,7 @@ def test_the_car_stops_before_a_wall_whoever_holds_the_throttle(method, physics,
 def test_watching_the_curve_does_not_brake_on_a_clean_drive(width):
     track = generate(TrackOptions(seed=3, width=width))
     sim = simulation(track, "path")
-    assert follow_the_middle(sim, 2.5, 8.0) == 0.0
+    assert follow_the_middle(sim, 2.5, 8.0, "brake_assist") == 0.0
     assert sim.state.contacts == 0
 
 
@@ -192,7 +148,7 @@ def test_time_to_collision_brakes_in_bends_but_not_for_walls_beside_the_car():
     assert straight.state.speed < 2.0
 
     bends = simulation(generate(TrackOptions(seed=3, width=1.2)), "ittc")
-    assert 0.05 < follow_the_middle(bends, 3.0, 8.0) < 0.5
+    assert 0.05 < follow_the_middle(bends, 3.0, 8.0, "brake_assist") < 0.5
 
 
 def test_a_limit_is_only_called_braking_when_it_slows_the_car_down():
@@ -240,16 +196,22 @@ def test_weaker_braking_softens_a_crash():
     assert crashes[2] == 0.0
 
 
-def test_showing_leaves_the_car_alone():
+@pytest.mark.parametrize("assist", ASSISTS)
+def test_showing_leaves_the_car_alone(assist):
     paths = []
     for mode in ("off", "show"):
-        sim = simulation(hall(), mode=mode, x=25.0)
-        hold(sim, 2.5, 3.0, 0.05)
-        paths.append(sim.state)
-        control = sim.runtime.read("control").value
-        assert control.helping == ()
-        assert control.showing == (("brake_assist",) if mode == "show" else ())
-        assert bool(sim.runtime.read("draw_brake_assist").value.shapes) == (mode == "show")
+        sim = assisted(hall(), x=25.0, **{assist: {"mode": mode}})
+        shown, drawn, path = set(), 0, []
+        for _ in range(50):
+            hold(sim, 0.06, 3.0, 0.05)
+            path.append(sim.state)
+            control = sim.runtime.read("control").value
+            assert control.helping == ()
+            shown.update(control.showing)
+            drawn += len(sim.runtime.read(f"draw_{assist}").value.shapes)
+        assert shown == ({assist} if mode == "show" else set())
+        assert bool(drawn) == (mode == "show")
+        paths.append(path)
     assert paths[0] == paths[1]
 
 

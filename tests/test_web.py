@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import os
 import re
@@ -189,15 +190,16 @@ def test_the_page_gets_everything_it_draws(serve):
     hits = frame["layers"]["lidar"][0]
     assert hits["points"].size > 1000
     assert hits["color"]["values"].size == hits["points"].size / 2
-    status = page.wait("status", lambda status: status["modules"][3]["steps"] > 20)
+    status = page.wait("status", lambda status: status["modules"][4]["steps"] > 20)
     assert [module["slot"] for module in status["modules"]] == [
         "car_specs",
         "control",
+        "steer_assist",
         "brake_assist",
         "physics",
         "lidar",
     ]
-    assert status["modules"][3]["starts"].size > 5
+    assert status["modules"][4]["starts"].size > 5
     assert status["driver"] == setup["you"]
 
 
@@ -232,6 +234,18 @@ def test_what_an_assist_draws_moves_with_the_car(serve):
     page.drive_until(lambda state: state["speed"] > 1.0)
     frame = page.wait("frame", lambda frame: frame["doing"])
     assert frame["doing"]["brake_assist"] in ("braking", "limiting speed")
+
+
+def test_the_page_is_told_why_an_assist_cannot_help(serve):
+    visit = serve()
+    page, track = visit(), visit.sim.track
+    assert page.wait("frame")["unable"] == {}
+    visit.sim.use_track(dataclasses.replace(track, centerline=None))
+    page.ask("switch", slot="steer_assist", entry="line")
+    page.ask("tune", slot="steer_assist", values={"mode": "on"})
+    page.drive_until(lambda state: state["speed"] > 0.5)
+    frame = page.wait("frame", lambda frame: frame["unable"])
+    assert frame["unable"] == {"steer_assist": "this map has no line"}
 
 
 def test_the_car_stops_when_the_page_goes_away(serve):

@@ -55,6 +55,7 @@ class Advice:
 
     acting: bool = False  # it has something to say right now
     doing: str = "helping"  # what that is, in a few words for the driver
+    unable: str = ""  # why it cannot help at all, if so
     strength: float = 1.0
     priority: int = 5
     fastest: float = math.inf  # speed limits, forward and in reverse

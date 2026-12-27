@@ -12,8 +12,8 @@ from pyssarv.messages import STALE_S, Advice, ControlState, DriveCommand, Manual
 
 # What a person drives with. The first one active drives, and a driver only when none is.
 PRIORITY = ("gamepad", "keyboard")
-# The topics with advice for whoever drives.
-ASSISTS = ("brake_assist",)
+# The topics with advice for whoever drives. Of two with the same priority, the later one wins.
+ASSISTS = ("steer_assist", "brake_assist")
 _STOP = DriveCommand(0.0, 0.0)
 
 

@@ -99,7 +99,13 @@ def hits(scan: Scan, car: CarSpecs, motion: Odometry, age: float) -> np.ndarray:
     """What the LiDAR hit `age` seconds ago, seen from where the rear axle is by now."""
     hit = scan.ranges < scan.max_range
     ranges, angles = scan.ranges[hit], scan.angles[hit]
-    x = car.lidar_forward + ranges * np.cos(angles) - motion.speed * age
-    y = ranges * np.sin(angles)
-    c, s = math.cos(motion.yaw_rate * age), math.sin(motion.yaw_rate * age)
+    seen = np.stack([car.lidar_forward + ranges * np.cos(angles), ranges * np.sin(angles)], axis=1)
+    return passed(seen, motion, age)
+
+
+def passed(points: np.ndarray, motion: Odometry, seconds: float) -> np.ndarray:
+    """The same points, seen from where the car is `seconds` later if it goes on as it does."""
+    x, y = points[:, 0] - motion.speed * seconds, points[:, 1]
+    turned = motion.yaw_rate * seconds
+    c, s = math.cos(turned), math.sin(turned)
     return np.stack([c * x + s * y, c * y - s * x], axis=1)
