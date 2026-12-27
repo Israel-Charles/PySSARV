@@ -1,5 +1,5 @@
 # The ends of the start line, seen in the driving direction.
 
 [start_line]
-left = [4.3, 1.8197]
-right = [5.3, 1.5859]
+left = [4.7, 2.6679]
+right = [5.685, 2.2]
