@@ -2,7 +2,7 @@
 
 PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, simulation first and the real car later.
 
-**Contents:** [Principles](#principles) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
+**Contents:** [Principles](#principles) · [From manual to autonomous](#from-manual-to-autonomous) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
 
 ---
 
@@ -14,7 +14,7 @@ PySSARV is a standalone Python racing stack for small-scale autonomous cars, use
 - **Standalone features.** Each feature is a module with plain inputs and outputs. It can be used and tested alone, then plugged into the whole.
 - **Take what you need.** A feature runs only when chosen, heavy dependencies are optional, and every release stays available.
 - **No hidden clock.** A module exposes `step(inputs, now) -> outputs` and owns no thread or timer. The same code runs live, faster than real time in tests, and on the car.
-- **Made to learn from.** Each algorithm comes with a short explanation, a reference to the original method, and drawings on the map that show what it is doing.
+- **Made to learn from.** Each algorithm comes with a [guide](../guides/README.md), a reference to the original method, and drawings on the map that show what it is doing.
 - **Made to compare.** Runs are repeatable from a seed, so two algorithms can be measured under the same conditions.
 - **One set of conventions.** SI units, x forward, y left, counter-clockwise positive, as in ROS.
 
@@ -34,9 +34,35 @@ flowchart LR
     R --> D
     D --> P["Command priority"]
     H["Keyboard, gamepad"] --> P
+    L --> A["Assists"]
+    ODO --> A
+    A -- advice --> P
     P --> V
     W["Browser page"] <--> T["All topics and parameters"]
 ```
+
+## From manual to autonomous
+
+The stack grows from driving by hand to driving by itself. Assists come in between, and stay useful afterwards.
+
+| Stage | Who drives | Who steps in | Phases |
+|---|---|---|---|
+| **Manual** | You | You | 1 |
+| **Assisted** | You | The assists | 2 |
+| **Autonomous** | A driver from one of the families below | The same assists, and you | 3 and later |
+
+The assists of phase 2:
+
+| Assist | What it does | State |
+|---|---|---|
+| **Braking** | Keeps the car slow enough to stop before a wall | Built, with a [guide](../guides/emergency_braking.md) |
+| **Steering** | Keeps the car off the walls, or near a line that comes with the map | Next |
+| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, or the way it came | After steering |
+
+- **An assist advises, and `control` decides.** Every command still passes through one place, and an assist that fails takes nothing down with it.
+- **Each one has the same three settings:** a mode (off, show, on), a strength from a light touch to taking over, and a priority that decides which one has the last word.
+- **They work for any driver,** a person or an algorithm, and can be tuned and switched like everything else.
+- **They use only what a real car can know:** the LiDAR, its speed and how fast it turns. Staying near a line also needs the car's position, which comes from the simulator until localization exists.
 
 ## Pluggable families
 
@@ -46,6 +72,9 @@ Each family has one interface and a registry. An entry is picked by name in the 
 |---|---|---|
 | Simulator | Built-in | An external simulator as an optional add-on. It writes the same topics in place of the physics and LiDAR modules |
 | Physics model | Kinematic bicycle, dynamic single-track | Two-track, others |
+| Assist: braking | Room along the car's curve, time to collision | Others |
+| Assist: steering | Off the walls, along a line | Others |
+| Assist: recovery | Back out, with three ways to steer | Others |
 | Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
@@ -73,6 +102,7 @@ Everything here works from the page while the simulation or car keeps running.
 | Switch | What carries over |
 |---|---|
 | Driver | The car keeps its pose and speed. The new driver takes over at its first valid command. If none arrives within the stale-command limit, the car stops |
+| Assist method | Mode, strength and priority |
 | Physics model | Pose, speed and steering angle |
 | Localization | The last estimated pose becomes the new starting point |
 | Odometry preset | The current pose |
@@ -91,9 +121,12 @@ A benchmark runs a set of drivers over a set of tracks, physics models and seeds
 |---|---|
 | Speed | Lap time, best and average |
 | Safety | Wall contacts, laps completed, closest distance to a wall |
+| Assists | Share of the time one steps in, false alarms, speed at the wall |
 | Tracking | Distance and speed error from the race line |
 | Position | Localization error against the true pose |
 | Cost | Compute time per step |
+
+Drivers can run with and without assists. An assist can hide a driver's mistakes, so a result names the ones that were on.
 
 ### Live comparison
 
@@ -137,6 +170,18 @@ Results are saved with the settings, seed, package version and machine used, so 
 | LiDAR | Distance-field ray marching: 1081 beams, 270°, 40 Hz, with noise | Fast in both NumPy and numba, and matches a Hokuyo UTM-30LX-EW | **Exact grid traversal:** precise at grazing angles, slow in NumPy. **Lookup table:** fastest, uses more memory and setup time |
 | Track generator | Random closed loop from a smoothed spline | Short, and repeatable from a seed | **Voronoi-based loop:** more varied shapes, more code |
 | Opponents | Extra simulated cars, each running any driver | Reuses the driver family | **Replayed trajectories:** repeatable, but they do not react |
+
+### Assists
+
+| Part | Recommended | Why | Alternatives |
+|---|---|---|---|
+| How they join in | Each writes advice, and `control` lays it over the command by strength and priority | They run side by side, and one that fails is left out | **One after the other:** each changes the command and passes it on. Simple, but each adds delay, and one that fails breaks the chain. **One takes over at a time:** no mixing, so the car cannot brake and steer at once |
+| When to brake | Room along the car's curve | No false alarms at 3 m/s, also on a track 1.2 m wide | **Time to collision:** simpler, but brakes for walls beside the car: 15% of the time on a track 2 m wide, and always on one of 1.2 m. **A fixed time to collision:** simplest, but too early when slow and too late when fast |
+| How to brake | A speed limit that falls with the room | Brakes smoothly, holds the car, and lets go when the way is free | **Full brakes to a standstill:** shortest stop, but rough, and needs a rule for letting go |
+| Staying off the walls | The free steering angle closest to the one asked for | Leaves the driver alone when there is room, and reuses the curves of the brakes | **Pushing away from near walls:** short, but it always pushes a little, and swings in narrow places |
+| Recovery | Back up a little, then give the car back | Needs only the LiDAR | **Planning a way out:** gets out of tighter places, needs a map of the surroundings and more time |
+
+[How well it works](../guides/emergency_braking.md#how-well-it-works) has all measurements. At 6 m/s, braking by the room along the curve missed 2 of 40 crashes: the tires slide, and the odometry measures speed and turning but not the slide.
 
 ### Driving
 
@@ -227,6 +272,7 @@ How often each part runs decides how well the car drives, so every rate is a par
 | Physics | 100 Hz, in 5 ms steps inside | Smooth motion, and the tire model stays stable |
 | Command priority | 100 Hz | Adds at most 10 ms of delay |
 | LiDAR | 40 Hz | As the Hokuyo UTM-30LX-EW |
+| Assists | 100 Hz | They follow the car between two scans. At 8 m/s it moves 20 cm in that time |
 | Driver | 40 Hz | Once per scan |
 | Page | 60 Hz | Smooth to watch. It never slows the car down |
 
@@ -259,6 +305,7 @@ These apply from phase 1.
 
 - **Priority:** gamepad, then keyboard, then autonomy, which writes the `driver` topic.
 - **Stale commands:** anything older than 0.25 s stops the car.
+- **Assists:** they only advise. Stop wins over them, a person can always reverse, and advice older than 0.25 s is left out.
 - **Deadman:** on the real car, autonomy runs only while a button is held.
 - **Network:** the page is local by default. Opening it to other devices is opt-in and needs a key, since it can drive the car.
 - **Walls:** the simulator detects contact. The car slides along the wall or stops, as set.
@@ -273,24 +320,25 @@ A layout file for the gamepad, as planned for the car, would solve it: which axi
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 and 1 are built, and phase 2 is next.
+Each phase ends with something to run and see, plus tests. Phases 0 and 1 are built. Phase 2 has begun: its base and the braking assist are built.
 
 | # | Phase | Done when |
 |---|---|---|
 | 0 | Packaging, runtime core, registries, live parameters, backend switch | A demo module publishes at its set rate, and is retuned and swapped while running. Tests pass on both backends, on macOS, Windows and Linux |
 | 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The physics model is switched and tuned while driving. An algorithm drives from Python. An F1TENTH map loads unchanged, and a saved one follows the same format |
-| 2 | Reactive driving | Drivers use the same input as an algorithm in Python. Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
-| 3 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
-| 4 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
-| 5 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
-| 6 | Mapping | A map built from a recorded lap is saved and raced on |
-| 7 | Opponents, detection, overtaking | The car passes a slower opponent without contact, by leaving its race line and by switching to another one |
-| 8 | MPC | It is compared with pure pursuit on the same track |
-| 9 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
-| 10 | Hardware and calibration | Wheels-up checks pass, then the car drives slow laps |
+| 2 | Driver assistance | Each assist is tuned, switched, and combined with the others and with any driver. Driving straight at a wall ends in a stop before it. The steering assist keeps the car off the walls, or near a line. A crashed car backs out and drives on. A guide explains each assist |
+| 3 | Reactive driving | Drivers use the same input as an algorithm in Python. Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
+| 4 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
+| 5 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
+| 6 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
+| 7 | Mapping | A map built from a recorded lap is saved and raced on |
+| 8 | Opponents, detection, overtaking | The car passes a slower opponent without contact, by leaving its race line and by switching to another one |
+| 9 | MPC | It is compared with pure pursuit on the same track |
+| 10 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
+| 11 | Hardware and calibration | Wheels-up checks pass, then the car drives slow laps |
 
-- Phases 3 and 4 can swap.
-- Phase 10 can start any time after phase 2, because drivers use the same inputs and outputs as the simulator.
+- Phases 4 and 5 can swap.
+- Phase 11 can start any time after phase 3, because drivers use the same inputs and outputs as the simulator.
 - New family entries can be added any time after their family exists.
 
 ## Releases
@@ -300,12 +348,13 @@ Each group of phases ends with a release, so that people can use what is there w
 | Release | Phases | Adds |
 |---|---|---|
 | **0.1.0** | 0, 1 | The simulator |
-| Reactive driving and benchmarks | 2, 3 | Drivers that need no map, recording, lap times, comparisons |
-| Race line | 4 | Planning a line and following it |
-| Position and mapping | 5, 6 | Odometry, localization, building maps |
-| Racing others | 7 | Opponents, detection, overtaking |
-| Advanced drivers | 8, 9 | MPC, learning-based and hybrid drivers |
-| Real car | 10 | Hardware and calibration |
+| Driver assistance | 2 | Emergency braking, steering help, recovery after a crash |
+| Reactive driving and benchmarks | 3, 4 | Drivers that need no map, recording, lap times, comparisons |
+| Race line | 5 | Planning a line and following it |
+| Position and mapping | 6, 7 | Odometry, localization, building maps |
+| Racing others | 8 | Opponents, detection, overtaking |
+| Advanced drivers | 9, 10 | MPC, learning-based and hybrid drivers |
+| Real car | 11 | Hardware and calibration |
 
 - **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0.
 - **Numbers** follow the order in which groups are finished: 0.2.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.

@@ -2,6 +2,16 @@
 
 What each version adds. All of them stay available under [releases](https://github.com/Israel-Charles/pyssarv/releases).
 
+## 0.2.0 (in development)
+
+Assists that help whoever drives, a person or an algorithm. All are off at first.
+
+- Automatic emergency braking, with two methods: along the car's curve, or by the time to collision
+- Every assist can only show what it would do, or help, from a light touch to taking over. Priorities decide which one has the last word
+- [Guides](guides/README.md) that explain how the parts work, with pictures and experiments
+- New topics: `asked`, the command before the assists, and `odometry`, the car's speed and turning
+- Drawings can move with the car, and can mark a point
+
 ## 0.1.0
 
 The first release: a simulated car with a LiDAR, driven and tuned from the browser.

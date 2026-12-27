@@ -2,7 +2,7 @@
 
 A simulated car with a LiDAR, driven and tuned from the browser. The Python examples run in order, as one script.
 
-**Contents:** [Start](#start) · [The page](#the-page) · [Views](#views) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
+**Contents:** [Start](#start) · [The page](#the-page) · [Assists](#assists) · [Views](#views) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
 
 ---
 
@@ -19,12 +19,17 @@ flowchart LR
     P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
     A["Your algorithm"] -- driver --> C
     C -- command --> V["physics, 100 Hz"]
+    C -- asked --> B["brake_assist, 100 Hz"]
+    B -- advice --> C
+    V -- odometry --> B
     V -- true_state --> L["lidar, 40 Hz"]
+    L -- scan --> B
     M["Map"] -- track --> V
     M -- track --> L
     K["car_specs, 10 Hz"] -- "size and limits" --> C
     K --> V
     K --> L
+    K --> B
 ```
 
 Each box is a [module](core.md), and each arrow is a topic.
@@ -36,9 +41,9 @@ Each box is a [module](core.md), and each arrow is a topic.
 | Top bar | Freeze time or change its speed, see who is in control, stop the car, and choose [what to show](#views) |
 | Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn |
 | Timing | How often each module runs, and how well it keeps up |
-| Drive | Keys, gamepad, and the pages that are open |
+| Drive | [Assists](#assists), keys, gamepad, and the pages that are open |
 | Map tab | Load or generate a track, place the car, move the start, show or hide layers |
-| Tune | Every parameter of every module, and the physics model. Changes apply at once |
+| Tune | Every parameter of every module, the physics model, and the method of an assist. Changes apply at once |
 | Topics | What the modules send each other, and how often |
 
 - Point at a column heading, a parameter name or a button to see what it means.
@@ -46,6 +51,28 @@ Each box is a [module](core.md), and each arrow is a topic.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
 - The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
+
+## Assists
+
+An assist helps whoever drives, a person or an algorithm. [Guides](../guides/README.md) explain how they work. All are off at first.
+
+| Assist | Key | What it does | Methods |
+|---|---|---|---|
+| Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight along each beam |
+
+Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
+
+| Setting | Values | Meaning |
+|---|---|---|
+| `mode` | `off`, `show`, `on` | `show` draws what it would do, and leaves the car alone |
+| `strength` | 0 to 100% | How far it moves the command toward what it wants. At 100% it takes over. Below that, braking softens a crash but may not prevent it |
+| `priority` | 1 to 9 | The assist with the highest has the last word |
+
+- **On the map:** the lane in front of the car is the distance it needs to stop, blue while there is room and red when braking. A ring marks the point it brakes for.
+- **In the readings:** *Assists* says which one is acting, or would be.
+- **Always possible:** Stop wins over every assist, and reversing is never limited.
+- **If an assist fails,** the car drives on without it, and the readings say so. The error and a Restart button are under Tune.
+- **Changing the method** keeps mode, strength and priority. Everything else belongs to the method.
 
 ## Views
 
@@ -218,6 +245,31 @@ print(sim.state.contacts)  # 0, it touched no wall
 - `sim.reset()` puts the car back at the start, and `sim.place(Pose(x, y, heading))` anywhere it fits.
 - A command counts for 0.25 s, then the car stops. The gamepad and the keyboard go first, and `sim.hold()` stops the car whoever drives.
 
+### Let an assist help
+
+An [assist](#assists) helps an algorithm as it helps a person:
+
+```python
+brakes = sim.runtime.slots["brake_assist"]
+brakes.tune(mode="on", strength=100)
+
+sim.reset()
+for _ in range(200):  # 5 seconds, straight at a wall
+    sim.command(DriveCommand(speed=3.0, steering=0.0))
+    sim.runtime.advance(0.025)
+
+print(sim.state.contacts)  # 0, it stopped before the wall
+print(sim.runtime.read("control").value.helping)  # ('brake_assist',)
+brakes.switch("ittc")  # the other method, with the same mode and strength
+```
+
+- `helping` names the assists that are changing the command right now. An algorithm that is scored should not get credit for what they saved.
+- `asked` is the topic with the command before the assists, and `command` the one after.
+
+### Add an assist method
+
+Put a file in `src/pyssarv/assist/braking/` with a class that has an `advise` method. It gets the LiDAR hits as seen from the car, its speed and turning, and the command asked for. It returns an `Advice` and a `Drawing`. [ittc.py](../src/pyssarv/assist/braking/ittc.py) is a short one to start from.
+
 ## Draw on the map
 
 A module draws by writing a `Drawing` to a topic called `draw_<layer>`. The page adds the layer by itself.
@@ -260,3 +312,6 @@ points = np.array([(1.0, 2.0), (1.5, 2.0), (2.0, 2.0)])
 speeds = Scale("Speed", np.array([0.5, 2.0, 4.5]), low=0.0, high=5.0, unit="m/s")
 dots = Drawing((Shape("dots", points, speeds, 6.0),))
 ```
+
+- A shape is `dots`, a `line`, an `area`, or a `mark`: a ring around each point, on top of all else.
+- With `Drawing(shapes, from_car=True)`, points are seen from the middle of the rear axle, x forward and y left, and move along with the car.

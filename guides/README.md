@@ -52,6 +52,8 @@ At 100% the assist takes over. Below that it is a compromise, and the car may st
 
 **Priority** decides when more than one assist has something to say. The advice is applied one after the other, and the one with the highest priority comes last, so it has the last word.
 
+The [simulator page](../docs/simulator.md#assists) shows where the settings are.
+
 **Some things no setting can change:**
 
 - The Stop button always wins.

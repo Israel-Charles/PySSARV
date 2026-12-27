@@ -57,9 +57,13 @@ def test_the_core_guide_works_as_written(tmp_path, run_guide):
 
 
 def test_the_simulator_guide_works_as_written(run_guide):
-    _, _, (speed, beams, contacts, points) = run_guide("docs/simulator.md")
+    _, names, printed = run_guide("docs/simulator.md")
+    speed, beams, contacts, contacts_with_brakes, helping, points = printed
     assert abs(float(speed) - 1.5) < 0.05
     assert (beams, contacts, points) == ("1081", "0", "50")
+    assert (contacts_with_brakes, helping) == ("0", "('brake_assist',)")
+    brakes = names["sim"].runtime.slots["brake_assist"]
+    assert (brakes.entry, brakes.params.mode) == ("ittc", "on")
 
 
 def test_the_braking_guide_works_as_written(run_guide):
