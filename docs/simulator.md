@@ -58,7 +58,7 @@ An assist helps whoever drives, a person or an algorithm. [Guides](../guides/REA
 
 | Assist | Key | What it does | Methods |
 |---|---|---|---|
-| Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight along each beam |
+| Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight ahead |
 
 Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
 
@@ -69,7 +69,8 @@ Each one has the same three settings. Mode and strength are on the Drive tab, an
 | `priority` | 1 to 9 | The assist with the highest has the last word |
 
 - **On the map:** the lane in front of the car is the distance it needs to stop, blue while there is room and red when braking. A ring marks the point it brakes for.
-- **In the readings:** *Assists* says which one is acting, or would be.
+- **In the readings:** *Assists* says what they do, or would do. *Limiting speed* means that the car gets less throttle than asked for, and *braking* that it slows down.
+- **Fine-tuning:** the guide explains [every setting](../guides/emergency_braking.md#fine-tuning), and which one to change.
 - **Always possible:** Stop wins over every assist, and reversing is never limited.
 - **If an assist fails,** the car drives on without it, and the readings say so. The error and a Restart button are under Tune.
 - **Changing the method** keeps mode, strength and priority. Everything else belongs to the method.

@@ -6,7 +6,7 @@ What each version adds. All of them stay available under [releases](https://gith
 
 Assists that help whoever drives, a person or an algorithm. All are off at first.
 
-- Automatic emergency braking, with two methods: along the car's curve, or by the time to collision
+- Automatic emergency braking, with two methods: along the car's curve, or by the time to collision straight ahead
 - Every assist can only show what it would do, or help, from a light touch to taking over. Priorities decide which one has the last word
 - [Guides](guides/README.md) that explain how the parts work, with pictures and experiments
 - New topics: `asked`, the command before the assists, and `odometry`, the car's speed and turning

@@ -1,0 +1,73 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344"><title>Beams that end in the way of the car count, the others do not</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="343" rx="8" fill="#191919" stroke="#37393c"></rect>
+<rect x="24" y="87.5" width="697" height="125" fill="rgb(51 140 237 / 0.32)"></rect>
+<rect x="24" y="15" width="707" height="10" fill="#a7adb5"></rect>
+<rect x="24" y="275" width="707" height="10" fill="#a7adb5"></rect>
+<rect x="721" y="15" width="10" height="270" fill="#a7adb5"></rect>
+<polyline points="196.0,150.0 222.6,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="222.6" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 236.6,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="236.6" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 251.7,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="251.7" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 268.2,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="268.2" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 286.8,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="286.8" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 308.6,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="308.6" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 334.8,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="334.8" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 368.0,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="368" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 412.5,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="412.5" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 476.8,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="476.8" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 580.7,275.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="580.7" cy="275" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 721.0,261.6" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="721" cy="261.6" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 721.0,205.2" fill="none" stroke="#eb6263" stroke-width="2" opacity="1"></polyline>
+<circle cx="721" cy="205.2" r="4" fill="#eb6263"></circle>
+<polyline points="196.0,150.0 721.0,150.0" fill="none" stroke="#eb6263" stroke-width="2" opacity="1"></polyline>
+<circle cx="721" cy="150" r="4" fill="#eb6263"></circle>
+<polyline points="196.0,150.0 721.0,94.8" fill="none" stroke="#eb6263" stroke-width="2" opacity="1"></polyline>
+<circle cx="721" cy="94.8" r="4" fill="#eb6263"></circle>
+<polyline points="196.0,150.0 721.0,38.4" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="721" cy="38.4" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 580.7,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="580.7" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 476.8,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="476.8" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 412.5,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="412.5" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 368.0,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="368" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="334.8,25.0 334.8,150.0" fill="none" stroke="#efefef" stroke-width="1.5" stroke-dasharray="5 4"></polyline>
+<polyline points="196.0,150.0 334.8,25.0" fill="none" stroke="#a2a6ab" stroke-width="2" opacity="1"></polyline>
+<circle cx="334.8" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 308.6,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="308.6" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 286.8,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="286.8" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 268.2,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="268.2" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 251.7,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="251.7" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 236.6,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="236.6" cy="25" r="4" fill="#a2a6ab"></circle>
+<polyline points="196.0,150.0 222.6,25.0" fill="none" stroke="#a2a6ab" stroke-width="1" opacity="0.6"></polyline>
+<circle cx="222.6" cy="25" r="4" fill="#a2a6ab"></circle>
+<text x="343.8" y="73.5" fill="#efefef" stroke="#191919" stroke-width="6" paint-order="stroke" stroke-linejoin="round">r · sin θ = 0.50 m</text>
+<polygon points="238.5,112.5 101.0,112.5 101.0,187.5 238.5,187.5" fill="#e76624"></polygon>
+<circle cx="196" cy="150" r="5" fill="#efefef"></circle>
+<circle cx="30" cy="320" r="5" fill="#eb6263"></circle>
+<text x="44" y="325" fill="#efefef">In the way: counts</text>
+<circle cx="206" cy="320" r="5" fill="#a2a6ab"></circle>
+<text x="220" y="325" fill="#efefef">The car passes it: does not count</text>
+<rect x="476" y="312" width="16" height="16" rx="3" fill="rgb(51 140 237 / 0.32)"></rect>
+<text x="500" y="325" fill="#efefef">The car and its side margin</text></svg>

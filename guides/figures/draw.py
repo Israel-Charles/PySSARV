@@ -19,7 +19,7 @@ from pyssarv.assist.braking import BRAKING
 from pyssarv.car_specs import CarSpecs
 from pyssarv.control import merge
 from pyssarv.maps import Track, TrackOptions, generate
-from pyssarv.messages import Advice, DriveCommand, Pose
+from pyssarv.messages import Advice, DriveCommand, Odometry, Pose
 from pyssarv.sim import Simulation
 
 HERE = Path(__file__).parent
@@ -130,7 +130,8 @@ def toward_a_wall(speed: float, start: float, seconds: float, **settings) -> lis
             advice = sim.runtime.read("brake_assist").value
             needed = braking.current.stopping_distance(state.speed, CAR)
             seen.append({"x": state.pose.x, "speed": state.speed, "needed": needed,
-                         "acting": advice.acting, "contacts": state.contacts})  # fmt: skip
+                         "braking": advice.acting and advice.doing == "braking",
+                         "contacts": state.contacts})  # fmt: skip
     return seen
 
 
@@ -182,7 +183,7 @@ def with_and_without() -> None:
             lengths = []
             for at, one in moves:
                 room = min(one["needed"], wall - one["x"] - FRONT)
-                look = "@blocked" if one["acting"] else "@clear"
+                look = "@blocked" if one["braking"] else "@clear"
                 lengths.append((at, f"transform: scaleX({room * scale:.1f}); fill: {look}"))
             figure.animate("ahead", seconds, lengths)
             ahead = element("g", element(
@@ -298,6 +299,106 @@ def one_beam() -> None:
                 f"{(length - inside) / closing:.2f} s", class_="strong")  # fmt: skip
     figure.text(24, y + 46, "until this beam has no length left", "@quiet", class_="small")
     figure.save("one_beam")
+
+
+def in_the_way() -> None:
+    """Which beams end in the way of the car, and which ones beside it."""
+    method = BRAKING.create("ittc")
+    side, beside, ahead = HALF + method.params.side_margin, 0.5, 2.1
+    figure = Figure(760, 344, "Beams that end in the way of the car count, the others do not")
+    scale, at = 250.0, np.array([196.0, 150.0])
+    place = lambda points: at + np.atleast_2d(points) * (scale, -scale)  # noqa: E731
+    end = float(place([ahead, 0])[0, 0])
+    band = place([[0, side], [ahead, -side]])
+    figure.add("rect", x=24, y=float(band[0, 1]), width=end - 24,
+               height=float(band[1, 1] - band[0, 1]), fill="@clear")  # fmt: skip
+    for up in (1, -1):
+        y = float(place([0, up * beside])[0, 1])
+        figure.add("rect", x=24, y=y - 10 if up > 0 else y, width=end - 14, height=10,
+                   fill="@wall")  # fmt: skip
+    top, bottom = place([[0, beside], [0, -beside]])[:, 1]
+    figure.add("rect", x=end, y=float(top) - 10, width=10, height=float(bottom - top) + 20,
+               fill="@wall")  # fmt: skip
+    chosen = math.radians(42)
+    for angle in np.radians(np.arange(-78, 79, 6)):
+        toward = np.array([math.cos(angle), math.sin(angle)])
+        length = min(ahead / toward[0], beside / max(abs(toward[1]), 1e-9))
+        counts = abs(length * toward[1]) < side
+        assert (method.advise(np.array([length * toward + (CAR.lidar_forward, 0)]),
+                              Odometry(3.0, 0.0), DriveCommand(9.0, 0.0), CAR)[0].fastest
+                < math.inf) == counts  # fmt: skip
+        color = "@danger" if counts else "@quiet"
+        if math.isclose(angle, chosen):
+            figure.path(place([length * toward, [length * toward[0], 0]]), stroke="@text",
+                        stroke_width=1.5, stroke_dasharray="5 4")  # fmt: skip
+            x, y = place([length * toward[0], length * toward[1] / 2])[0]
+            label = (float(x) + 9, float(y) - 14)
+        figure.path(place([[0, 0], length * toward]), stroke=color,
+                    stroke_width=2 if counts or math.isclose(angle, chosen) else 1,
+                    opacity=1 if counts or math.isclose(angle, chosen) else 0.6)  # fmt: skip
+        tip = place(length * toward)[0]
+        figure.add("circle", cx=float(tip[0]), cy=float(tip[1]), r=4, fill=color)
+    figure.text(*label, "r · sin θ = 0.50 m", stroke="@surface", stroke_width=6,
+                paint_order="stroke", stroke_linejoin="round")  # fmt: skip
+    figure.path(place(CAR.corners() - (CAR.lidar_forward, 0)), closed=True, fill="@orange")
+    figure.add("circle", cx=float(at[0]), cy=float(at[1]), r=5, fill="@text")
+    for x, color, words in ((24, "@danger", "In the way: counts"),
+                            (200, "@quiet", "The car passes it: does not count")):  # fmt: skip
+        figure.add("circle", cx=x + 6, cy=320, r=5, fill=color)
+        figure.text(x + 20, 325, words)
+    figure.add("rect", x=476, y=312, width=16, height=16, rx=3, fill="@clear")
+    figure.text(500, 325, "The car and its side margin")
+    figure.save("in_the_way")
+
+
+def settings() -> None:
+    """The same drive at a wall with other settings, one at a time."""
+    far, fast = 2.5, 3.0
+    figure = Figure(760, 330, "Speed on the way to a wall, for three values of each setting")
+    top, bottom, wide = 118.0, 262.0, 200.0
+    panels = [
+        ("braking", (100, 80, 35), "{:g}%", "how hard, from where"),
+        ("reaction", (0.0, 0.15, 0.3), "{:g} s", "how early"),
+        ("margin", (0.05, 0.15, 0.5), "{:g} m", "where it stops"),
+    ]
+    for column, (name, values, unit, about) in enumerate(panels):
+        left = 44.0 + 242 * column
+        place = lambda gap, speed, left=left: (  # noqa: E731
+            left + (1 - gap / far) * wide, bottom - speed / fast * (bottom - top))  # fmt: skip
+        figure.text(left, 34, name, class_="strong")
+        figure.text(left, 54, about, "@quiet", class_="small")
+        for speed in range(4):
+            y = place(0, speed)[1]
+            figure.add("line", x1=left, x2=left + wide, y1=y, y2=y, stroke="@line")
+            if not column:
+                figure.text(left - 10, y + 4, str(speed), "@quiet", text_anchor="end",
+                            class_="small")  # fmt: skip
+        for gap in (2, 1, 0):
+            figure.text(place(gap, 0)[0], bottom + 20, str(gap), "@quiet", text_anchor="middle",
+                        class_="small")  # fmt: skip
+        figure.add("rect", x=left + wide, y=top - 8, width=6, height=bottom - top + 8,
+                   fill="@wall")  # fmt: skip
+        colors = ("@orange", "@blue", "@aqua")
+        for i, (value, color) in enumerate(zip(values, colors, strict=True)):
+            seen = toward_a_wall(fast, 36.0, 4.0, mode="on", **{name: value})
+            line = [place(40.0 - one["x"] - FRONT, one["speed"]) for one in seen
+                    if one["contacts"] == 0 and 40.0 - one["x"] - FRONT < far]  # fmt: skip
+            figure.path(np.array(line), stroke=color, stroke_width=2.5, stroke_linejoin="round")
+            hit = seen[-1]["contacts"] > 0
+            x, y = line[-1]
+            if hit:
+                figure.add("circle", cx=x, cy=y, r=7, fill="none", stroke="@danger",
+                           stroke_width=3)  # fmt: skip
+                figure.text(left + wide + 12, y + 5, "hits", class_="small")
+            else:
+                figure.add("circle", cx=x, cy=y, r=4.5, fill=color, stroke="@surface",
+                           stroke_width=2)  # fmt: skip
+            at = left + 68 * i
+            figure.add("rect", x=at, y=74, width=12, height=12, rx=3, fill=color)
+            figure.text(at + 17, 85, unit.format(value), class_="small")
+    figure.text(380, bottom + 48, "Meters to the wall. Up: speed in m/s", "@quiet",
+                text_anchor="middle", class_="small")  # fmt: skip
+    figure.save("settings")
 
 
 def same_moment() -> None:
@@ -439,7 +540,8 @@ def strength() -> None:
 
 def main() -> None:
     for draw in (
-        with_and_without, stopping_distance, one_beam, same_moment, along_a_curve, strength,
+        with_and_without, stopping_distance, one_beam, in_the_way, same_moment, along_a_curve,
+        settings, strength,
     ):  # fmt: skip
         draw()
 
