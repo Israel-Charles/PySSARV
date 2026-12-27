@@ -189,14 +189,15 @@ def test_the_page_gets_everything_it_draws(serve):
     hits = frame["layers"]["lidar"][0]
     assert hits["points"].size > 1000
     assert hits["color"]["values"].size == hits["points"].size / 2
-    status = page.wait("status", lambda status: status["modules"][2]["steps"] > 20)
+    status = page.wait("status", lambda status: status["modules"][3]["steps"] > 20)
     assert [module["slot"] for module in status["modules"]] == [
         "car_specs",
         "control",
+        "brake_assist",
         "physics",
         "lidar",
     ]
-    assert status["modules"][2]["starts"].size > 5
+    assert status["modules"][3]["starts"].size > 5
     assert status["driver"] == setup["you"]
 
 
@@ -215,6 +216,17 @@ def test_driving_tuning_and_switching_from_the_page(serve):
     assert page.ask("save", slot="control", preset="slow") is None
     status = page.wait("status", lambda status: status["slots"]["control"]["presets"])
     assert status["slots"]["control"]["values"]["forward_speed"] == 1.5
+
+
+def test_what_an_assist_draws_moves_with_the_car(serve):
+    page = serve()()
+    page.wait("track")
+    assert page.ask("tune", slot="brake_assist", values={"mode": "show"}) is None
+    page.drive_until(lambda state: state["speed"] > 1.0)
+    frame = page.wait("frame", lambda frame: frame["layers"].get("brake_assist"))
+    points = frame["layers"]["brake_assist"][0]["points"].reshape(-1, 2)
+    x, y, _ = frame["state"]["pose"]
+    assert np.hypot(points[:, 0] - x, points[:, 1] - y).min() == pytest.approx(0.465, abs=0.02)
 
 
 def test_the_car_stops_when_the_page_goes_away(serve):

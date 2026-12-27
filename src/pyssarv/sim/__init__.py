@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from pyssarv.assist.braking import BRAKING
 from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.control import PRIORITY, Control
 from pyssarv.core import ConfigStore, Runtime
@@ -40,6 +41,7 @@ class Simulation:
         self.runtime = Runtime(store)
         self.runtime.add("car_specs", CarSpecsModule)
         self.runtime.add("control", Control)
+        self.runtime.add("brake_assist", BRAKING, "path")
         self.runtime.add("physics", PHYSICS, physics)
         self.runtime.add("lidar", Lidar)
         self._lock = threading.RLock()

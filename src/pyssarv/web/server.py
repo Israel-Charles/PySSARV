@@ -273,21 +273,22 @@ class Page:
 
     def _frame(self, visitor: Visitor) -> dict[str, Any]:
         runtime = self.sim.runtime
+        state, control = self.sim.state, runtime.read("control")
         layers = {}
         for name, topic in runtime.bus.topics().items():
             latest = topic.latest
             if topic.type is Drawing and latest and visitor.seen.get(name) != latest.count:
                 visitor.seen[name] = latest.count
+                place = state.pose.to_map if state and latest.value.from_car else np.asarray
                 layers[name.removeprefix(_LAYER)] = [
                     {
                         "kind": shape.kind,
                         "color": _color(shape.color),
                         "size": shape.size,
-                        "points": np.asarray(shape.points, dtype=np.float32).ravel(),
+                        "points": place(shape.points).astype(np.float32).ravel(),
                     }
                     for shape in latest.value.shapes
                 ]
-        state, control = self.sim.state, runtime.read("control")
         return {
             "type": "frame",
             "now": runtime.now,

@@ -1,0 +1,80 @@
+"""Assists: help for whoever drives, a person or a program.
+
+An assist never drives. It writes advice, and `control` applies it to what the driver asks for.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+from typing import Any, ClassVar, Literal
+
+import numpy as np
+
+from pyssarv.car_specs import CarSpecs
+from pyssarv.core import Inputs, Module, ModuleParams, param, rate
+from pyssarv.messages import STALE_S, Advice, Drawing, DriveCommand, Odometry, Scan
+
+
+class Assist(Module):
+    """The parts every assist shares. It reads only what a real car can measure.
+
+    A kind of assist sets `topic`, which is also the name of its slot. A method provides `advise`.
+    """
+
+    topic: ClassVar[str]
+    inputs: ClassVar = {
+        "car_specs": CarSpecs,
+        "scan": Scan,
+        "odometry": Odometry,
+        "asked": DriveCommand,
+    }
+
+    class Params(ModuleParams):
+        rate_hz: float = rate(100.0)
+        mode: Literal["off", "show", "on"] = param(
+            "off", shared=True, help="Show draws what it would do, but leaves the car alone."
+        )
+        strength: int = param(
+            100, min=0, max=100, step=5, unit="%", shared=True,
+            help="How far it moves the command toward what it wants. At 100 it takes over.",
+        )  # fmt: skip
+        priority: int = param(
+            5, min=1, max=9, shared=True, help="The assist with the highest has the last word."
+        )
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if hasattr(cls, "topic"):
+            cls.outputs = {cls.topic: Advice, f"draw_{cls.topic}": Drawing}
+
+    def advise(
+        self, points: np.ndarray, motion: Odometry, asked: DriveCommand, car: CarSpecs
+    ) -> tuple[Advice, Drawing]:
+        """What to do, and what to draw. Strength and priority are filled in afterwards.
+
+        `points` are the LiDAR hits, seen from the middle of the rear axle.
+        """
+        raise NotImplementedError
+
+    def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
+        p = self.params
+        known = all(inputs.age(name) <= STALE_S for name in ("scan", "odometry", "asked"))
+        if p.mode == "off" or not known:
+            return {self.topic: Advice(), f"draw_{self.topic}": Drawing()}
+        car, motion = inputs["car_specs"] or CarSpecs(), inputs["odometry"]
+        points = hits(inputs["scan"], car, motion, inputs.age("scan"))
+        advice, drawing = self.advise(points, motion, inputs["asked"], car)
+        strength = p.strength / 100 if p.mode == "on" else 0.0
+        advice = dataclasses.replace(advice, strength=strength, priority=p.priority)
+        return {self.topic: advice, f"draw_{self.topic}": drawing}
+
+
+def hits(scan: Scan, car: CarSpecs, motion: Odometry, age: float) -> np.ndarray:
+    """What the LiDAR hit `age` seconds ago, seen from where the rear axle is by now."""
+    hit = scan.ranges < scan.max_range
+    ranges, angles = scan.ranges[hit], scan.angles[hit]
+    x = car.lidar_forward + ranges * np.cos(angles) - motion.speed * age
+    y = ranges * np.sin(angles)
+    c, s = math.cos(motion.yaw_rate * age), math.sin(motion.yaw_rate * age)
+    return np.stack([c * x + s * y, c * y - s * x], axis=1)
