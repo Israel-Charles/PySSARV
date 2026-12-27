@@ -47,7 +47,7 @@ ruff check . && ruff format .
 
 ## Documentation
 
-- [Guides](guides/README.md): how the parts work, with pictures and experiments. The first one is on [automatic emergency braking](guides/emergency_braking.md)
+- [Guides](guides/README.md): how the parts work, with pictures and experiments: [emergency braking](guides/emergency_braking.md), [steering assistance](guides/steering_assist.md), [recovery after a crash](guides/recovery.md), and [all of them together](guides/all_together.md)
 - [Simulator](docs/simulator.md): the page, driver assists, maps, physics models, and access from other devices
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part

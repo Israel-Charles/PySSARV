@@ -6,10 +6,12 @@ What each version adds. All of them stay available under [releases](https://gith
 
 Assists that help whoever drives, a person or an algorithm. All are off at first.
 
-- Automatic emergency braking, with two methods: along the car's curve, or by the time to collision straight ahead
+- **Braking** stops the car before a wall, with two methods: along the car's curve, or by the time to collision straight ahead
+- **Steering** keeps the car off the walls when the driver would leave no way out, or near the line of a map. With no room beside the line, it follows it by itself
+- **Recovery** backs the car out after a crash: toward the biggest gap, on with the turn, or the way it came
 - Every assist can only show what it would do, or help, from a light touch to taking over. Priorities decide which one has the last word
 - [Guides](guides/README.md) that explain how the parts work, with pictures and experiments
-- New topics: `asked`, the command before the assists, and `odometry`, the car's speed and turning
+- New topics: `asked`, the command before the assists, `odometry`, the car's speed and turning, and `pose`, where it is
 - Drawings can move with the car, and can mark a point
 
 ## 0.1.0

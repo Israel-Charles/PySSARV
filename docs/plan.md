@@ -56,8 +56,10 @@ The assists of phase 2:
 | Assist | What it does | State |
 |---|---|---|
 | **Braking** | Keeps the car slow enough to stop before a wall | Built, with a [guide](../guides/emergency_braking.md) |
-| **Steering** | Keeps the car off the walls, or near a line that comes with the map | Next |
-| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, or the way it came | After steering |
+| **Steering** | Keeps the car off the walls, or near a line that comes with the map | Built, with a [guide](../guides/steering_assist.md) |
+| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, or the way it came | Built, with a [guide](../guides/recovery.md) |
+
+[All of them together](../guides/all_together.md) got a driver who never steers around ICRA 2025: without a contact from the start line, and with 0 to 3 from other places and at other speeds.
 
 - **An assist advises, and `control` decides.** Every command still passes through one place, and an assist that fails takes nothing down with it.
 - **Each one has the same three settings:** a mode (off, show, on), a strength from a light touch to taking over, and a priority that decides which one has the last word.
@@ -178,10 +180,11 @@ Results are saved with the settings, seed, package version and machine used, so 
 | How they join in | Each writes advice, and `control` lays it over the command by strength and priority | They run side by side, and one that fails is left out | **One after the other:** each changes the command and passes it on. Simple, but each adds delay, and one that fails breaks the chain. **One takes over at a time:** no mixing, so the car cannot brake and steer at once |
 | When to brake | Room along the car's curve | Hardly any false alarms at 3 m/s, also on narrow tracks: 2% of a lap on ICRA 2025 | **Time to collision:** simpler, but it takes the way straight ahead: it brakes in bends, 19% of a lap on ICRA 2025, and misses some walls the car turns into. **A fixed time to collision:** simplest, but too early when slow and too late when fast |
 | How to brake | A speed limit that falls with the room | Brakes smoothly, holds the car, and lets go when the way is free | **Full brakes to a standstill:** shortest stop, but rough, and needs a rule for letting go |
-| Staying off the walls | The free steering angle closest to the one asked for | Leaves the driver alone when there is room, and reuses the curves of the brakes | **Pushing away from near walls:** short, but it always pushes a little, and swings in narrow places |
-| Recovery | Back up a little, then give the car back | Needs only the LiDAR | **Planning a way out:** gets out of tighter places, needs a map of the surroundings and more time |
+| Staying off the walls | Two moves ahead: is there a way out if the driver goes on for a moment? If not, the closest angle that has one | Leaves a good driver alone: it steers 3% of a lap on ICRA 2025 at 3 m/s. Reuses the curves of the brakes | **One move:** half the code, but it steers 25% of that lap, since a bend is not one curve. **Pushing away from near walls:** short, but it always pushes a little, and swings in narrow places |
+| Staying near a line | Pure pursuit, when the driver leaves a corridor around the line | Short, and at a width of 0 it follows the line by itself | **Stanley:** closer to the line, but nervous when slow |
+| Recovery | Back up a little, then give the car back | Needs only the LiDAR, and a memory of the last meters for what is behind | **Planning a way out:** gets out of tighter places, needs a map of the surroundings and more time |
 
-[How well it works](../guides/emergency_braking.md#how-well-it-works) has all measurements. At 6 m/s, braking by the room along the curve missed 2 of 40 crashes: the tires slide, and the odometry measures speed and turning but not the slide.
+The guides have all measurements: [braking](../guides/emergency_braking.md#how-well-it-works), [steering](../guides/steering_assist.md#how-well-it-works), [recovery](../guides/recovery.md#how-well-it-works), and [all together](../guides/all_together.md#why-it-takes-all-three). At 6 m/s, braking by the room along the curve missed 2 of 40 crashes: the tires slide, and the odometry measures speed and turning but not the slide.
 
 ### Driving
 
@@ -320,7 +323,7 @@ A layout file for the gamepad, as planned for the car, would solve it: which axi
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 and 1 are built. Phase 2 has begun: its base and the braking assist are built.
+Each phase ends with something to run and see, plus tests. Phases 0 to 2 are built.
 
 | # | Phase | Done when |
 |---|---|---|

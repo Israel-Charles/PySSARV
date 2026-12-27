@@ -19,7 +19,7 @@ flowchart LR
     P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
     A["Your algorithm"] -- driver --> C
     C -- command --> V["physics, 100 Hz"]
-    C -- asked --> B["brake_assist, 100 Hz"]
+    C -- asked --> B["steer_assist, brake_assist, recovery, 100 Hz"]
     B -- advice --> C
     V -- odometry --> B
     V -- true_state --> L["lidar, 40 Hz"]
@@ -58,22 +58,33 @@ An assist helps whoever drives, a person or an algorithm. [Guides](../guides/REA
 
 | Assist | Key | What it does | Methods |
 |---|---|---|---|
+| Steering | <kbd>L</kbd> | Turns the wheels when the driver's steering leads to where there is no way out. [Guide](../guides/steering_assist.md) | `walls` keeps off everything the LiDAR sees, `line` stays near the line of a map |
 | Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight ahead |
+| Recovery | <kbd>X</kbd> | Backs up a little and turns when the car is stuck at a wall, then gives the car back. [Guide](../guides/recovery.md) | `back_out`, with three ways to turn |
 
-Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
+They work [well together](../guides/all_together.md). Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
 
 | Setting | Values | Meaning |
 |---|---|---|
 | `mode` | `off`, `show`, `on` | `show` draws what it would do, and leaves the car alone |
 | `strength` | 0 to 100% | How far it moves the command toward what it wants. At 100% it takes over. Below that, braking softens a crash but may not prevent it |
-| `priority` | 1 to 9 | The assist with the highest has the last word |
+| `priority` | 1 to 9 | The assist with the highest has the last word. The arrows on the Drive tab change it too: the one at the top has the last word |
 
-- **On the map:** the lane in front of the car is the distance it needs to stop, blue while there is room and red when braking. A ring marks the point it brakes for.
 - **In the readings:** *Assists* says what they do, or would do. *Limiting speed* means that the car gets less throttle than asked for, and *braking* that it slows down.
-- **Fine-tuning:** the guide explains [every setting](../guides/emergency_braking.md#fine-tuning), and which one to change.
-- **Always possible:** Stop wins over every assist, and reversing is never limited.
+- **When one cannot help,** the Drive tab says why, such as `line` on a map without a line. Generated tracks have one, and so do F1TENTH maps with a [centerline file](#maps).
+- **Fine-tuning:** the guides explain every setting, and which one to change: [braking](../guides/emergency_braking.md#fine-tuning), [steering](../guides/steering_assist.md#fine-tuning), [recovery](../guides/recovery.md#fine-tuning).
+- **Always possible:** Stop wins over every assist, and reversing is never limited. Letting go of the throttle or reversing ends a recovery.
 - **If an assist fails,** the car drives on without it, and the readings say so. The error and a Restart button are under Tune.
 - **Changing the method** keeps mode, strength and priority. Everything else belongs to the method.
+
+On the map, each one draws what it sees. Blue is a free way, and red is what it reacts to:
+
+| Assist | Blue | Red |
+|---|---|---|
+| Steering, `walls` | The way out | The driver's way, with a ring where it touches a wall |
+| Steering, `line` | The line ahead | The point it steers to |
+| Braking | The distance needed to stop | The same while braking, with a ring at the point it brakes for |
+| Recovery | The way back, and a line to where the car will face | |
 
 ## Views
 
@@ -269,7 +280,13 @@ brakes.switch("ittc")  # the other method, with the same mode and strength
 
 ### Add an assist method
 
-Put a file in `src/pyssarv/assist/braking/` with a class that has an `advise` method. It gets the LiDAR hits as seen from the car, its speed and turning, and the command asked for. It returns an `Advice` and a `Drawing`. [ittc.py](../src/pyssarv/assist/braking/ittc.py) is a short one to start from.
+Put a file in the folder of its kind, `braking/`, `steering/` or `recovery/` in `src/pyssarv/assist/`, with a class that has an `advise` method:
+
+- **It gets** a [`Situation`](../src/pyssarv/assist/__init__.py): the LiDAR hits as seen from the car, its speed and turning, the command asked for, the size of the car, and where it is on which map.
+- **It returns** an `Advice` and a `Drawing`. Advice can limit the speed, set the speed, or set the steering. Its `doing` is what the page says, and `unable` why it cannot help.
+- **For steering,** an `angle` method is enough. It returns the angle, or `None` if the driver does well, and a `Drawing`.
+
+[ittc.py](../src/pyssarv/assist/braking/ittc.py) is a short one to start from.
 
 ## Draw on the map
 
