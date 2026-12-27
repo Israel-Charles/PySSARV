@@ -261,6 +261,14 @@ These apply from phase 1.
 - **Network:** the page is local by default. Opening it to other devices is opt-in and needs a key, since it can drive the car.
 - **Walls:** the simulator detects contact.
 
+## Known issues
+
+| Issue | Seen on | Until it is solved |
+|---|---|---|
+| **8BitDo Ultimate 2C Wireless over its USB-C dongle:** the Mac only finds it in D-input mode, and the browser then reports no standard layout, so the page cannot use it | Intel Mac | Connect it over Bluetooth |
+
+A layout file for the gamepad, as planned for the car, would solve it: which axis steers, and which ones are the triggers.
+
 ## Build order
 
 Each phase ends with something to run and see, plus tests. Phases 0 and 1 are built, and phase 2 is next.

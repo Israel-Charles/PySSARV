@@ -76,6 +76,7 @@ Press any button to wake the gamepad, since browsers hide it until then. The Dri
 
 - PlayStation and Xbox controllers use the layout browsers call standard, and so do others that present themselves as one.
 - The Logitech F710 has an X/D switch on its back. Use X on Windows and Linux, and D on a Mac.
+- The 8BitDo Ultimate 2C Wireless works on a Mac over Bluetooth. Its USB-C dongle [does not yet](plan.md#known-issues).
 - If a gamepad is found but not usable, the Drive tab says so. Chrome knows the most layouts.
 - Firefox, and possibly others, only allow gamepads on this computer or over a secure connection. The SSH tunnel [below](#other-devices) counts as this computer.
 
