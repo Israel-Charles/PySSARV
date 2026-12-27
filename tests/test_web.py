@@ -324,6 +324,18 @@ def test_the_scripts_only_use_elements_that_the_page_has():
         assert set(used) <= set(ids), script.name
 
 
+def test_the_scripts_import_what_other_scripts_export():
+    scripts = {
+        script.name: script.read_text(encoding="utf-8")
+        for script in (Path(server.__file__).parent / "static").glob("*.js")
+    }
+    for name, text in scripts.items():
+        for wanted, source in re.findall(r'^import \{([^}]+)\} from "\./([^"]+)";', text, re.M):
+            exported = " ".join(re.findall(r"^export (.+)", scripts[source], re.M))
+            missing = set(re.findall(r"\w+", wanted)) - set(re.findall(r"\w+", exported))
+            assert not missing, f"{name} imports {missing} from {source}"
+
+
 def test_visitors_can_connect_before_the_server_runs():
     with listen("127.0.0.1", 0) as listening:
         socket.create_connection(listening.getsockname(), timeout=2).close()

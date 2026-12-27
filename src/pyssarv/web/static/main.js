@@ -14,6 +14,7 @@ const make = (tag, properties = {}, ...children) => {
 };
 
 const TURN = Math.PI / 12;
+const CAMERA_BUTTONS = { "first-person": "first", hood: "hood", chase: "chase" };
 const stops = document.querySelectorAll(".stop");
 
 let setup = null;
@@ -26,7 +27,7 @@ const view = new MapView($("map"), $("mini"), {
   view: ({ mode, carUp, angle }) => {
     $("follow").setAttribute("aria-pressed", mode === "follow");
     $("car-up").setAttribute("aria-pressed", carUp);
-    $("first-person").setAttribute("aria-pressed", mode === "first");
+    for (const [id, camera] of Object.entries(CAMERA_BUTTONS)) $(id).setAttribute("aria-pressed", mode === camera);
     $("upright").hidden = angle === 0;
     $("upright").firstElementChild.style.rotate = `${-angle}rad`;
   },
@@ -64,7 +65,7 @@ const input = new Input({
     KeyP: togglePause,
     KeyF: () => toggleFollow(),
     KeyT: () => view.carUp(!isPressed("car-up")),
-    KeyV: () => view.firstPerson(view.mode !== "first"),
+    KeyV: () => view.nextCamera(),
     KeyQ: () => view.turn(TURN),
     KeyE: () => view.turn(-TURN),
     KeyC: () => setClean(!isClean()),
@@ -154,7 +155,7 @@ function showStatus(message) {
   for (const control of document.querySelectorAll(".needs-control")) control.disabled = !mine;
   $("take-control").hidden = mine || setup.role !== "control";
   for (const stop of stops) stop.disabled = setup.role !== "control" || (held && !mine);
-  view.eyeForward = status.slots.car_specs.values.lidar_forward;
+  view.car = status.slots.car_specs.values;
   $("who").textContent = mine ? "You are in control" : driver ? `${driver.name} is in control` : "Nobody is in control";
   if (mine && !placing) hint("");
 
@@ -317,7 +318,7 @@ $("speed").addEventListener("change", () => {
 });
 $("follow").addEventListener("click", toggleFollow);
 $("car-up").addEventListener("click", () => view.carUp(!isPressed("car-up")));
-$("first-person").addEventListener("click", () => view.firstPerson(view.mode !== "first"));
+for (const [id, camera] of Object.entries(CAMERA_BUTTONS)) $(id).addEventListener("click", () => view.through(camera));
 $("turn-left").addEventListener("click", () => view.turn(TURN));
 $("turn-right").addEventListener("click", () => view.turn(-TURN));
 $("upright").addEventListener("click", () => view.upright());

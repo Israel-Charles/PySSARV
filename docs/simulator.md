@@ -52,11 +52,15 @@ Each box is a [module](core.md), and each arrow is a topic.
 |---|---|---|
 | Follow | <kbd>F</kbd> | The map around the car |
 | Car up | <kbd>T</kbd> | The same, turned so that the car always faces up |
-| First person | <kbd>V</kbd> | The walls and LiDAR hits as seen from the car, with a small map of the whole track above |
+| First person | <kbd>V</kbd> | What the car sees: the walls and LiDAR hits |
+| Hood | <kbd>V</kbd> again | The same, over the front half of the car |
+| Chase | <kbd>V</kbd> again | The whole car from behind. Drag to look around it |
 | Whole map | | The whole track, also after the window changes size |
 
 - <kbd>Q</kbd> and <kbd>E</kbd> turn the map. The arrow between their buttons turns it upright again.
-- In first person, + and − change how wide the car sees. Walls are drawn 40 cm high and the eye is at 25 cm, since maps do not hold heights. Switch off the Walls layer to see only what the LiDAR sees.
+- First person, Hood and Chase are cameras on the car, with a small map of the whole track in the corner. + and − change how wide they see.
+- **Touching a wall:** the cameras show the part of the wall and the edge of the car in red when they are less than 2.5 cm apart. In Chase, a car behind a wall shows through it.
+- Walls are drawn 40 cm high, since maps do not hold heights, and their lines may be up to 3 cm off the map's pixels. The red parts are exact. Switch off the Walls layer to see only what the LiDAR sees.
 - **Clean view** (<kbd>C</kbd>) hides all panels except the car's readings, which move below the map so that they cover nothing. Stop stays within reach.
 - The top bar also has buttons for dark or light, the timing panel, the side panel, and full screen. The browser remembers these choices, except for full screen. iPhones may not offer full screen.
 

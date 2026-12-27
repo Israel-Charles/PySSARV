@@ -1,35 +1,38 @@
 // The map and everything drawn on it. Positions are in meters, with y pointing up.
 
 import { onColorChange, paint } from "./color.js";
-import { drawFirstPerson } from "./first_person.js";
+import { BEHIND, CAMERAS, HIGHEST, LOWEST, drawView } from "./view3d.js";
+import { traceWalls } from "./walls.js";
 
 const NEAREST = 5, FARTHEST = 400; // pixels per meter
 const FULL_TURN = 2 * Math.PI;
-const NARROWEST = 0.7, WIDEST = 2.2; // field of view in radians, for the first person
 const TWIST = 0.15; // radians that two fingers turn before the map does
 const LAYER_NAMES = { map: "Walls", start: "Start line", centerline: "Centerline" };
 
 export class MapView {
   layers = new Map(); // name: { shapes, shown }
-  mode = "follow"; // the car, or "free" to look around, or "first" to see what the car sees
-  eyeForward = 0; // from the car's pose to where it sees from, in meters
+  mode = "follow"; // the car, or "free" to look around, or one of the CAMERAS
+  car = null; // its measurements: { length, width, wheelbase, lidar_forward, max_steering }
   #track = null;
   #picture = null;
   #grid = null;
+  #walls = null; // made from the grid when a camera first needs them
   #angle = 0; // how far the map is turned on the screen, counter-clockwise
-  #before = "follow"; // the mode to go back to from the first person
+  #before = "follow"; // the mode to go back to from the cameras
   #carUp = false; // turn the map so that the car always faces up
   #whole = false; // keep the whole map in the window
-  #field = 1.6; // radians that the first person sees
+  #fields = Object.fromEntries(Object.entries(CAMERAS).map(([name, { field }]) => [name, field]));
+  #orbit = { ...BEHIND }; // where the chase camera is
   #scale = 60;
   #middle = [0, 0];
   #pose = null;
+  #steering = 0;
   #pointers = new Map();
   #twist = 0;
   #placing = null;
   #waiting = false;
 
-  // `mini` shows the whole map while the canvas shows the first person.
+  // `mini` shows the whole map while the canvas shows what a camera sees.
   constructor(canvas, mini, on) {
     this.canvas = canvas;
     this.mini = mini;
@@ -53,6 +56,7 @@ export class MapView {
     const image = await createImageBitmap(new Blob([track.image], { type: "image/png" }));
     const isNew = track.name !== this.#track?.name;
     this.#track = { ...track, bitmap: image };
+    this.#walls = null;
     this.#paintPicture();
     const line = track.start_line?.flat();
     this.layers.get("start").shapes = line ? [{ kind: "line", color: "start", size: 3, points: line }] : [];
@@ -65,6 +69,7 @@ export class MapView {
 
   update(frame) {
     this.#pose = frame.state?.pose ?? null;
+    this.#steering = frame.state?.steering ?? 0;
     for (const [name, shapes] of Object.entries(frame.layers)) {
       const layer = this.layers.get(name);
       if (layer) {
@@ -77,12 +82,22 @@ export class MapView {
     this.redraw();
   }
 
-  // Switch the first person on, or go back to the view before it.
-  firstPerson(on) {
-    if (on === (this.mode === "first")) return;
-    if (on) this.#before = this.mode;
-    this.mode = on ? "first" : this.#before;
+  // Look through one of the CAMERAS, or go back to the map when it is on already.
+  through(camera) {
+    if (!this.#inside()) this.#before = this.mode;
+    this.mode = camera === this.mode ? this.#before : camera;
+    this.#orbit = { ...BEHIND };
     this.#changed();
+  }
+
+  // The first camera, then the next ones, then the map.
+  nextCamera() {
+    const names = Object.keys(CAMERAS), at = names.indexOf(this.mode);
+    this.through(names[at + 1] ?? this.mode);
+  }
+
+  #inside() {
+    return this.mode in CAMERAS;
   }
 
   look(mode) {
@@ -122,8 +137,9 @@ export class MapView {
   }
 
   zoom(factor, at = null) {
-    if (this.mode === "first") {
-      this.#field = Math.min(WIDEST, Math.max(NARROWEST, this.#field / factor));
+    if (this.#inside()) {
+      const { narrowest, widest } = CAMERAS[this.mode];
+      this.#fields[this.mode] = Math.min(widest, Math.max(narrowest, this.#fields[this.mode] / factor));
     } else {
       this.#whole = false;
       this.#keeping(at, () => { this.#scale = Math.min(FARTHEST, Math.max(NEAREST, this.#scale * factor)); });
@@ -137,7 +153,7 @@ export class MapView {
   }
 
   #endCarUp() {
-    if (this.#carUp && this.mode !== "first") this.#angle = this.#shownAngle();
+    if (this.#carUp && !this.#inside()) this.#angle = this.#shownAngle();
     this.#carUp = false;
   }
 
@@ -156,7 +172,7 @@ export class MapView {
 
   // The next press and drag on the map gives a pose.
   startPlacing(on) {
-    if (on && this.mode === "first") this.look("follow");
+    if (on && this.#inside()) this.look("follow");
     this.#placing = on ? {} : null;
     this.canvas.classList.toggle("placing", on);
     this.redraw();
@@ -174,12 +190,13 @@ export class MapView {
   #draw() {
     const c = this.canvas.getContext("2d");
     const ratio = devicePixelRatio;
-    const first = this.mode === "first" && this.#pose !== null && this.#grid !== null;
-    this.mini.hidden = !first;
-    if (first) {
-      const [x, y, heading] = this.#pose;
-      const eye = [x + this.eyeForward * Math.cos(heading), y + this.eyeForward * Math.sin(heading), heading];
-      drawFirstPerson(c, ratio, eye, this.#field, this.#grid, this.layers);
+    const inside = this.#inside() && this.#pose !== null && this.#grid !== null && this.car !== null;
+    this.mini.hidden = !inside;
+    if (inside) {
+      this.#walls ??= traceWalls(this.#grid);
+      drawView(c, ratio, this.mode, { field: this.#fields[this.mode], ...this.#orbit }, {
+        grid: this.#grid, walls: this.#walls, layers: this.layers, car: this.car, pose: this.#pose, steering: this.#steering,
+      });
       this.#drawMini(ratio);
       return;
     }
@@ -366,16 +383,21 @@ export class MapView {
       return;
     }
     const before = this.#pointers.get(event.pointerId);
-    if (!before || this.mode === "first") return;
+    if (!before) return;
     const other = [...this.#pointers].find(([id]) => id !== event.pointerId)?.[1];
     this.#pointers.set(event.pointerId, now);
     if (other) {
       const apart = (point) => Math.hypot(point[0] - other[0], point[1] - other[1]);
       this.zoom(apart(now) / Math.max(apart(before), 1), other);
+      if (this.#inside()) return;
       const direction = (point) => Math.atan2(other[1] - point[1], point[0] - other[0]);
       const turned = wrap(direction(now) - direction(before));
       this.#twist += turned;
       if (Math.abs(this.#twist) > TWIST) this.turn(turned, other);
+    } else if (this.#inside()) {
+      this.#orbit.around -= (now[0] - before[0]) / 150;
+      this.#orbit.above = Math.min(HIGHEST, Math.max(LOWEST, this.#orbit.above + (now[1] - before[1]) / 150));
+      this.redraw();
     } else if (event.shiftKey) {
       this.turn((before[0] - now[0]) / 150);
     } else if (now[0] !== before[0] || now[1] !== before[1]) {

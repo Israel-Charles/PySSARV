@@ -14,10 +14,12 @@
   --map-wall: light-dark(#4b5057, #a7adb5);
   --map-raised: light-dark(#a3abb5, #7d8690);
   --map-edge: light-dark(#4b5057, #d3d8de);
+  --map-top: light-dark(#c3c8ce, #24262a);
   --map-faint: light-dark(#a9aeb5, #6b7077);
   --map-start: light-dark(#257de0, #338ced);
   --map-car: light-dark(#f47230, #e76624);
   --map-car-detail: light-dark(#191919, #ffffff);
+  --map-tire: light-dark(#3a3e44, #16181a);
   --map-lidar: light-dark(#00a383, #00c9a2);
   --map-touching: #dc3c3d;
   font: 14px/1.45 system-ui, sans-serif;
@@ -101,7 +103,7 @@ main { grid-area: map; position: relative; min-height: 0; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #map:active { cursor: grabbing; }
 #map.placing { cursor: crosshair; }
-#mini { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); height: clamp(100px, 30%, 240px); max-width: 60%; border: 1px solid var(--map-faint); border-radius: 6px; pointer-events: none; }
+#mini { position: absolute; top: 12px; left: 12px; height: clamp(100px, 30%, 240px); max-width: 60%; border: 1px solid var(--map-faint); border-radius: 6px; pointer-events: none; }
 #readout {
   position: absolute;
   left: 12px;

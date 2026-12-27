@@ -6,7 +6,9 @@ probe.hidden = true;
 document.documentElement.append(probe);
 
 // Names that modules may use, taken from the stylesheet.
-const PALETTE = new Set(["floor", "solid", "wall", "faint", "start", "car", "car-detail", "lidar", "touching"]);
+const PALETTE = new Set([
+  "floor", "solid", "wall", "raised", "top", "faint", "start", "car", "car-detail", "tire", "lidar", "touching",
+]);
 
 const found = new Map();
 const listeners = [];
