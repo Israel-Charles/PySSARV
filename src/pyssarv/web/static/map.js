@@ -12,6 +12,7 @@ const LAYER_NAMES = { map: "Walls", start: "Start line", centerline: "Centerline
 export class MapView {
   layers = new Map(); // name: { shapes, shown }
   mode = "follow"; // the car, or "free" to look around, or one of the CAMERAS
+  drawn = 0; // frames since someone set this to zero
   car = null; // its measurements: { length, width, wheelbase, lidar_forward, max_steering }
   #track = null;
   #picture = null;
@@ -183,6 +184,7 @@ export class MapView {
     this.#waiting = true;
     requestAnimationFrame(() => {
       this.#waiting = false;
+      this.drawn++;
       this.#draw();
     });
   }

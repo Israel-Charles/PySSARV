@@ -124,10 +124,9 @@ function begin(message) {
 }
 
 let trackOptions = null;
-let frames = 0, countedAt = performance.now();
+let countedAt = performance.now();
 
 function showFrame(frame) {
-  frames++;
   view.update(frame);
   $("clock").textContent = `${fixed(frame.now, 1)} s`;
   held = frame.control?.held ?? false;
@@ -180,8 +179,8 @@ function countFrames() {
   const passed = (performance.now() - countedAt) / 1000;
   if (passed < 1) return;
   const delay = link.delay === null ? "" : `, ${fixed(link.delay, 0)} ms there and back`;
-  $("page-rate").textContent = `This page: ${fixed(frames / passed, 0)} frames per second${delay}.`;
-  frames = 0;
+  $("page-rate").textContent = `This page: ${fixed(view.drawn / passed, 0)} frames per second${delay}.`;
+  view.drawn = 0;
   countedAt = performance.now();
 }
 
