@@ -71,6 +71,21 @@ def test_the_braking_guide_works_as_written(run_guide):
     assert printed == ["True", "0", "0"]
 
 
+def test_the_steering_guide_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/steering_assist.md")
+    assert printed == ["True", "0", "0"]
+
+
+def test_the_recovery_guide_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/recovery.md")
+    assert printed == ["9", "28", "True"]
+
+
+def test_the_guide_to_all_assists_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/all_together.md")
+    assert printed == ["(9, 2, [])", "(60, 0, ['brake_assist', 'steer_assist'])"]
+
+
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(REPO)))
 def test_links_and_pictures_lead_somewhere(page):
     text = prose(page)

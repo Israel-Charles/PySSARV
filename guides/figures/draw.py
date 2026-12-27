@@ -12,8 +12,11 @@ import sys
 
 import braking
 import overview
+import recovery
+import steering
+import together
 
-PAGES = (overview, braking)
+PAGES = (overview, braking, steering, recovery, together)
 
 
 def main(names: list[str]) -> None:

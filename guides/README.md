@@ -5,6 +5,11 @@ How the parts of PySSARV work, one at a time: with pictures, experiments to do i
 | Guide | The question it answers |
 |---|---|
 | [Automatic emergency braking](emergency_braking.md) | How does a car know that it has to brake now? |
+| [Steering assistance](steering_assist.md) | How does it keep off the walls without bothering a good driver? |
+| [Recovery after a crash](recovery.md) | How does it get out of a corner that it cannot see behind? |
+| [All assists together](all_together.md) | Can they take a driver who never steers around a track? |
+
+They build on each other a little, so this is a good order to read them in.
 
 ---
 
@@ -50,14 +55,14 @@ $$\text{result} = \text{asked} + \text{strength} \cdot (\text{wanted} - \text{as
 
 At 100% the assist takes over. Below that it is a compromise, and the car may still hit something.
 
-**Priority** decides when more than one assist has something to say. The advice is applied one after the other, and the one with the highest priority comes last, so it has the last word.
+**Priority** decides when more than one assist has something to say. The advice is applied one after the other, and the one with the highest priority comes last, so it has the last word. On the page, the arrows beside each assist change the order. [An example with numbers](all_together.md#how-they-fit-together) shows how three of them fit together.
 
 The [simulator page](../docs/simulator.md#assists) shows where the settings are.
 
 **Some things no setting can change:**
 
 - The Stop button always wins.
-- The car can always reverse away from what is ahead.
+- The car can always reverse away from what is ahead. Reversing by hand also ends a recovery at once.
 - Advice older than a quarter of a second does not count. If an assist fails, the car drives on without it, and the page says so.
 
 ---

@@ -167,7 +167,7 @@ Start the simulator with `pyssarv sim`. The assists are at the top of the **Driv
 
 | # | Do this | Look for |
 |---|---|---|
-| 1 | Press **Show**, then hold <kbd>W</kbd> until the car hits a wall | A blue lane in front of the car grows with the speed: this is the distance needed to stop. Near the wall it turns red, and the readings say *would be braking* |
+| 1 | At *Braking*, press **Show**, then hold <kbd>W</kbd> until the car hits a wall | A blue lane in front of the car grows with the speed: this is the distance needed to stop. Near the wall it turns red, and the readings say *would be braking* |
 | 2 | Press <kbd>R</kbd> to go back to the start, <kbd>B</kbd> to switch it on, and hold <kbd>W</kbd> again | The car stops about 17 cm before the wall, and waits there. Leave with <kbd>S</kbd> |
 | 3 | Set the strength to 50 and do the same | The car hits the wall, but at about half the speed |
 | 4 | Set it back to 100. Under **Tune**, `brake_assist`, set `reaction` to 0 | It brakes too late and touches the wall. The brakes do need time to work, even if the assist believes otherwise |
@@ -359,7 +359,7 @@ The strength decides how hard a crash is. At 3 m/s, straight at a wall:
 | Situation | Why |
 |---|---|
 | **Sliding tires** | The car does not follow the curve it was expected to follow |
-| **Steering into a wall that is close** | No brake is quick enough. The car can already be closer than its stopping distance |
+| **Steering into a wall that is close** | No brake is quick enough. The car can already be closer than its stopping distance. [Help with steering](steering_assist.md) prevents that |
 | **Leaving a wall with `ittc`** | It does not know where the car steers. When the car is within 1 cm of a wall, reverse first |
 | **Less grip than assumed** | It brakes too late, as in experiment 5 |
 | **Reversing** | The LiDAR sees 270°, not what is straight behind, so the assist does not try |

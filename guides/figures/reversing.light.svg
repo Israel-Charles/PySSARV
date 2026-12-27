@@ -1,0 +1,27 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300"><title>Wheels to the left: forward the nose turns left, backward right</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="299" rx="8" fill="#ffffff" stroke="#dddfe2"></rect>
+<svg x="24" y="56" width="350" height="224" viewBox="24 56 350 224"><polygon points="202.8,154.7 98.3,154.7 98.3,211.7 202.8,211.7" fill="#f47230" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="1"></polygon>
+<polygon points="223.6,135.5 121.3,156.6 132.8,212.4 235.1,191.4" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="240.2,112.6 144.2,153.9 166.7,206.2 262.7,165.0" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="251.8,86.8 166.1,146.5 198.7,193.3 284.4,133.5" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="257.9,59.1 186.0,135.0 227.4,174.2 299.3,98.4" fill="#257de0" stroke-linejoin="round" stroke="#257de0" stroke-width="1.5" opacity="1"></polygon>
+<polyline points="169.8,165.8 194.0,155.0" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="169.8,211.4 194.0,200.6" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="243.3,90.8 252.1,65.7" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="276.3,122.1 285.2,97.1" fill="none" stroke="#191919" stroke-width="5"></polyline></svg>
+<text x="24" y="32" fill="#191919" class="strong">Forward</text>
+<text x="114" y="32" fill="#5f6368">0.6 m: the nose turns 47° to the left</text>
+<svg x="386" y="56" width="350" height="224" viewBox="386 56 350 224"><polygon points="678.8,147.1 574.3,147.1 574.3,204.1 678.8,204.1" fill="#f47230" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="1"></polygon>
+<polygon points="654.5,161.7 552.2,140.6 540.7,196.4 643.0,217.5" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="627.8,171.0 531.8,129.8 509.3,182.1 605.3,223.4" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="599.8,174.8 514.0,115.0 481.4,161.8 567.2,221.6" fill="none" stroke-linejoin="round" stroke="#f47230" stroke-width="1.5" opacity="0.5"></polygon>
+<polygon points="571.5,172.9 499.6,97.0 458.3,136.3 530.2,212.1" fill="#257de0" stroke-linejoin="round" stroke="#257de0" stroke-width="1.5" opacity="1"></polygon>
+<polyline points="645.8,158.2 670.0,147.4" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="645.8,203.8 670.0,193.0" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="540.7,156.5 565.3,166.7" fill="none" stroke="#191919" stroke-width="5"></polyline>
+<polyline points="507.6,187.9 532.2,198.1" fill="none" stroke="#191919" stroke-width="5"></polyline></svg>
+<text x="386" y="32" fill="#191919" class="strong">Backward</text>
+<text x="476" y="32" fill="#5f6368">0.6 m: the nose turns 47° to the right</text></svg>

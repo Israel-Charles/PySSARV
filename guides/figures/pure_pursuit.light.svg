@@ -1,0 +1,18 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 296"><title>The car aims at a point on the line, and the arc that leads there</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="295" rx="8" fill="#ffffff" stroke="#dddfe2"></rect>
+<svg x="24" y="20" width="712" height="256" viewBox="24 20 712 256"><polyline points="-2.8,72.6 11.2,71.7 25.2,70.8 39.1,69.9 53.1,69.2 67.1,68.5 81.1,67.9 95.1,67.3 109.1,66.8 123.0,66.4 137.0,66.1 151.0,65.9 165.0,65.7 179.0,65.5 193.0,65.5 206.9,65.5 220.9,65.6 234.9,65.8 248.9,66.0 262.9,66.3 276.9,66.7 290.8,67.2 304.8,67.7 318.8,68.3 332.8,68.9 346.8,69.7 360.8,70.5 374.7,71.4 388.7,72.3 402.7,73.3 416.7,74.4 430.7,75.6 444.7,76.8 458.6,78.1 472.6,79.5 486.6,80.9 500.6,82.5 514.6,84.0 528.6,85.7 542.5,87.4 556.5,89.2 570.5,91.1 584.5,93.1 598.5,95.1 612.5,97.2 626.4,99.3 640.4,101.5 654.4,103.8 668.4,106.2 682.4,108.7 696.4,111.2 710.3,113.7 724.3,116.4 738.3,119.1 752.3,121.9 766.3,124.8 780.3,127.7 794.2,130.7 808.2,133.8 822.2,137.0" fill="none" stroke="rgb(37 125 224 / 0.22)" stroke-width="14"></polyline>
+<polyline points="96.2,204.1 402.7,204.1" fill="none" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="5 4"></polyline>
+<polyline points="402.7,204.1 402.7,73.3" fill="none" stroke="#dc3c3d" stroke-width="3"></polyline>
+<polyline points="96.2,204.1 402.7,73.3" fill="none" stroke="#5f6368" stroke-width="2"></polyline>
+<polygon points="241.4,154.6 59.9,154.6 59.9,253.6 241.4,253.6" fill="#f47230" stroke-linejoin="round" opacity="0.8"></polygon>
+<polyline points="96.2,204.1 117.6,203.6 138.9,201.9 160.2,199.3 181.2,195.5 202.1,190.7 222.7,184.8 242.9,177.9 262.8,170.0 282.3,161.1 301.3,151.3 319.8,140.5 337.7,128.8 354.9,116.2 371.6,102.7 387.5,88.4 402.7,73.3" fill="none" stroke="#257de0" stroke-width="4"></polyline>
+<circle cx="96.2" cy="204.1" r="5" fill="#191919"></circle>
+<circle cx="402.7" cy="73.3" r="9" fill="none" stroke="#dc3c3d" stroke-width="3"></circle></svg>
+<text x="508.7" y="49" fill="#191919">The line</text>
+<text x="412.6" y="145.3" fill="#191919">y = 0.40 m</text>
+<text x="228.2" y="134.8" fill="#191919" text-anchor="end">d = 1.0 m</text>
+<text x="261.2" y="227.2" fill="#5f6368" class="small">Blue: the arc that ends there</text>
+<text x="729.8" y="227.2" fill="#191919" text-anchor="end" class="strong">δ = atan(2 · 0.33 · 0.40 / 1.0²) = 14°</text></svg>
