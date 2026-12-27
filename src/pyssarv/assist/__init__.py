@@ -6,6 +6,7 @@ An assist never drives. It writes advice, and `control` applies it to what the d
 from __future__ import annotations
 
 import dataclasses
+import functools
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
@@ -96,10 +97,15 @@ class Assist(Module):
 
 def hits(scan: Scan, car: CarSpecs, motion: Odometry, age: float) -> np.ndarray:
     """What the LiDAR hit `age` seconds ago, seen from where the rear axle is by now."""
+    return passed(_seen(scan, car), motion, age)
+
+
+@functools.lru_cache(maxsize=2)
+def _seen(scan: Scan, car: CarSpecs) -> np.ndarray:
+    """The hits from where the rear axle was. Worked out once per scan, for all assists."""
     hit = scan.ranges < scan.max_range
     ranges, angles = scan.ranges[hit], scan.angles[hit]
-    seen = np.stack([car.lidar_forward + ranges * np.cos(angles), ranges * np.sin(angles)], axis=1)
-    return passed(seen, motion, age)
+    return np.stack([car.lidar_forward + ranges * np.cos(angles), ranges * np.sin(angles)], axis=1)
 
 
 def passed(points: np.ndarray, motion: Odometry, seconds: float) -> np.ndarray:
