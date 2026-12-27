@@ -10,7 +10,7 @@ from typing import Any, Generic, TypeVar
 from pyssarv.core.config import ConfigError, ConfigStore
 from pyssarv.core.family import Family
 from pyssarv.core.module import Component
-from pyssarv.core.params import Params
+from pyssarv.core.params import Params, shared
 
 C = TypeVar("C", bound=Component)
 log = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ class Slot(Generic[C]):
         self._wanted: dict[str, Params] = {}  # latest values asked for, per entry
         self._next: tuple[str, C] | None = None
         self.entry = entry
-        self.current: C = self._build(entry, None)
+        self.current: C = self._build(entry, self._params_of(entry))
         self._wanted[entry] = self.current.params
 
     @property
@@ -59,8 +59,15 @@ class Slot(Generic[C]):
         """Replace the component.
 
         Without `params`, it keeps the values it last had in this slot, or else the saved ones.
-        Switching to the entry already in use restarts it.
+        Those declared as shared stay as they are now. Switching to the entry already in use
+        restarts it.
         """
+        if params is None:
+            with self._lock:
+                now = shared(self._wanted[self._wanted_entry()])
+            params = self._params_of(entry)
+            known = type(params).model_fields
+            params = params.changed({name: now[name] for name in now if name in known})
         component = self._build(entry, params)
         with self._lock:
             self._next = (entry, component)
@@ -106,11 +113,14 @@ class Slot(Generic[C]):
     def _wanted_entry(self) -> str:
         return self._next[0] if self._next else self.entry
 
-    def _build(self, entry: str, params: Params | None) -> C:
-        params = params or self._wanted.get(entry)
-        if params is None and self._store:
-            type_ = self.family.get(entry).Params
-            params = self._store.load(self.family.config_key(entry), type_)
+    def _params_of(self, entry: str) -> Params:
+        """The values an entry last had here, or else the saved ones, or else its defaults."""
+        type_ = self.family.get(entry).Params
+        if entry in self._wanted:
+            return self._wanted[entry]
+        return self._store.load(self.family.config_key(entry), type_) if self._store else type_()
+
+    def _build(self, entry: str, params: Params) -> C:
         component = self.family.create(entry, params)
         self._accept(component)
         return component

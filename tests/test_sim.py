@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from pyssarv.car_specs import CarSpecs
-from pyssarv.control import Control
+from pyssarv.control import Control, merge
 from pyssarv.core import Inputs, ModuleParams
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate, load_track
-from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
+from pyssarv.messages import Advice, CarState, DriveCommand, ManualInput, Pose
 from pyssarv.sim import PHYSICS, Lidar, Simulation, contact
 from pyssarv.sim.physics import Motion, fits
 from pyssarv.sim.raycast import cast
@@ -290,6 +290,7 @@ def command(control=None, now=0.0, age=0.0, **inputs):
         "gamepad": ManualInput(),
         "keyboard": ManualInput(),
         "driver": None,
+        "brake_assist": None,
     }
     given = Inputs.of(now - age, **(everything | inputs))
     given._now = now
@@ -328,6 +329,42 @@ def test_holding_stops_the_car_whoever_drives():
     asked, by = command(keyboard=ManualInput(1.0, 1.0, True), hold=True)
     assert asked == DriveCommand(0.0, 0.0)
     assert by.held
+
+
+def test_strength_is_how_far_the_command_moves_toward_the_advice():
+    asked = DriveCommand(4.0, 0.2)
+    wanted = {"acting": True, "speed": 2.0, "steering": -0.2}
+    assert merge(asked, [Advice(strength=0.0, **wanted)]) == asked
+    assert merge(asked, [Advice(strength=1.0, **wanted)]) == DriveCommand(2.0, -0.2)
+    some = merge(asked, [Advice(strength=0.25, **wanted)])
+    assert (some.speed, some.steering) == pytest.approx((3.5, 0.1))
+
+
+def test_a_speed_limit_only_slows_down_and_only_its_own_direction():
+    limit = Advice(True, fastest=1.0)
+    assert merge(DriveCommand(4.0, 0.2), [limit]) == DriveCommand(1.0, 0.2)
+    for speed in (0.5, -3.0):
+        assert merge(DriveCommand(speed, 0.2), [limit]) == DriveCommand(speed, 0.2)
+    assert merge(DriveCommand(-3.0, 0.0), [Advice(True, fastest_back=0.0)]).speed == 0.0
+
+
+@pytest.mark.parametrize("first, second, speed", [(3, 7, 1.0), (7, 3, 2.0)])
+def test_the_highest_priority_has_the_last_word(first, second, speed):
+    limit = Advice(True, priority=second, fastest=1.0)
+    faster = Advice(True, priority=first, speed=2.0)
+    assert merge(DriveCommand(0.0, 0.0), [limit, faster]).speed == speed
+
+
+def test_advice_counts_until_it_is_old_and_never_moves_a_held_car():
+    driver, pushing = DriveCommand(2.0, 0.0), Advice(True, speed=5.0)
+    asked, by = command(driver=driver, brake_assist=pushing)
+    assert (asked.speed, by.helping) == (5.0, ("brake_assist",))
+    asked, by = command(driver=driver, brake_assist=pushing, hold=True)
+    assert (asked, by.helping) == (DriveCommand(0.0, 0.0), ())
+    asked, by = command(driver=driver, brake_assist=pushing, age=0.3)
+    assert (asked, by.helping) == (DriveCommand(0.0, 0.0), ())
+    asked, by = command(driver=driver, brake_assist=Advice(True, strength=0.0, speed=5.0))
+    assert (asked, by.helping, by.showing) == (driver, (), ("brake_assist",))
 
 
 # Everything together

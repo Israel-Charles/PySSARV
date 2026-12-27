@@ -3,27 +3,34 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from typing import Any, ClassVar
 
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
-from pyssarv.messages import STALE_S, ControlState, DriveCommand, ManualInput
+from pyssarv.messages import STALE_S, Advice, ControlState, DriveCommand, ManualInput
 
 # What a person drives with. The first one active drives, and a driver only when none is.
 PRIORITY = ("gamepad", "keyboard")
+# The topics with advice for whoever drives.
+ASSISTS = ("brake_assist",)
 _STOP = DriveCommand(0.0, 0.0)
 
 
 class Control(Module):
-    """Takes the first active source, and stops the car when there is none or it goes quiet."""
+    """Takes the first active driver, and applies what the assists advise.
+
+    The car stops when nobody drives or the driver goes quiet. Advice that is too old is left out.
+    """
 
     inputs: ClassVar = {
         "car_specs": CarSpecs,
         "hold": bool,
         **dict.fromkeys(PRIORITY, ManualInput),
         "driver": DriveCommand,
+        **dict.fromkeys(ASSISTS, Advice),
     }
-    outputs: ClassVar = {"command": DriveCommand, "control": ControlState}
+    outputs: ClassVar = {"asked": DriveCommand, "command": DriveCommand, "control": ControlState}
 
     class Params(ModuleParams):
         rate_hz: float = rate(100.0)
@@ -42,10 +49,24 @@ class Control(Module):
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
         held = bool(inputs["hold"])
-        source, command = self._choose(inputs)
+        source, asked = self._choose(inputs)
         if held:
-            command = _STOP
-        return {"command": command, "control": ControlState(source, held)}
+            asked = _STOP
+        acting = {}
+        for name in ASSISTS:
+            advice = inputs[name]
+            if advice and advice.acting and inputs.age(name) <= STALE_S and not held:
+                acting[name] = advice
+        return {
+            "asked": asked,
+            "command": merge(asked, acting.values()),
+            "control": ControlState(
+                source,
+                held,
+                helping=tuple(name for name, one in acting.items() if one.strength > 0),
+                showing=tuple(name for name, one in acting.items() if one.strength == 0),
+            ),
+        }
 
     def _choose(self, inputs: Inputs) -> tuple[str, DriveCommand]:
         for source in PRIORITY:
@@ -67,3 +88,15 @@ class Control(Module):
         return DriveCommand(
             speed=asked.throttle * min(full, car.max_speed), steering=steering * car.max_steering
         )
+
+
+def merge(asked: DriveCommand, advice: Iterable[Advice]) -> DriveCommand:
+    """Lay advice over a command like layers, with the highest priority last."""
+    speed, steering = asked.speed, asked.steering
+    for one in sorted(advice, key=lambda one: one.priority):
+        if one.speed is not None:
+            speed += one.strength * (one.speed - speed)
+        speed += one.strength * (max(-one.fastest_back, min(one.fastest, speed)) - speed)
+        if one.steering is not None:
+            steering += one.strength * (one.steering - steering)
+    return DriveCommand(speed, steering)

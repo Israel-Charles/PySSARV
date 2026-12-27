@@ -59,14 +59,18 @@ def param(
     step: float | None = None,
     unit: str = "",
     help: str = "",
+    shared: bool = False,
 ) -> Any:
-    """Declare a parameter with its default, limits, unit and a short description."""
+    """Declare a parameter with its default, limits, unit and a short description.
+
+    A `shared` one keeps its value when another entry of the family takes over.
+    """
     return Field(
         default,
         ge=min,
         le=max,
         description=help or None,
-        json_schema_extra={"unit": unit, "step": step},
+        json_schema_extra={"unit": unit, "step": step, "shared": shared},
     )
 
 
@@ -79,6 +83,15 @@ class ModuleParams(Params):
     """Parameters every module has."""
 
     rate_hz: float = rate(50.0)
+
+
+def shared(params: Params) -> dict[str, Any]:
+    """The values that stay the same when another entry of the family takes over."""
+    return {
+        name: getattr(params, name)
+        for name, field in type(params).model_fields.items()
+        if isinstance(field.json_schema_extra, dict) and field.json_schema_extra.get("shared")
+    }
 
 
 def describe(params: Params | type[Params]) -> list[ParamInfo]:

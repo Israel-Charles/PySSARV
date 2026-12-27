@@ -12,7 +12,16 @@ from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Family, Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
 from pyssarv.maps.track import interpolate
-from pyssarv.messages import STALE_S, CarState, Drawing, DriveCommand, Pose, Shape, wrap
+from pyssarv.messages import (
+    STALE_S,
+    CarState,
+    Drawing,
+    DriveCommand,
+    Odometry,
+    Pose,
+    Shape,
+    wrap,
+)
 from pyssarv.sim import contact
 
 _SUBSTEP_S = 0.005
@@ -55,7 +64,7 @@ class Physics(Module):
         "track": Track,
         "placement": Pose,
     }
-    outputs: ClassVar = {"true_state": CarState, "draw_car": Drawing}
+    outputs: ClassVar = {"true_state": CarState, "odometry": Odometry, "draw_car": Drawing}
 
     class Params(ModuleParams):
         rate_hz: float = rate(100.0)
@@ -132,7 +141,11 @@ class Physics(Module):
             touching=touching,
             contacts=self._contacts,
         )
-        return {"true_state": state, "draw_car": _draw(state, car)}
+        return {
+            "true_state": state,
+            "odometry": Odometry(motion.forward, motion.yaw_rate),
+            "draw_car": _draw(state, car),
+        }
 
     def _stand_at(self, pose: Pose) -> None:
         self._motion = Motion(*pose, 0.0, 0.0, 0.0)

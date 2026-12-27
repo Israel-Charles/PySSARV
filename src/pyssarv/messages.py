@@ -46,11 +46,30 @@ class DriveCommand:
 
 
 @dataclass(frozen=True)
+class Advice:
+    """What an assist wants the car to do. The default leaves the driver alone.
+
+    `strength` is how much of the way the command is moved toward it, from 0 to 1. The advice
+    with the highest `priority` has the last word.
+    """
+
+    acting: bool = False  # it has something to say right now
+    strength: float = 1.0
+    priority: int = 5
+    fastest: float = math.inf  # speed limits, forward and in reverse
+    fastest_back: float = math.inf
+    speed: float | None = None  # wanted instead of the driver's
+    steering: float | None = None
+
+
+@dataclass(frozen=True)
 class ControlState:
-    """Who is driving."""
+    """Who is driving, and which assists have something to say."""
 
     source: str  # none when nobody is
     held: bool
+    helping: tuple[str, ...] = ()  # change the command
+    showing: tuple[str, ...] = ()  # only show what they would do
 
 
 @dataclass(frozen=True)
@@ -65,6 +84,14 @@ class CarState:
     acceleration: float
     touching: bool  # a wall
     contacts: int
+
+
+@dataclass(frozen=True)
+class Odometry:
+    """How the car moves, as measured on the car itself."""
+
+    speed: float
+    yaw_rate: float
 
 
 @dataclass(frozen=True, eq=False)
@@ -98,7 +125,7 @@ class Shape:
     """Something to draw on the map. `size` is in pixels for dots and lines."""
 
     kind: str  # dots, line or area
-    points: np.ndarray  # one row per point, in the map frame
+    points: np.ndarray  # one row per point, in the map frame unless the drawing says otherwise
     color: str | Scale  # a CSS color, a name from the page's palette, or a scale for dots
     size: float = 2.0
 
@@ -108,6 +135,7 @@ class Drawing:
     """The shapes of one layer. A module draws by writing one to a topic called `draw_<layer>`."""
 
     shapes: Sequence[Shape] = field(default_factory=tuple)
+    from_car: bool = False  # the points are seen from the rear axle, and move with the car
 
 
 def wrap(angle: float) -> float:

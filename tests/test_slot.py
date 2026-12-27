@@ -7,6 +7,7 @@ class Shape(Component):
     class Params(Params):
         size: float = param(1.0, min=0.0, max=10.0)
         sides: int = param(4)
+        color: str = param("red", shared=True)
 
     def __init__(self, params=None):
         super().__init__(params)
@@ -75,6 +76,22 @@ def test_each_entry_keeps_its_values(slot):
     slot.switch("box", Shape.Params(size=3))
     slot.update()
     assert slot.params.size == 3.0
+
+
+def test_shared_values_stay_when_another_entry_takes_over(slot, store):
+    slot.tune(size=2, color="blue")
+    slot.switch("disc")
+    slot.update()
+    assert (slot.params.size, slot.params.color) == (1.0, "blue")
+    slot.tune(color="green")
+    slot.save()
+    slot.tune(color="black")
+    slot.switch("box")
+    slot.update()
+    assert (slot.params.size, slot.params.color) == (2.0, "black")
+    slot.switch("box", Shape.Params(color="white"))
+    slot.update()
+    assert slot.params.color == "white"
 
 
 def test_save_load_and_presets(slot, store):
