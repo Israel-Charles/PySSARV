@@ -7,11 +7,11 @@ from typing import Any
 
 import numpy as np
 
+from pyssarv.assist import Situation
 from pyssarv.assist.arcs import free_distances, lane
 from pyssarv.assist.braking import BRAKING, Braking
-from pyssarv.car_specs import CarSpecs
 from pyssarv.core import param
-from pyssarv.messages import Advice, Drawing, DriveCommand, Odometry, Shape
+from pyssarv.messages import Advice, Drawing, Shape
 
 _CURVES = 5
 _TURNING_KNOWN_ABOVE = 0.5  # m/s: slower, the measured turning says little about the curve
@@ -23,7 +23,7 @@ _NARROWER_M = 0.03  # the most a wall that the car leans on makes it count as na
 class PathBraking(Braking):
     """Brakes when the car could not stop before its body touches a wall along its curve.
 
-    It looks along the curve the driver steers for, the one the car is on now, and some in
+    It looks along the curve the wheels are asked for, the one the car is on now, and some in
     between, since tires that slide do not go where the wheels point.
     """
 
@@ -38,12 +38,10 @@ class PathBraking(Braking):
         # Compile now rather than during the first step.
         free_distances(np.zeros((1, 2)), np.zeros(1), 0.4, -0.1, 0.1, 0.1)
 
-    def advise(
-        self, points: np.ndarray, motion: Odometry, asked: DriveCommand, car: CarSpecs
-    ) -> tuple[Advice, Drawing]:
+    def advise(self, now: Situation) -> tuple[Advice, Drawing]:
+        points, motion, asked, car = now.points, now.motion, now.asked, now.car
         front, rear, half = car.corners()[0, 0], car.corners()[1, 0], car.width / 2
-        steering = max(-car.max_steering, min(car.max_steering, asked.steering))
-        curve = math.tan(steering) / car.wheelbase
+        curve = math.tan(now.steering) / car.wheelbase
         turning = motion.speed > _TURNING_KNOWN_ABOVE
         curves = np.linspace(motion.yaw_rate / motion.speed if turning else curve, curve, _CURVES)
 

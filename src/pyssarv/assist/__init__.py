@@ -7,17 +7,33 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
 import numpy as np
 
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
-from pyssarv.messages import STALE_S, Advice, Drawing, DriveCommand, Odometry, Scan
+from pyssarv.maps import Track
+from pyssarv.messages import STALE_S, Advice, Drawing, DriveCommand, Odometry, Pose, Scan
+
+
+@dataclass(frozen=True, eq=False)
+class Situation:
+    """What an assist knows when it is asked for advice."""
+
+    points: np.ndarray  # LiDAR hits, one per row, seen from the middle of the rear axle
+    motion: Odometry
+    asked: DriveCommand  # by whoever drives
+    steering: float  # sent to the car last, so with the help of every assist
+    car: CarSpecs = dataclasses.field(default_factory=CarSpecs)
+    now: float = 0.0
+    pose: Pose | None = None
+    track: Track | None = None
 
 
 class Assist(Module):
-    """The parts every assist shares. It reads only what a real car can measure.
+    """The parts every assist shares. It reads only what a real car can know.
 
     A kind of assist sets `topic`, which is also the name of its slot. A method provides `advise`.
     """
@@ -28,6 +44,9 @@ class Assist(Module):
         "scan": Scan,
         "odometry": Odometry,
         "asked": DriveCommand,
+        "command": DriveCommand,
+        "pose": Pose,
+        "track": Track,
     }
 
     class Params(ModuleParams):
@@ -48,13 +67,8 @@ class Assist(Module):
         if hasattr(cls, "topic"):
             cls.outputs = {cls.topic: Advice, f"draw_{cls.topic}": Drawing}
 
-    def advise(
-        self, points: np.ndarray, motion: Odometry, asked: DriveCommand, car: CarSpecs
-    ) -> tuple[Advice, Drawing]:
-        """What to do, and what to draw. Strength and priority are filled in afterwards.
-
-        `points` are the LiDAR hits, seen from the middle of the rear axle.
-        """
+    def advise(self, now: Situation) -> tuple[Advice, Drawing]:
+        """What to do, and what to draw. Strength and priority are filled in afterwards."""
         raise NotImplementedError
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
@@ -62,9 +76,20 @@ class Assist(Module):
         known = all(inputs.age(name) <= STALE_S for name in ("scan", "odometry", "asked"))
         if p.mode == "off" or not known:
             return {self.topic: Advice(), f"draw_{self.topic}": Drawing()}
-        car, motion = inputs["car_specs"] or CarSpecs(), inputs["odometry"]
-        points = hits(inputs["scan"], car, motion, inputs.age("scan"))
-        advice, drawing = self.advise(points, motion, inputs["asked"], car)
+        car, motion, asked = inputs["car_specs"] or CarSpecs(), inputs["odometry"], inputs["asked"]
+        sent = inputs["command"] if inputs.age("command") <= STALE_S else asked
+        advice, drawing = self.advise(
+            Situation(
+                points=hits(inputs["scan"], car, motion, inputs.age("scan")),
+                motion=motion,
+                asked=asked,
+                steering=max(-car.max_steering, min(car.max_steering, sent.steering)),
+                car=car,
+                now=now,
+                pose=inputs["pose"] if inputs.age("pose") <= STALE_S else None,
+                track=inputs["track"],
+            )
+        )
         strength = p.strength / 100 if p.mode == "on" else 0.0
         advice = dataclasses.replace(advice, strength=strength, priority=p.priority)
         return {self.topic: advice, f"draw_{self.topic}": drawing}

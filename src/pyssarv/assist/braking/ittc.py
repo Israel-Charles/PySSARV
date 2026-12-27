@@ -6,11 +6,11 @@ import math
 
 import numpy as np
 
+from pyssarv.assist import Situation
 from pyssarv.assist.arcs import lane
 from pyssarv.assist.braking import BRAKING, Braking
-from pyssarv.car_specs import CarSpecs
 from pyssarv.core import param
-from pyssarv.messages import Advice, Drawing, DriveCommand, Odometry, Shape
+from pyssarv.messages import Advice, Drawing, Shape
 
 
 @BRAKING.register("ittc")
@@ -37,9 +37,8 @@ class IttcBraking(Braking):
             "0 works out the time the car needs to stop.",
         )  # fmt: skip
 
-    def advise(
-        self, points: np.ndarray, motion: Odometry, asked: DriveCommand, car: CarSpecs
-    ) -> tuple[Advice, Drawing]:
+    def advise(self, now: Situation) -> tuple[Advice, Drawing]:
+        points, motion, asked, car = now.points, now.motion, now.asked, now.car
         p = self.params
         front, half = car.corners()[0, 0], car.width / 2
         x, y = points[:, 0] - car.lidar_forward, points[:, 1]

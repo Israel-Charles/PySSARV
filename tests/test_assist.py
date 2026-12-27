@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from pyssarv.assist import hits
+from pyssarv.assist import Situation, hits
 from pyssarv.assist.arcs import free_distances, lane
 from pyssarv.assist.braking import BRAKING
 from pyssarv.car_specs import CarSpecs
@@ -155,7 +155,8 @@ def test_watching_the_curve_does_not_brake_on_a_clean_drive(width):
 
 def ittc_limit(points, speed=3.0, **params):
     method = BRAKING.create("ittc", BRAKING.get("ittc").Params(**params))
-    return method.advise(np.array(points), Odometry(speed, 0.0), DriveCommand(9.0, 0.0), CAR)[0]
+    now = Situation(np.array(points), Odometry(speed, 0.0), DriveCommand(9.0, 0.0), 0.0)
+    return method.advise(now)[0]
 
 
 def test_time_to_collision_uses_the_share_of_the_speed_along_each_beam():

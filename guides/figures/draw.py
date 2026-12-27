@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pyssarv.assist import hits
+from pyssarv.assist import Situation, hits
 from pyssarv.assist.arcs import free_distances, lane
 from pyssarv.assist.braking import BRAKING
 from pyssarv.car_specs import CarSpecs
@@ -324,9 +324,9 @@ def in_the_way() -> None:
         toward = np.array([math.cos(angle), math.sin(angle)])
         length = min(ahead / toward[0], beside / max(abs(toward[1]), 1e-9))
         counts = abs(length * toward[1]) < side
-        assert (method.advise(np.array([length * toward + (CAR.lidar_forward, 0)]),
-                              Odometry(3.0, 0.0), DriveCommand(9.0, 0.0), CAR)[0].fastest
-                < math.inf) == counts  # fmt: skip
+        hit = np.array([length * toward + (CAR.lidar_forward, 0)])
+        now = Situation(hit, Odometry(3.0, 0.0), DriveCommand(9.0, 0.0), 0.0)
+        assert (method.advise(now)[0].fastest < math.inf) == counts
         color = "@danger" if counts else "@quiet"
         if math.isclose(angle, chosen):
             figure.path(place([length * toward, [length * toward[0], 0]]), stroke="@text",
@@ -427,7 +427,7 @@ def same_moment() -> None:
     for name, left, says in (("ittc", 0, "a wall in {0:.2f} s: brakes"),
                              ("path", 380, "nothing in the way: does not brake")):  # fmt: skip
         method = BRAKING.create(name)
-        advice, drawing = method.advise(points, motion, asked, CAR)
+        advice, drawing = method.advise(Situation(points, motion, asked, asked.steering))
         assert advice.acting == (name == "ittc")
         at = np.array([left + 80.0, 236.0])
         place = lambda some, at=at: at + np.asarray(some) * (scale, -scale)  # noqa: E731
