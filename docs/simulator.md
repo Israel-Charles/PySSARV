@@ -90,7 +90,9 @@ Press any button to wake the gamepad, since browsers hide it until then. The Dri
 | Take control, drive, tune, change maps | Yes | No |
 
 - **One page is in control at a time.** The others watch. Anyone with the control key can take over, and the driver sees that it happened.
-- **Each car has its own keys**, kept in `config/keys.toml`. A key for one car does not open another. Delete the file to get new ones, and never commit it.
+- **Each car has its own keys**, kept in `config/keys.toml`. A key for one car does not open another. Delete the file to get new ones, or write your own with 4 characters or more. Never commit it.
+- **Short keys are easier to guess.** After a wrong key, a device waits a second before its next one counts, so trying all 4-digit keys takes hours rather than seconds. Use longer keys at a race.
+- **A browser keeps its key.** To use another one, press **Key** at the top, or open the new link in the same tab.
 - **Each car has a name**, shown in the page and its tab. Set `name` in `config/pyssarv.toml`.
 - **Traffic is not encrypted**, so someone who can listen on the network could read a key. Where that matters, do not use `--share`. Start `pyssarv sim --no-browser` on the car, and open a tunnel from your computer:
 

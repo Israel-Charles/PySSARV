@@ -19,6 +19,7 @@ from pyssarv.core import ConfigError
 
 Role = Literal["watch", "control"]
 
+_SHORTEST_KEY = 4
 _LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -65,7 +66,8 @@ def load_keys(folder: Path) -> Keys:
         keys = Keys(secrets.token_urlsafe(16), secrets.token_urlsafe(16))
         folder.mkdir(parents=True, exist_ok=True)
         text = (
-            "# Anyone with these can open this car's page. Delete the file to get new ones.\n"
+            "# Anyone with these can open this car's page. Delete the file to get new ones,\n"
+            f"# or write your own, with {_SHORTEST_KEY} characters or more.\n"
             f'watch = "{keys.watch}"\ncontrol = "{keys.control}"\n'
         )
         with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as file:
@@ -73,8 +75,9 @@ def load_keys(folder: Path) -> Keys:
         return keys
     except (KeyError, tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise ConfigError(f"{path}: {error}. Delete it to get new keys") from None
-    if not all(isinstance(key, str) and len(key) >= 8 for key in (keys.watch, keys.control)):
-        raise ConfigError(f"{path}: keys need 8 characters or more")
+    for key in (keys.watch, keys.control):
+        if not isinstance(key, str) or len(key) < _SHORTEST_KEY:
+            raise ConfigError(f"{path}: keys need quotes, and {_SHORTEST_KEY} characters or more")
     if keys.watch == keys.control:
         raise ConfigError(f"{path}: the two keys must differ")
     return keys

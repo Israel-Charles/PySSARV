@@ -12,6 +12,7 @@ import math
 import mimetypes
 import socket
 import time
+import weakref
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -47,6 +48,7 @@ TIMELINE_S = 0.3
 _HELLO_S = 10.0
 _LARGEST_MESSAGE = 64 * 1024
 _REFUSED = 4401  # WebSocket close code for a wrong key
+_WRONG_KEY_S = 1.0  # what a wrong key costs, so that keys cannot be guessed quickly
 _LAYER = "draw_"
 _EXPECTED = (ParamError, ConfigError, MapError, UnknownEntry, WiringError, ValueError)
 
@@ -90,6 +92,9 @@ class Page:
         self._ids = itertools.count(1)
         self._visitors: list[Visitor] = []
         self._driver: Visitor | None = None
+        self._key_checks: weakref.WeakValueDictionary[str, asyncio.Lock] = (
+            weakref.WeakValueDictionary()
+        )
         self._presets: dict[str, list[str]] = {}
         self._maps: list[str] = []
         self._maps_read = -math.inf
@@ -148,7 +153,7 @@ class Page:
         except (TimeoutError, KeyError, ValueError, AttributeError):
             await socket.close(1008)
             return None
-        role = self.access.role(key)
+        role = await self._check(key, socket.client.host if socket.client else "")
         if role is None:
             log.warning("a visitor with a wrong key was refused")
             await socket.close(_REFUSED)
@@ -172,6 +177,15 @@ class Page:
         )
         self._tell_everyone()
         return visitor
+
+    async def _check(self, key: str, address: str) -> Role | None:
+        """One key at a time per address, and the next one waits after a wrong one."""
+        turn = self._key_checks.setdefault(address, asyncio.Lock())
+        async with turn:
+            role = self.access.role(key)
+            if role is None and key:
+                await asyncio.sleep(_WRONG_KEY_S)
+            return role
 
     async def _listen(self, visitor: Visitor) -> None:
         while True:

@@ -34,7 +34,7 @@ const link = new Link({
     $("link-state").textContent = text;
     document.body.classList.toggle("offline", text !== "");
   },
-  refused: () => $("ask-key").showModal(),
+  refused: () => askKey(true),
   setup: begin,
   track: (track) => view.setTrack(track),
   frame: showFrame,
@@ -87,6 +87,8 @@ function setPlacing(on) {
 
 function begin(message) {
   setup = message;
+  if (message.shared) localStorage.setItem("key", link.key);
+  $("change-key").hidden = !message.shared;
   link.on.state("");
   $("car-name").textContent = message.name;
   document.title = `${message.name} - PySSARV`;
@@ -332,19 +334,46 @@ for (const [i, tab] of tabs.entries()) {
 }
 
 // The key comes in the link's fragment, which browsers do not send to servers or keep in logs.
+// It is kept once it has worked.
 
+const keptKey = () => localStorage.getItem("key") ?? "";
+const keyIn = (text) => new URLSearchParams(text.slice(text.indexOf("#") + 1)).get("key");
+
+function askKey(refused) {
+  if (refused && link.key === keptKey()) localStorage.removeItem("key");
+  $("key-refused").hidden = !refused || !link.key;
+  $("keep-key").hidden = refused && !keptKey();
+  $("forget-key").hidden = !keptKey();
+  $("change-key").hidden = false;
+  $("key").value = "";
+  $("ask-key").returnValue = "";
+  if (!$("ask-key").open) $("ask-key").showModal();
+}
+
+$("change-key").addEventListener("click", () => askKey(false));
 $("ask-key").addEventListener("close", () => {
-  if ($("key").value) open($("key").value.trim());
+  const typed = $("key").value.trim(), choice = $("ask-key").returnValue;
+  if (choice === "open" && typed) {
+    link.open(keyIn(typed) ?? typed);
+  } else if (choice === "forget") {
+    localStorage.removeItem("key");
+    link.open("");
+  } else if (link.key !== keptKey() && keptKey()) {
+    link.open(keptKey()); // back to the one that worked
+  }
 });
 
-function open(text) {
-  const key = text.includes("#key=") ? text.split("#key=")[1] : text;
-  localStorage.setItem("key", key);
-  link.open(key);
+// A new link opened in this tab only changes the fragment, and the page stays.
+function openFromAddress() {
+  const given = keyIn(location.hash);
+  if (given) history.replaceState(null, "", location.pathname);
+  return given;
 }
+addEventListener("hashchange", () => {
+  const given = openFromAddress();
+  if (given) link.open(given);
+});
 
 showLayers();
 openTab(tabs[0]);
-const given = new URLSearchParams(location.hash.slice(1)).get("key");
-if (given) history.replaceState(null, "", location.pathname);
-open(given ?? localStorage.getItem("key") ?? "");
+link.open(openFromAddress() ?? keptKey());

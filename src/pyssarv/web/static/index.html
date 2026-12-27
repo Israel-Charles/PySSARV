@@ -31,6 +31,7 @@
     <div class="group">
       <span id="who"></span>
       <button id="take-control" hidden>Take control</button>
+      <button id="change-key" data-tip="Open this page with another key, or forget the one kept in this browser" hidden>Key</button>
       <button id="stop" data-tip="Stop the car and hold it still (Space)">Stop</button>
     </div>
   </header>
@@ -146,10 +147,15 @@
 
   <dialog id="ask-key">
     <form method="dialog">
-      <h2>This car needs a key</h2>
-      <p>Open the link shown where PySSARV was started, or paste its key here.</p>
-      <label>Key <input id="key" autocomplete="off" spellcheck="false" required></label>
-      <button type="submit">Open</button>
+      <h2>Key for this car</h2>
+      <p class="failure" id="key-refused" role="alert" hidden>That key was not accepted.</p>
+      <p>Paste a key, or a whole link as shown where PySSARV was started. This browser keeps it for next time.</p>
+      <label>Key <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <div class="row">
+        <button type="submit" value="open">Open</button>
+        <button type="submit" value="cancel" id="keep-key" formnovalidate>Cancel</button>
+        <button type="submit" value="forget" id="forget-key" formnovalidate>Forget the kept key</button>
+      </div>
     </form>
   </dialog>
 </body>

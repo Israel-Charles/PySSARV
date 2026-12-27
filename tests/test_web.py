@@ -85,9 +85,16 @@ def test_keys_are_made_once_and_kept_private(tmp_path):
     assert len(keys.control) >= 20
     if os.name == "posix":
         assert (tmp_path / "keys.toml").stat().st_mode & 0o077 == 0
-    (tmp_path / "keys.toml").write_text('watch = "short"\ncontrol = "long enough"\n')
-    with pytest.raises(ConfigError, match="8 characters"):
-        load_keys(tmp_path)
+
+
+def test_own_keys_need_four_characters(tmp_path):
+    file = tmp_path / "keys.toml"
+    file.write_text('watch = "1234"\ncontrol = "blue"\n')
+    assert load_keys(tmp_path) == Keys(watch="1234", control="blue")
+    for text in ('watch = "123"\ncontrol = "blue"\n', 'watch = 1234\ncontrol = "blue"\n'):
+        file.write_text(text)
+        with pytest.raises(ConfigError, match="4 characters"):
+            load_keys(tmp_path)
 
 
 class Visitor:
@@ -261,6 +268,19 @@ def test_a_shared_page_needs_a_key(serve):
     assert driver.ask("reset") == "take control first"
     assert driver.ask("take_control") is None
     assert driver.ask("reset") is None
+
+
+def test_the_next_key_waits_after_a_wrong_one(serve, monkeypatch):
+    monkeypatch.setattr("pyssarv.web.server._WRONG_KEY_S", 0.4)
+    visit = serve(Access(KEYS))
+    visit(KEYS.watch).wait("setup")
+    began = time.perf_counter()
+    guesses = [visit(f"guess {i}") for i in range(3)]  # all at once
+    assert visit(KEYS.watch).wait("setup")["role"] == "watch"
+    assert time.perf_counter() - began > 1.0
+    for guess in guesses:
+        with pytest.raises(ConnectionClosed):
+            guess.wait("setup")
 
 
 def test_other_websites_cannot_connect(serve):

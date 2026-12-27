@@ -8,6 +8,7 @@ export class Link {
   #calls = new Map();
   #next = 1;
   #wait = 250;
+  #retry = 0;
 
   // `on` holds a function per message type, plus `state(text)` and `refused()`.
   constructor(on) {
@@ -16,15 +17,18 @@ export class Link {
     setInterval(() => this.#send({ type: "ping", sent: performance.now() }), 1000);
   }
 
+  // Connect with this key, in place of the connection there may be.
   open(key) {
     this.key = key;
+    clearTimeout(this.#retry);
+    this.#drop();
     this.on.state("Connecting");
     const scheme = location.protocol === "https:" ? "wss" : "ws";
     const socket = new WebSocket(`${scheme}://${location.host}/link`);
     socket.binaryType = "arraybuffer";
     socket.onopen = () => socket.send(JSON.stringify({ key, name: pageName() }));
-    socket.onmessage = (event) => this.#receive(unpack(event.data));
-    socket.onclose = (event) => this.#closed(event);
+    socket.onmessage = (event) => { if (socket === this.#socket) this.#receive(unpack(event.data)); };
+    socket.onclose = (event) => { if (socket === this.#socket) this.#closed(event); };
     this.#socket = socket;
   }
 
@@ -61,17 +65,24 @@ export class Link {
     }
   }
 
-  #closed(event) {
+  #drop() {
+    const old = this.#socket;
+    this.#socket = null;
     this.delay = null;
     for (const call of this.#calls.values()) call.reject(new Error("the connection was lost"));
     this.#calls.clear();
+    old?.close();
+  }
+
+  #closed(event) {
+    this.#drop();
     if (event.code === REFUSED) {
       this.on.state("Key needed");
       this.on.refused();
       return;
     }
     this.on.state("Not connected, trying again");
-    setTimeout(() => this.open(this.key), this.#wait);
+    this.#retry = setTimeout(() => this.open(this.key), this.#wait);
     this.#wait = Math.min(this.#wait * 2, 4000);
   }
 }

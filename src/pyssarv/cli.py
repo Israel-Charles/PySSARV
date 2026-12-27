@@ -13,6 +13,7 @@ import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 import numpy as np
 
@@ -169,11 +170,11 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     print(f"{name}: simulation on {sim.track.name}, with {compute.active_backend()}")
     if keys:
         shared = f"http://{network_address()}:{port}/"
-        print(f"  to control  {shared}#key={keys.control}")
-        print(f"  to watch    {shared}#key={keys.watch}")
+        print(f"  to control  {shared}#key={quote(keys.control, safe='')}")
+        print(f"  to watch    {shared}#key={quote(keys.watch, safe='')}")
         print(f"  {computer}.local may work in place of the address, if that is not reachable.")
         print("  Traffic is not encrypted. On a network you do not trust, use an SSH tunnel.")
-        link += f"#key={keys.control}"
+        link += f"#key={quote(keys.control, safe='')}"
     else:
         print(f"  {link}")
     print("Ctrl-C to quit.", flush=True)
