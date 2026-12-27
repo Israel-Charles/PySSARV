@@ -266,8 +266,8 @@ export class MapView {
     this.#pointers.delete(event.pointerId);
     if (!this.#placing?.from) return;
     const { from, heading } = this.#placing;
+    this.#placing = {}; // first, since `place` ends the placing
     if (event.type === "pointerup") this.on.place(from[0], from[1], heading);
-    this.#placing = {};
     this.redraw();
   }
 }
