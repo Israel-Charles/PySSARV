@@ -15,7 +15,8 @@ from pyssarv.messages import STALE_S, Drawing, DriveCommand, Shape
 _NEAREST_M = 0.6  # it looks at least this far ahead, also when slow
 _FAR_M = 5.0  # a wall that is not seen counts as this far away
 _STEEPEST = math.radians(45)  # toward a wall
-_OPENING_M = 0.6  # between two hits, for the car to fit through
+_OPENING_M = 0.6  # least width of a way through
+_EVERY = 8  # of so many hits, one is enough to find how far apart the walls are
 _BESIDE = math.radians(20)  # from straight ahead, where the left and the right begin
 _BEND = math.radians(30)  # with the opening this far to one side, it is all the way inside
 _BULGE_M = 0.03  # more than the noise of the LiDAR
@@ -153,23 +154,34 @@ def _straight_ahead(now: View) -> float:
 def _first_of_left_wall(points: np.ndarray, side: str) -> int:
     """Which hit is the first of the left wall. Those before it belong to the right one.
 
-    The walls meet at an opening: two neighboring hits that are far apart. To find it, start at
+    The walls meet at an opening, where two neighboring hits are far apart. To find it, start at
     the nearest hit on the followed side, and go along that wall. In the middle, try both sides
     and take the wider opening. Without any, the way leads to the farthest hit.
+
+    The car must fit through all the way there. So a box close to a wall is a part of that wall.
     """
     if len(points) < 2:
         return 0
     away, angles = np.hypot(*points.T), np.arctan2(points[:, 1], points[:, 0])
     apart = np.hypot(*np.diff(points, axis=0).T)
-    openings = 1 + np.flatnonzero(apart > _OPENING_M)
+    jumps = 1 + np.flatnonzero(apart > _OPENING_M)
     first, last = 0, len(points) - 1
-    found = []
+    ways = []
     if side != "right":
         last -= int(np.where(angles > _BESIDE, away, np.inf)[::-1].argmin())
-        found.extend(openings[openings <= last][-1:])
+        ways.append(jumps[jumps <= last][::-1])
     if side != "left":
         first = int(np.where(angles < -_BESIDE, away, np.inf).argmin())
-        found.extend(openings[openings > first][:1])
+        ways.append(jumps[jumps > first])
+    openings = (next((one for one in way if _fits(points, one)), None) for way in ways)
+    found = [int(one) for one in openings if one is not None]
     if found:
-        return int(max(found, key=lambda one: apart[one - 1]))
+        return max(found, key=lambda one: apart[one - 1])
     return first + int(away[first : last + 1].argmax()) if first < last else 0
+
+
+def _fits(points: np.ndarray, first: int) -> bool:
+    """Whether the car fits between the two walls if the left one begins at this hit."""
+    right, left = points[first - 1 :: -_EVERY], points[first::_EVERY]
+    apart = right[:, None] - left[None]
+    return bool((apart**2).sum(axis=2).min() > _OPENING_M**2)

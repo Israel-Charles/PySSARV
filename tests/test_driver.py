@@ -64,12 +64,19 @@ def rounds(sim, seconds):
     return turned / math.tau
 
 
-def square(width=2.0, side=12.0):
-    """A hallway around a block, with four square corners. The middle of the block is at 0."""
+def square(width=2.0, side=12.0, blocks=()):
+    """A hallway around a block, with four square corners. The middle of the block is at 0.
+
+    More blocks go from one x to another and from one y to another.
+    """
     wide, cells = round(width / 0.05), round(side / 0.05)
     free = np.zeros((cells + 2, cells + 2), dtype=bool)
     free[1:-1, 1:-1] = True
     free[1 + wide : -1 - wide, 1 + wide : -1 - wide] = False
+    for x1, x2, y1, y2 in blocks:
+        rows, columns = (((np.array(ends) + side / 2) / 0.05).round().astype(int) + 1
+                         for ends in ((y1, y2), (x1, x2)))  # fmt: skip
+        free[slice(*rows), slice(*columns)] = False
     return Track("square", free, 0.05, Pose(-side / 2 - 0.05, -side / 2 - 0.05, 0.0))
 
 
@@ -97,6 +104,14 @@ def test_it_drives_a_lap_without_touching_a_wall(method, side, width, backward):
 def test_it_takes_square_corners_to_both_sides(side, way):
     sim = driving(square(), BELOW[way], side=side)
     assert way * rounds(sim, 14.0) > 0.6
+    assert sim.state.contacts == 0
+
+
+@pytest.mark.parametrize("side", SIDES)
+def test_it_drives_around_a_box(side):
+    track = square(blocks=[(1.85, 2.15, -4.85, -4.55)])  # 0.55 m from the inner wall
+    sim = driving(track, BELOW[1], side=side)
+    assert rounds(sim, 6.0) > 0.2
     assert sim.state.contacts == 0
 
 
@@ -174,6 +189,17 @@ def test_the_walls_are_told_apart_at_the_opening_and_not_at_the_farthest_hit(sid
     mirrored = points[::-1] * (1, -1)
     other = {"left": "right", "right": "left"}.get(side, side)
     assert _first_of_left_wall(mirrored, other) == len(left)
+
+
+@pytest.mark.parametrize("room, walls", [(0.5, "left"), (0.8, "right")])
+def test_a_box_belongs_to_the_wall_it_is_too_close_to(room, walls):
+    # The left wall ends after 5 m, and is seen on both sides of a box.
+    side = 1.0 - room
+    right = np.concatenate([wall((-1, -1), (8, -1)), wall((8, -1), (8, 0))])
+    box, left = wall((2, side - 0.3), (2, side)), wall((5, 1), (-1, 1))
+    points = np.concatenate([right, box, left]) - np.array([CAR.lidar_forward, 0.0])
+    first = len(right) if walls == "left" else len(right) + len(box)
+    assert _first_of_left_wall(points, "left") == first
 
 
 def test_a_wall_that_comes_closer_on_the_way_counts():
