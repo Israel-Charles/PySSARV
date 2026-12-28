@@ -1,3 +1,5 @@
+from typing import Literal
+
 import pytest
 
 from pyssarv.core import Component, ConfigError, Family, ParamError, Params, Slot, param
@@ -92,6 +94,22 @@ def test_shared_values_stay_when_another_entry_takes_over(slot, store):
     slot.switch("box", Shape.Params(color="white"))
     slot.update()
     assert slot.params.color == "white"
+
+
+def test_a_shared_value_that_the_new_entry_cannot_have_is_left_behind():
+    class Plain(Shape):
+        class Params(Shape.Params):
+            color: Literal["red", "blue"] = param("red", shared=True)
+
+    shapes = Family("shape", Shape)
+    shapes.register("any")(type("Any", (Shape,), {}))
+    shapes.register("plain")(Plain)
+    for color, kept in (("blue", "blue"), ("green", "red")):
+        slot = Slot("shape", shapes, "any")
+        slot.tune(size=2, color=color)
+        slot.switch("plain")
+        slot.update()
+        assert (slot.entry, slot.params.color) == ("plain", kept)
 
 
 def test_save_load_and_presets(slot, store):

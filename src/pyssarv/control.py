@@ -10,8 +10,10 @@ from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.messages import STALE_S, Advice, ControlState, DriveCommand, ManualInput
 
-# What a person drives with. The first one active drives, and a driver only when none is.
+# What a person drives with. The first one active drives.
 PRIORITY = ("gamepad", "keyboard")
+# The topics that drive when no person does: a program from outside, or else one of the drivers.
+AUTONOMY = ("program", "driver")
 # The topics with advice for whoever drives. Of two with the same priority, the later one wins.
 ASSISTS = ("steer_assist", "brake_assist", "recovery")
 _STOP = DriveCommand(0.0, 0.0)
@@ -27,7 +29,7 @@ class Control(Module):
         "car_specs": CarSpecs,
         "hold": bool,
         **dict.fromkeys(PRIORITY, ManualInput),
-        "driver": DriveCommand,
+        **dict.fromkeys(AUTONOMY, DriveCommand),
         **dict.fromkeys(ASSISTS, Advice),
     }
     outputs: ClassVar = {"asked": DriveCommand, "command": DriveCommand, "control": ControlState}
@@ -73,8 +75,9 @@ class Control(Module):
             asked = inputs[source]
             if asked and asked.active and inputs.age(source) <= STALE_S:
                 return source, self._command(source, asked, inputs)
-        if inputs["driver"] and inputs.age("driver") <= STALE_S:
-            return "driver", inputs["driver"]
+        for source in AUTONOMY:
+            if inputs[source] and inputs.age(source) <= STALE_S:
+                return source, inputs[source]
         return "none", _STOP
 
     def _command(self, source: str, asked: ManualInput, inputs: Inputs) -> DriveCommand:

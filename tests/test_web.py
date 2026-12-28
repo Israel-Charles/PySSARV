@@ -194,6 +194,7 @@ def test_the_page_gets_everything_it_draws(serve):
     assert [module["slot"] for module in status["modules"]] == [
         "car_specs",
         "control",
+        "driver",
         "steer_assist",
         "brake_assist",
         "recovery",

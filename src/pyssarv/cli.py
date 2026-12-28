@@ -23,10 +23,11 @@ from pyssarv.assist.recovery import RECOVERY
 from pyssarv.assist.steering import STEERING
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.demo.signals import SIGNALS
+from pyssarv.driver import DRIVER
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
 from pyssarv.sim import PHYSICS, Simulation
 
-FAMILIES = (PHYSICS, STEERING, BRAKING, RECOVERY, SIGNALS)
+FAMILIES = (PHYSICS, DRIVER, STEERING, BRAKING, RECOVERY, SIGNALS)
 
 
 class Settings(Params):

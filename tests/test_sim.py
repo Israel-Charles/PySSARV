@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from pyssarv.car_specs import CarSpecs
-from pyssarv.control import ASSISTS, Control, merge
+from pyssarv.control import ASSISTS, AUTONOMY, Control, merge
 from pyssarv.core import Inputs, ModuleParams
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate, load_track
 from pyssarv.messages import Advice, CarState, DriveCommand, ManualInput, Pose
@@ -289,7 +289,7 @@ def command(control=None, now=0.0, age=0.0, **inputs):
         "hold": False,
         "gamepad": ManualInput(),
         "keyboard": ManualInput(),
-        "driver": None,
+        **dict.fromkeys(AUTONOMY),
         **dict.fromkeys(ASSISTS),
     }
     given = Inputs.of(now - age, **(everything | inputs))
@@ -307,14 +307,20 @@ def test_the_gamepad_wins_over_the_keyboard():
     assert (asked.speed, by.source) == (-0.75, "gamepad")
 
 
-def test_an_algorithm_drives_until_a_person_does():
-    driver = DriveCommand(6.0, -0.4)
-    assert command(driver=driver)[0] == driver
-    asked, by = command(driver=driver, keyboard=ManualInput(1.0, 0.0, True))
+@pytest.mark.parametrize("source", AUTONOMY)
+def test_an_algorithm_drives_until_a_person_does(source):
+    wanted = DriveCommand(6.0, -0.4)
+    assert command(**{source: wanted})[0] == wanted
+    asked, by = command(**{source: wanted}, keyboard=ManualInput(1.0, 0.0, True))
     assert (asked.speed, by.source) == (3.0, "keyboard")
-    assert command(driver=driver, now=5.0, age=0.3) == command()
-    asked, by = command(driver=driver, hold=True)
-    assert (asked, by.source) == (DriveCommand(0.0, 0.0), "driver")
+    assert command(**{source: wanted}, now=5.0, age=0.3) == command()
+    asked, by = command(**{source: wanted}, hold=True)
+    assert (asked, by.source) == (DriveCommand(0.0, 0.0), source)
+
+
+def test_a_program_goes_before_a_driver():
+    asked, by = command(program=DriveCommand(1.0, 0.0), driver=DriveCommand(2.0, 0.0))
+    assert (asked.speed, by.source) == (1.0, "program")
 
 
 def test_the_car_stops_when_nobody_drives_or_the_input_is_old():

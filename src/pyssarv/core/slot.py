@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
@@ -10,7 +11,7 @@ from typing import Any, Generic, TypeVar
 from pyssarv.core.config import ConfigError, ConfigStore
 from pyssarv.core.family import Family
 from pyssarv.core.module import Component
-from pyssarv.core.params import Params, shared
+from pyssarv.core.params import ParamError, Params, shared
 
 C = TypeVar("C", bound=Component)
 log = logging.getLogger(__name__)
@@ -59,15 +60,16 @@ class Slot(Generic[C]):
         """Replace the component.
 
         Without `params`, it keeps the values it last had in this slot, or else the saved ones.
-        Those declared as shared stay as they are now. Switching to the entry already in use
-        restarts it.
+        Those declared as shared stay as they are now, if the new entry can have them. Switching
+        to the entry already in use restarts it.
         """
         if params is None:
             with self._lock:
                 now = shared(self._wanted[self._wanted_entry()])
             params = self._params_of(entry)
-            known = type(params).model_fields
-            params = params.changed({name: now[name] for name in now if name in known})
+            for name in now.keys() & type(params).model_fields.keys():
+                with contextlib.suppress(ParamError):
+                    params = params.changed({name: now[name]})
         component = self._build(entry, params)
         with self._lock:
             self._next = (entry, component)

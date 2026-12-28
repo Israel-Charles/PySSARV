@@ -73,7 +73,7 @@ class Advice:
 class ControlState:
     """Who is driving, and which assists have something to say."""
 
-    source: str  # none when nobody is
+    source: str  # gamepad, keyboard, program, driver, or none when nobody is
     held: bool
     helping: tuple[str, ...] = ()  # change the command
     showing: tuple[str, ...] = ()  # only show what they would do

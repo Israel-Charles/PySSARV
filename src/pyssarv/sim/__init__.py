@@ -15,6 +15,7 @@ from pyssarv.assist.steering import STEERING
 from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.control import PRIORITY, Control
 from pyssarv.core import ConfigStore, Runtime
+from pyssarv.driver import DRIVER
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
 from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
 from pyssarv.sim.lidar import Lidar
@@ -43,6 +44,7 @@ class Simulation:
         self.runtime = Runtime(store)
         self.runtime.add("car_specs", CarSpecsModule)
         self.runtime.add("control", Control)
+        self.runtime.add("driver", DRIVER, "follow_wall")
         self.runtime.add("steer_assist", STEERING, "walls")
         self.runtime.add("brake_assist", BRAKING, "path")
         self.runtime.add("recovery", RECOVERY, "back_out")
@@ -131,14 +133,14 @@ class Simulation:
         self.runtime.publish(source, asked)
 
     def command(self, command: DriveCommand) -> None:
-        """Drive from a program. A person at the keyboard or gamepad takes over.
+        """Drive from a program. It goes before a driver, and a person takes over from both.
 
         Repeat it, since an old command stops the car. The car's limits apply.
         """
         command = DriveCommand(float(command.speed), float(command.steering))
         if not (math.isfinite(command.speed) and math.isfinite(command.steering)):
             raise ValueError(f"the car cannot follow {command}")
-        self.runtime.publish("driver", command)
+        self.runtime.publish("program", command)
 
     def _folder(self) -> MapFolder:
         if self.maps is None:
