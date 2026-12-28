@@ -8,7 +8,7 @@ Assists that help whoever drives, a person or an algorithm. All are off at first
 
 - **Braking** stops the car before a wall, with two methods: along the car's curve, or by the time to collision straight ahead
 - **Steering** keeps the car off the walls when the driver would leave no way out, or near the line of a map. With no room beside the line, it follows it by itself
-- **Recovery** backs the car out after a crash: toward the biggest gap, on with the turn, or the way it came
+- **Recovery** backs the car out after a crash: toward the biggest gap, on with the turn, the way it came, or straight
 - Every assist can only show what it would do, or help, from a light touch to taking over. Priorities decide which one has the last word
 - [Guides](guides/README.md) that explain how the parts work, with pictures and experiments
 - New topics: `asked`, the command before the assists, `odometry`, the car's speed and turning, and `pose`, where it is

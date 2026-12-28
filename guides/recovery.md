@@ -74,7 +74,7 @@ It also makes one correction: where the car has been, there is no wall. If the m
 
 ## Step 3: turn while reversing
 
-Backing up straight does not help much, since the car would face the same wall again. It has to turn on the way. While reversing, this works the other way around:
+A car that backs up straight still faces the wall. To face somewhere else, it has to turn on the way. While reversing, this works the other way around:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/reversing.dark.svg">
@@ -94,8 +94,8 @@ With 0.6 m and wheels turned all the way, 24°, that is 0.6 / 0.33 × 0.445 = 0.
 There is more than one good answer, so there is a setting for it, `turn`:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/three_ways.dark.svg">
-  <img alt="The same crash in a corner to the left, and where the car stands after backing up. With gap it faces the way out. With opposite it has turned on to the left, but less. With back it points at the wall again." src="figures/three_ways.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="figures/ways_back.dark.svg">
+  <img alt="The same crash in a corner to the left, and where the car stands after backing up. With gap it faces the way out. With opposite it has turned on to the left, but less. With back it points at the wall again, as before the corner. With straight it still points as it did at the wall, a little to the left." src="figures/ways_back.light.svg">
 </picture>
 
 *Dashed: at the wall. Blue: after backing up. 0° is along the hall that the car came from, and 90° along the one it should take.*
@@ -105,6 +105,9 @@ There is more than one good answer, so there is a setting for it, `turn`:
 | `gap` | So that the car faces the biggest gap | Works after any crash | The biggest gap may be the wrong one |
 | `opposite` | The opposite of before the crash. The nose keeps turning the way the driver wanted, like in a three-point turn | After a bend that was taken too wide | A driver who steered the wrong way gets more of it |
 | `back` | The same as before the crash, so the car goes back the way it came | The surest way back, since the car was just there | The driver faces the same wall again |
+| `straight` | Not at all. The car keeps the direction it had at the wall | A turn that the driver had begun is not lost, and nothing is guessed | After hitting a wall head-on, the car still faces it |
+
+**`back` or `straight`?** Both leave the decision to the driver. The car above came in at 0° and had turned to 17° when it hit the wall. `straight` keeps those 17°, and the driver goes on from there. `back` undoes them, so the driver has to turn even more than before. If the driver did not steer at all, both do the same.
 
 **What is the biggest gap?** The car looks in 72 directions, one every 5°, and measures how far something as wide as the car could go. The farthest wins, up to 3 m. One gap does not count: the one it came through. Otherwise it would turn around and drive the track backward.
 
@@ -128,9 +131,10 @@ Start the simulator with `pyssarv sim`. These steps need the map ICRA_2025, whos
 | 3 | Press <kbd>X</kbd> to switch it on, and hold <kbd>W</kbd> | It backs up, turns, and drives on. It does so again after each crash. In 20 seconds it gets about 40 m far, instead of 7 |
 | 4 | Hold <kbd>W</kbd> until it backs up, and then let go | It stops helping at once |
 | 5 | Under **Tune**, `recovery`, set `turn` to `back`. Press <kbd>R</kbd> and hold <kbd>W</kbd> | It goes back the way it came. You still do not steer, so you hit the same wall, again and again |
-| 6 | Set `turn` to `gap` again, and `distance` to 0.2. Press <kbd>R</kbd> and hold <kbd>W</kbd> | Each time it only turns by 16°, and that is not enough to get out of the hairpin |
-| 7 | Set `distance` back to 0.6, and the strength to 50 | It says *backing up*, but the car keeps pushing against the wall. [Why?](#strength-all-or-nothing) |
-| 8 | Strength back to 100. Press <kbd>B</kbd> to add braking, <kbd>R</kbd>, and hold <kbd>W</kbd> | The car stops before each wall, waits a moment, backs up and drives on. It never touches one |
+| 6 | Set `turn` to `straight`. Press <kbd>R</kbd>, hold <kbd>W</kbd>, and add <kbd>A</kbd> after about 2 seconds, just before the wall | It backs up without turning, and keeps the direction it had at the wall. Do the same with `back` to see the turn being undone |
+| 7 | Set `turn` to `gap` again, and `distance` to 0.2. Press <kbd>R</kbd> and hold <kbd>W</kbd> | Each time it only turns by 16°, and that is not enough to get out of the hairpin |
+| 8 | Set `distance` back to 0.6, and the strength to 50 | It says *backing up*, but the car keeps pushing against the wall. [Why?](#strength-all-or-nothing) |
+| 9 | Strength back to 100. Press <kbd>B</kbd> to add braking, <kbd>R</kbd>, and hold <kbd>W</kbd> | The car stops before each wall, waits a moment, backs up and drives on. It never touches one |
 
 <details>
 <summary>In experiment 3, the car still hits many walls. Is that a mistake?</summary>
@@ -205,8 +209,8 @@ With 50%, none of the 23 cars got away, and with 80% hardly any. Half forward an
 
 | What you see | What to do |
 |---|---|
-| It backs up, and the car hits the same wall again | Raise `distance`. If `turn` is `back`, choose `gap` |
-| It turns the wrong way | Try `opposite` |
+| It backs up, and the car hits the same wall again | Raise `distance`. If `turn` is `back`, choose `straight` or `gap` |
+| It turns the wrong way | Try `opposite`, or `straight` to do the turning yourself |
 | It says *there is no way back* | Lower `margin`, or `distance` |
 | It takes over although you only stopped for a moment | Raise `wait` |
 | It says *backing up*, but the car does not move | Set `strength` to 100, and `priority` above the others |
@@ -286,10 +290,12 @@ A program drives well, then steers into a wall at a random place, and goes on dr
 | **`gap`** | 23 of 23 | 2.6 s | 1.1 | 0.0 |
 | `opposite` | 23 of 23 | 4.5 s | 1.7 | 1.0 |
 | `back` | 20 of 23 | 2.7 s | 1.1 | 0.8 |
+| `straight` | 23 of 23 | 2.8 s | 1.4 | 0.7 |
 
 - None of them drove off the wrong way around the track.
 - `opposite` is slower here because these drivers steered *into* the wall. It keeps turning them the wrong way.
 - `back` is as quick as `gap` when it works. The other 3 cars hit the same wall each time.
+- `straight` got those 3 going too. It often needs a second try, since the car still faces the wall. With a `distance` of 1 m there is more room to steer: 1.1 tries, but 3.3 s.
 
 ## Where it fails
 

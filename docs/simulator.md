@@ -60,7 +60,7 @@ An assist helps whoever drives, a person or an algorithm. [Guides](../guides/REA
 |---|---|---|---|
 | Steering | <kbd>L</kbd> | Turns the wheels when the driver's steering leads to where there is no way out. [Guide](../guides/steering_assist.md) | `walls` keeps off everything the LiDAR sees, `line` stays near the line of a map |
 | Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight ahead |
-| Recovery | <kbd>X</kbd> | Backs up a little and turns when the car is stuck at a wall, then gives the car back. [Guide](../guides/recovery.md) | `back_out`, with three ways to turn |
+| Recovery | <kbd>X</kbd> | Backs up a little and turns when the car is stuck at a wall, then gives the car back. [Guide](../guides/recovery.md) | `back_out`, with four ways to steer |
 
 They work [well together](../guides/all_together.md). Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
 

@@ -57,7 +57,7 @@ The assists of phase 2:
 |---|---|---|
 | **Braking** | Keeps the car slow enough to stop before a wall | Built, with a [guide](../guides/emergency_braking.md) |
 | **Steering** | Keeps the car off the walls, or near a line that comes with the map | Built, with a [guide](../guides/steering_assist.md) |
-| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, or the way it came | Built, with a [guide](../guides/recovery.md) |
+| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, the way it came, or straight | Built, with a [guide](../guides/recovery.md) |
 
 [All of them together](../guides/all_together.md) got a driver who never steers around ICRA 2025: without a contact from the start line, and with 0 to 3 from other places and at other speeds.
 
@@ -76,7 +76,7 @@ Each family has one interface and a registry. An entry is picked by name in the 
 | Physics model | Kinematic bicycle, dynamic single-track | Two-track, others |
 | Assist: braking | Room along the car's curve, time to collision | Others |
 | Assist: steering | Off the walls, along a line | Others |
-| Assist: recovery | Back out, with three ways to steer | Others |
+| Assist: recovery | Back out, with four ways to steer | Others |
 | Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |

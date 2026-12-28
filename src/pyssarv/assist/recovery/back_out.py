@@ -46,9 +46,9 @@ class BackOut(Recovery):
     """
 
     class Params(Recovery.Params):
-        turn: Literal["gap", "opposite", "back"] = param(
+        turn: Literal["gap", "opposite", "back", "straight"] = param(
             "gap", help="How it steers: to face the biggest gap, the opposite of before the "
-            "crash, or the same, which leads back the way it came.",
+            "crash, the same, which leads back the way it came, or not at all.",
         )  # fmt: skip
         distance: float = param(
             0.6, min=0.1, max=2.0, step=0.05, unit="m", help="How far it backs up, at most."
@@ -149,6 +149,8 @@ class BackOut(Recovery):
         if start.facing is not None:
             turn = wrap(start.facing - self._memory.place.heading)
             return math.atan(-turn / max(left, 0.1) * car.wheelbase)
+        if self.params.turn == "straight":
+            return 0.0
         if self.params.turn == "opposite":
             return -start.steering
         return self._memory.steering()

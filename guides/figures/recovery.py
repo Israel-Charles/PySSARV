@@ -140,18 +140,18 @@ def reversing() -> None:
     figure.save("reversing")
 
 
-def three_ways() -> None:
-    """The same crash, and where the car stands after backing up in each of the three ways."""
-    figure = Figure(760, 330, "After the same crash, the three ways end facing different ways")
-    says = {"gap": "faces the way out", "opposite": "turns on the same way",
-            "back": "is back where it was"}  # fmt: skip
+def ways_back() -> None:
+    """The same crash, and where the car stands after backing up in each of the ways."""
+    figure = Figure(760, 296, "After the same crash, each way ends facing another direction")
+    says = {"gap": "faces the way out", "opposite": "turns on",
+            "back": "is where it was", "straight": "keeps its heading"}  # fmt: skip
     for column, (turn, words) in enumerate(says.items()):
         seen = crash(4.5, mode="on", turn=turn)
         first = next(i for i, one in enumerate(seen) if one["acting"])
         last = next(i for i in range(first, len(seen)) if not seen[i]["acting"])
         start, end = seen[first]["pose"], seen[last]["pose"]
-        left = 24.0 + 241 * column
-        view = View((left, 68.0, 230.0, 240.0), (4.45, 0.55), 92.0)
+        left = 24.0 + 180 * column
+        view = View((left, 68.0, 172.0, 208.0), (4.5, 0.55), 80.0)
         view.path([one["pose"][:2] for one in seen[:first]], stroke="@orange", stroke_width=2,
                   opacity=0.6)  # fmt: skip
         view.car(start, fill="none", stroke="@orange", stroke_width=2, stroke_dasharray="5 4")
@@ -164,7 +164,7 @@ def three_ways() -> None:
         view.show(figure)
         figure.text(left, 34, turn, class_="strong")
         figure.text(left, 55, f"{words}, {math.degrees(end.heading):.0f}°", "@quiet")
-    figure.save("three_ways")
+    figure.save("ways_back")
 
 
-FIGURES = (crash_with_and_without, behind_the_car, reversing, three_ways)
+FIGURES = (crash_with_and_without, behind_the_car, reversing, ways_back)

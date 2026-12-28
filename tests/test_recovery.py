@@ -171,6 +171,17 @@ def test_back_returns_the_way_it_came():
     assert way[-1].x - then.x > 0.8
 
 
+@pytest.mark.parametrize("steering", [0.0, 0.2, -0.2])
+def test_straight_keeps_the_direction_it_had_at_the_wall(steering):
+    sim = crash(hall(10.0, 6.0), at_walls="stop", steering=steering, turn="straight", x=8.5)
+    before = sim.state.pose
+    _, angles = back_up(sim, steering=steering)
+    after = sim.state.pose
+    assert np.allclose(angles, 0.0, atol=1e-9)
+    assert after.heading == pytest.approx(before.heading, abs=math.radians(2))
+    assert math.dist(after[:2], before[:2]) > 0.45
+
+
 def test_opposite_without_a_side_looks_for_the_gap():
     sim = crash(OPEN[1], y=-0.3, turn="opposite")
     back_up(sim)
