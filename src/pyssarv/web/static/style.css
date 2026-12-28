@@ -207,8 +207,9 @@ nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(
 #assists li[data-now="showing"] { border-color: var(--quiet); }
 #assists li[data-now="helping"] { border-color: var(--warn); }
 #assists li[data-now="failed"] { border-color: var(--bad); }
-#assists .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-#assists b[data-tip] { cursor: help; }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.head b[data-tip] { cursor: help; }
+#driver { margin: 8px 0 4px; }
 #assists .head > span:not(.joined) { margin: 0 8px 0 auto; }
 #assists .move { padding: 4px 6px; background: none; border-color: transparent; color: var(--quiet); }
 #assists .move:disabled { opacity: 0.3; }
@@ -223,7 +224,7 @@ kbd { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); border-b
 .param input[type="range"] { width: 100%; margin: 0; }
 .param input[type="number"], .param > select, .param input:not([type]) { width: 100%; padding: 2px 6px; font-variant-numeric: tabular-nums; }
 .param > :nth-child(2):last-child { grid-column: 3; }
-.param > select:nth-child(2), .param > input:not([type]):nth-child(2) { grid-column: 2 / 4; }
+.param > select:last-child:nth-child(2), .param > input:not([type]):last-child:nth-child(2) { grid-column: 2 / 4; }
 .param > input[type="checkbox"] { justify-self: end; }
 .params { margin-top: 8px; }
 details { border-bottom: 1px solid var(--line); padding: 8px 0; }

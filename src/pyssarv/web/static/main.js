@@ -1,4 +1,5 @@
 import { AssistPanel } from "./assists.js";
+import { DriverPanel } from "./driver.js";
 import { Input } from "./input.js";
 import { isClean, setClean } from "./layout.js";
 import { Link } from "./link.js";
@@ -42,6 +43,7 @@ const view = new MapView($("map"), $("mini"), {
 const timing = new TimingTable($("timing-rows"));
 const topics = new TopicTable($("topic-rows"));
 const assists = new AssistPanel($("assists"), $("assisting"), (...change) => tune(...change));
+const driver = new DriverPanel($("driver"), (...change) => tune(...change), (slot, entry) => ask("switch", { slot, entry }));
 
 const link = new Link({
   state: (text) => {
@@ -64,6 +66,7 @@ const input = new Input({
   stop: () => ask("hold", { held: true }),
   gamepad: (text) => { if ($("gamepad").textContent !== text) $("gamepad").textContent = text; },
   keys: {
+    KeyG: () => driver.toggle(),
     KeyB: () => assists.toggle("brake_assist"),
     KeyL: () => assists.toggle("steer_assist"),
     KeyX: () => assists.toggle("recovery"),
@@ -141,7 +144,7 @@ function showFrame(frame) {
     stop.classList.toggle("held", held);
   }
   const source = frame.control?.source ?? "none";
-  $("source").textContent = held ? "held still" : source === "none" ? "nobody" : source;
+  $("source").textContent = held ? "held still" : driver.nameOf(source);
   assists.show(frame.control, frame.doing, frame.unable);
   const state = frame.state;
   if (!state) return;
@@ -156,14 +159,14 @@ function showFrame(frame) {
 
 function showStatus(message) {
   status = message;
-  const mine = inControl(), driver = status.visitors.find((one) => one.id === status.driver);
+  const mine = inControl(), person = status.visitors.find((one) => one.id === status.driver);
   document.body.classList.toggle("watching", !mine);
   for (const control of document.querySelectorAll(".needs-control")) control.disabled = !mine;
   $("take-control").hidden = mine || setup.role !== "control";
   for (const stop of stops) stop.disabled = setup.role !== "control" || (held && !mine);
   view.car = status.slots.car_specs.values;
   showScales($("readout"), view.layers);
-  $("who").textContent = mine ? "You are in control" : driver ? `${driver.name} is in control` : "Nobody is in control";
+  $("who").textContent = mine ? "You are in control" : person ? `${person.name} is in control` : "Nobody is in control";
   if (mine && !placing) hint("");
 
   const frozen = status.speed === 0;
@@ -176,6 +179,7 @@ function showStatus(message) {
   $("backend").textContent = `Heavy math runs on ${status.backend}.`;
 
   for (const [name, slot] of Object.entries(status.slots)) showSlot(name, slot);
+  driver.update(status, setup.families.driver, mine);
   assists.update(status, setup.families, mine);
   for (const module of status.modules) showFailure(module);
   showMaps();

@@ -1,5 +1,6 @@
 // The switches for the assists, and what they are doing.
 
+import { ModeButtons } from "./modes.js";
 import { ParamControls } from "./params.js";
 import { explain } from "./tips.js";
 
@@ -17,7 +18,7 @@ const SHOWN_MS = 400; // at least, so that a short moment can be seen
 const WORDS_MS = 150; // at least, so that the words do not flicker
 
 export class AssistPanel {
-  #rows = new Map(); // slot: { element, buttons, up, down, note, fields, strength, entry, ... }
+  #rows = new Map(); // slot: { element, modes, up, down, note, fields, strength, entry, ... }
   #order = []; // [slot, priority], the one with the last word first
   #active = new Map(); // slot: { how, words, since, until }
 
@@ -48,10 +49,7 @@ export class AssistPanel {
       if (row?.entry !== slot.entry) this.#rows.set(name, row = this.#row(name, slot, families[slot.family][slot.entry].params));
       row.mode = slot.values.mode;
       row.failed = status.modules.some((module) => module.slot === name && module.state === "failed");
-      for (const [mode, button] of row.buttons) {
-        button.setAttribute("aria-pressed", mode === row.mode);
-        button.disabled = !mine;
-      }
+      row.modes.show(row.mode, mine);
       row.up.disabled = !mine || name === this.#order[0][0];
       row.down.disabled = !mine || name === this.#order.at(-1)[0];
       row.fields.disabled = !mine;
@@ -111,19 +109,7 @@ export class AssistPanel {
     const title = Object.assign(document.createElement("b"), { textContent: titleOf(name) });
     const key = NAMES[name]?.key;
     if (key) explain(title, `${key} switches it off and on`);
-    const group = Object.assign(document.createElement("span"), { className: "joined", role: "group", ariaLabel: titleOf(name) });
-    const buttons = new Map(Object.entries(MODES).map(([mode, about]) => {
-      const button = Object.assign(document.createElement("button"), {
-        type: "button", textContent: mode[0].toUpperCase() + mode.slice(1),
-      });
-      explain(button, about);
-      button.addEventListener("click", () => {
-        this.tune(name, "mode", mode);
-        button.blur(); // so that the keys drive again
-      });
-      return [mode, button];
-    }));
-    group.append(...buttons.values());
+    const modes = new ModeButtons(titleOf(name), MODES, (mode) => this.tune(name, "mode", mode));
     const [up, down] = [["\u2191", -1], ["\u2193", 1]]
       .map(([textContent, by]) => {
         const button = Object.assign(document.createElement("button"), {
@@ -139,14 +125,14 @@ export class AssistPanel {
     const order = document.createElement("span");
     order.append(up, down);
     const head = Object.assign(document.createElement("div"), { className: "head" });
-    head.append(title, order, group);
+    head.append(title, order, modes.element);
     const note = Object.assign(document.createElement("p"), { className: "note" });
     const fields = document.createElement("fieldset"), params = document.createElement("div");
     fields.append(params);
     const strength = new ParamControls(params, infos.filter((info) => info.name === "strength"),
       (param, value) => this.tune(name, param, value));
     element.append(head, note, fields);
-    return { element, buttons, up, down, note, fields, strength, entry: slot.entry, mode: slot.values.mode, failed: false };
+    return { element, modes, up, down, note, fields, strength, entry: slot.entry, mode: slot.values.mode, failed: false };
   }
 }
 
