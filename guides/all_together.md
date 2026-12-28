@@ -145,8 +145,10 @@ def drive(*assists):
 
 print(drive())  # (9, 2, [])
 print(drive("steer_assist", "brake_assist", "recovery"))
-# (60, 0, ['brake_assist', 'steer_assist'])
+# about (60, 0, ['brake_assist', 'steer_assist'])
 ```
+
+The 60 m may be 58 m on your computer. Processors differ in the last digit of a calculation, and beside a wall, that can decide whether an assist acts now or a moment later. Over 30 seconds this adds up.
 
 Put your own algorithm in place of `DriveCommand(speed=3.0, steering=0.0)`. [The simulator page](../docs/simulator.md#drive-with-your-own-algorithm) has one to start from.
 
