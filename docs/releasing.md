@@ -20,7 +20,7 @@ Before 1.0.0, a new group of features may also change how existing ones are used
 
 1. Set the version in `pyproject.toml` and in the install command of `README.md`.
 2. Describe it in `CHANGELOG.md`, under a heading with the version. This becomes the text of the release.
-3. Commit, push, and wait for the tests to pass.
+3. Commit, push, and wait for the tests to pass. If newer work is already committed on top, push only up to the release: `git push origin <commit>:main`.
 4. Rehearse: on GitHub, open **Actions**, **Release**, and press **Run workflow**. It builds the package and tests it on Linux, Windows and Mac.
 5. Tag it:
 
@@ -28,6 +28,8 @@ Before 1.0.0, a new group of features may also change how existing ones are used
    git tag -a v0.1.0 -m "PySSARV 0.1.0"
    git push origin v0.1.0
    ```
+
+   This tags the newest commit. To tag another one, put it at the end of the first line.
 
 6. When the workflow is done, open the draft under **Releases**, read it, and press **Publish release**. Until then, only people who can write to the repo see it.
 7. Set the next version in `pyproject.toml`, such as `0.2.0.dev0`, so that a clone of `main` does not call itself the released one.

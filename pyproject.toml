@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyssarv"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "A standalone Python stack for small-scale autonomous racing vehicles"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -51,7 +51,7 @@ Changelog = "https://github.com/Israel-Charles/pyssarv/blob/main/CHANGELOG.md"
 packages = ["src/pyssarv"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "maps", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src", "tests", "docs", "guides", "maps", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

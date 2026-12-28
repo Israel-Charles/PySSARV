@@ -2,17 +2,19 @@
 
 What each version adds. All of them stay available under [releases](https://github.com/Israel-Charles/pyssarv/releases).
 
-## 0.2.0 (in development)
+## 0.2.0
 
 Assists that help whoever drives, a person or an algorithm. All are off at first.
 
 - **Braking** stops the car before a wall, with two methods: along the car's curve, or by the time to collision straight ahead
 - **Steering** keeps the car off the walls when the driver would leave no way out, or near the line of a map. With no room beside the line, it follows it by itself
-- **Recovery** backs the car out after a crash: toward the biggest gap, on with the turn, the way it came, or straight
+- **Recovery** backs the car out after a crash: toward the biggest gap, on with the turn, the way it came, or straight back
 - Every assist can only show what it would do, or help, from a light touch to taking over. Priorities decide which one has the last word
-- [Guides](guides/README.md) that explain how the parts work, with pictures and experiments
+- [Guides](https://github.com/Israel-Charles/pyssarv/blob/v0.2.0/guides/README.md) that explain how the parts work, with pictures and experiments
 - New topics: `asked`, the command before the assists, `odometry`, the car's speed and turning, and `pose`, where it is
 - Drawings can move with the car, and can mark a point
+
+**Known limits:** the assists were tried in the simulator only. They know the walls around the car, not where the track goes: in a hairpin with a pocket beside it, steering and braking stop there, and recovery has to get the car out. The page was tried in Chrome only.
 
 ## 0.1.0
 

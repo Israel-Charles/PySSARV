@@ -351,7 +351,7 @@ Each group of phases ends with a release, so that people can use what is there w
 | Release | Phases | Adds |
 |---|---|---|
 | **0.1.0** | 0, 1 | The simulator |
-| Driver assistance | 2 | Emergency braking, steering help, recovery after a crash |
+| **0.2.0** | 2 | Emergency braking, steering help, recovery after a crash |
 | Reactive driving and benchmarks | 3, 4 | Drivers that need no map, recording, lap times, comparisons |
 | Race line | 5 | Planning a line and following it |
 | Position and mapping | 6, 7 | Odometry, localization, building maps |
@@ -360,7 +360,7 @@ Each group of phases ends with a release, so that people can use what is there w
 | Real car | 11 | Hardware and calibration |
 
 - **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0.
-- **Numbers** follow the order in which groups are finished: 0.2.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.
+- **Numbers** follow the order in which groups are finished: 0.3.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.
 - **Old versions** stay available. They get a fix only when it is worth it to the people who stay on them.
 
 [Releasing](releasing.md) has the steps.
