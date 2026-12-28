@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 
+import pyssarv
+
 REPO = Path(__file__).parents[1]
+CODE = REPO / "src" / "pyssarv"
 LOCAL_ONLY = ("notes.md", "thoughts.md")
 PAGES = sorted(
     page
@@ -103,6 +106,8 @@ def test_links_and_pictures_lead_somewhere(page):
             continue
         name, _, anchor = target.partition("#")
         found = (page.parent / name).resolve() if name else page
+        if found.is_relative_to(CODE):  # in the installed package, as a release has no src/
+            found = Path(pyssarv.__file__).parent / found.relative_to(CODE)
         assert found.exists(), target
         assert found.name not in LOCAL_ONLY, target
         if anchor and found.suffix == ".md":
