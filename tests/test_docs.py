@@ -62,10 +62,13 @@ def test_the_core_guide_works_as_written(tmp_path, run_guide):
 
 def test_the_simulator_guide_works_as_written(run_guide):
     _, names, printed = run_guide("docs/simulator.md")
-    speed, beams, contacts, contacts_with_brakes, helping, points = printed
+    speed, beams, contacts, contacts_with_brakes, helping, contacts_of_driver, points = printed
     assert abs(float(speed) - 1.5) < 0.05
     assert (beams, contacts, points) == ("1081", "0", "50")
     assert (contacts_with_brakes, helping) == ("0", "('brake_assist',)")
+    assert contacts_of_driver == "0"
+    assert names["sim"].runtime.slots["driver"].entry == "more_room"
+    assert names["sim"].runtime.read("control").value.source == "driver"
     brakes = names["sim"].runtime.slots["brake_assist"]
     assert (brakes.entry, brakes.params.mode) == ("ittc", "on")
 
@@ -93,6 +96,11 @@ def test_the_guide_to_all_assists_works_as_written(run_guide):
     distance, contacts, helped = ast.literal_eval(printed[1])
     assert abs(distance - 60) <= 5  # differs a little between processors
     assert (contacts, helped) == (0, ["brake_assist", "steer_assist"])
+
+
+def test_the_guide_to_wall_following_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/wall_following.md")
+    assert printed == ["True", "0", "0"]
 
 
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(REPO)))

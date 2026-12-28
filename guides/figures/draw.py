@@ -11,12 +11,13 @@ from __future__ import annotations
 import sys
 
 import braking
+import following
 import overview
 import recovery
 import steering
 import together
 
-PAGES = (overview, braking, steering, recovery, together)
+PAGES = (overview, braking, steering, recovery, together, following)
 
 
 def main(names: list[str]) -> None:

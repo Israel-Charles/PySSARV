@@ -1,0 +1,25 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 306"><title>Two beams to the wall, and the distance and angle they give</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="305" rx="8" fill="#191919" stroke="#37393c"></rect>
+<svg x="24" y="14" width="712" height="284" viewBox="24 14 712 284"><polyline points="-153.2,28.9 974.3,28.9" fill="none" stroke="#a7adb5" stroke-width="6"></polyline>
+<polyline points="207.8,233.9 262.7,28.9" fill="none" stroke="#338ced" stroke-width="3"></polyline>
+<circle cx="262.7" cy="28.9" r="5" fill="#338ced"></circle>
+<polyline points="207.8,233.9 647.4,28.9" fill="none" stroke="#338ced" stroke-width="3"></polyline>
+<circle cx="647.4" cy="28.9" r="5" fill="#338ced"></circle>
+<polyline points="207.8,233.9 207.8,28.9" fill="none" stroke="#eb6263" stroke-width="3"></polyline>
+<polyline points="207.8,233.9 412.8,233.9" fill="none" stroke="#a2a6ab" stroke-width="1.5" stroke-dasharray="5 4"></polyline>
+<polyline points="207.8,233.9 346.4,271.0" fill="none" stroke="#e76624" stroke-width="2.5"></polyline>
+<polyline points="346.4,271.0 346.4,28.9" fill="none" stroke="#eb6263" stroke-width="3" stroke-dasharray="7 5"></polyline>
+<polygon points="249.4,213.2 140.5,184.0 124.6,243.4 233.5,272.6" fill="#e76624" stroke-linejoin="round" opacity="0.8"></polygon>
+<circle cx="207.8" cy="233.9" r="5" fill="#efefef"></circle>
+<circle cx="346.4" cy="271" r="8" fill="#191919" stroke="#e76624" stroke-width="3"></circle></svg>
+<text x="242.7" y="141.7" fill="#efefef">b = 1.04 m</text>
+<text x="445.6" y="139.6" fill="#efefef">a = 2.37 m</text>
+<text x="197.6" y="106.8" fill="#efefef" text-anchor="end">D = 1.00 m</text>
+<text x="358.7" y="201.3" fill="#efefef">D ahead = 1.18 m</text>
+<text x="423.1" y="240.1" fill="#efefef">α = 15°</text>
+<text x="366.9" y="281.3" fill="#a2a6ab">the place ahead</text>
+<text x="273" y="281.2" fill="#efefef" text-anchor="middle">L = 0.7 m</text>
+<text x="669" y="53.5" fill="#a2a6ab">The wall</text></svg>

@@ -1,0 +1,129 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372"><title>In a corner. Two beams see a straight wall, the scan the corner</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="371" rx="8" fill="#191919" stroke="#37393c"></rect>
+<svg x="24" y="72" width="350" height="276" viewBox="24 72 350 276"><polygon points="-241.0,80.0 359.0,80.0 359.0,680.0 159.0,680.0 159.0,280.0 -241.0,280.0" fill="#191919"></polygon>
+<polyline points="-241.0,80.0 359.0,80.0 359.0,680.0" fill="none" stroke="#a7adb5" stroke-width="6" stroke-linejoin="round"></polyline>
+<polyline points="-241.0,280.0 159.0,280.0 159.0,680.0" fill="none" stroke="#a7adb5" stroke-width="6" stroke-linejoin="round"></polyline>
+<polyline points="221.0,145.0 221.0,80.1" fill="none" stroke="#338ced" stroke-width="3"></polyline>
+<polyline points="221.0,145.0 299.6,79.1" fill="none" stroke="#338ced" stroke-width="3"></polyline>
+<polygon points="238.0,130.0 183.0,130.0 183.0,160.0 238.0,160.0" fill="#e76624" stroke-linejoin="round"></polygon>
+<circle cx="311" cy="145" r="8" fill="#191919" stroke="#e76624" stroke-width="3"></circle></svg>
+<text x="24" y="34" fill="#efefef" class="strong">Two beams</text>
+<text x="24" y="56" fill="#a2a6ab">The wall on the left is straight. Go on!</text>
+<svg x="386" y="72" width="350" height="276" viewBox="386 72 350 276"><polygon points="121.0,80.0 721.0,80.0 721.0,680.0 521.0,680.0 521.0,280.0 121.0,280.0" fill="#191919"></polygon>
+<polyline points="121.0,80.0 721.0,80.0 721.0,680.0" fill="none" stroke="#a7adb5" stroke-width="6" stroke-linejoin="round"></polyline>
+<polyline points="121.0,280.0 521.0,280.0 521.0,680.0" fill="none" stroke="#a7adb5" stroke-width="6" stroke-linejoin="round"></polyline>
+<circle cx="721" cy="780.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="687.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="617.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.9" cy="563.1" r="3.5" fill="#338ced"></circle>
+<circle cx="721.1" cy="519.3" r="3.5" fill="#338ced"></circle>
+<circle cx="721" cy="482.3" r="3.5" fill="#338ced"></circle>
+<circle cx="721" cy="451.2" r="3.5" fill="#338ced"></circle>
+<circle cx="720.7" cy="424.3" r="3.5" fill="#338ced"></circle>
+<circle cx="720.6" cy="401.1" r="3.5" fill="#338ced"></circle>
+<circle cx="720.7" cy="381.1" r="3.5" fill="#338ced"></circle>
+<circle cx="721.1" cy="363.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.6" cy="347.2" r="3.5" fill="#338ced"></circle>
+<circle cx="719.6" cy="331.3" r="3.5" fill="#338ced"></circle>
+<circle cx="720" cy="318.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.7" cy="307.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="296.7" r="3.5" fill="#338ced"></circle>
+<circle cx="720" cy="285.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720" cy="276.1" r="3.5" fill="#338ced"></circle>
+<circle cx="719.5" cy="266.8" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="259.6" r="3.5" fill="#338ced"></circle>
+<circle cx="719.8" cy="250.9" r="3.5" fill="#338ced"></circle>
+<circle cx="720.1" cy="243.7" r="3.5" fill="#338ced"></circle>
+<circle cx="721.2" cy="237.4" r="3.5" fill="#338ced"></circle>
+<circle cx="720.5" cy="230.1" r="3.5" fill="#338ced"></circle>
+<circle cx="721.5" cy="224.2" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="217.5" r="3.5" fill="#338ced"></circle>
+<circle cx="719.1" cy="210.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720.5" cy="205.5" r="3.5" fill="#338ced"></circle>
+<circle cx="719.7" cy="199.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="194.5" r="3.5" fill="#338ced"></circle>
+<circle cx="722.2" cy="189.6" r="3.5" fill="#338ced"></circle>
+<circle cx="721.3" cy="184" r="3.5" fill="#338ced"></circle>
+<circle cx="720.2" cy="178.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720.5" cy="173.6" r="3.5" fill="#338ced"></circle>
+<circle cx="719.5" cy="168.5" r="3.5" fill="#338ced"></circle>
+<circle cx="720.6" cy="163.7" r="3.5" fill="#338ced"></circle>
+<circle cx="720" cy="158.8" r="3.5" fill="#338ced"></circle>
+<circle cx="721.2" cy="154.1" r="3.5" fill="#338ced"></circle>
+<circle cx="721.1" cy="149.2" r="3.5" fill="#338ced"></circle>
+<circle cx="721.6" cy="144.4" r="3.5" fill="#338ced"></circle>
+<circle cx="720.2" cy="139.6" r="3.5" fill="#338ced"></circle>
+<circle cx="721.4" cy="134.7" r="3.5" fill="#338ced"></circle>
+<circle cx="721.4" cy="129.8" r="3.5" fill="#338ced"></circle>
+<circle cx="721.6" cy="124.9" r="3.5" fill="#338ced"></circle>
+<circle cx="719.8" cy="120.3" r="3.5" fill="#338ced"></circle>
+<circle cx="721.5" cy="114.9" r="3.5" fill="#338ced"></circle>
+<circle cx="720.7" cy="110" r="3.5" fill="#338ced"></circle>
+<circle cx="721.8" cy="104.5" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="99.6" r="3.5" fill="#338ced"></circle>
+<circle cx="720.8" cy="94.2" r="3.5" fill="#338ced"></circle>
+<circle cx="720.9" cy="88.6" r="3.5" fill="#338ced"></circle>
+<circle cx="721.1" cy="82.8" r="3.5" fill="#338ced"></circle>
+<circle cx="714.2" cy="80.3" r="3.5" fill="#338ced"></circle>
+<circle cx="703.7" cy="80.1" r="3.5" fill="#338ced"></circle>
+<circle cx="694.8" cy="79.8" r="3.5" fill="#338ced"></circle>
+<circle cx="684.6" cy="80.9" r="3.5" fill="#338ced"></circle>
+<circle cx="678.5" cy="80" r="3.5" fill="#338ced"></circle>
+<circle cx="672" cy="79.7" r="3.5" fill="#338ced"></circle>
+<circle cx="664.2" cy="81" r="3.5" fill="#338ced"></circle>
+<circle cx="658.8" cy="80.8" r="3.5" fill="#338ced"></circle>
+<circle cx="654.8" cy="79.8" r="3.5" fill="#338ced"></circle>
+<circle cx="649.4" cy="80.3" r="3.5" fill="#338ced"></circle>
+<circle cx="644.5" cy="80.8" r="3.5" fill="#338ced"></circle>
+<circle cx="642.3" cy="78.6" r="3.5" fill="#338ced"></circle>
+<circle cx="637.9" cy="79" r="3.5" fill="#338ced"></circle>
+<circle cx="633.2" cy="80.2" r="3.5" fill="#338ced"></circle>
+<circle cx="629.8" cy="79.9" r="3.5" fill="#338ced"></circle>
+<circle cx="626.6" cy="79.7" r="3.5" fill="#338ced"></circle>
+<circle cx="622.9" cy="80.5" r="3.5" fill="#338ced"></circle>
+<circle cx="620" cy="80.3" r="3.5" fill="#338ced"></circle>
+<circle cx="617.7" cy="79.1" r="3.5" fill="#338ced"></circle>
+<circle cx="614.7" cy="79.3" r="3.5" fill="#338ced"></circle>
+<circle cx="612.2" cy="78.5" r="3.5" fill="#338ced"></circle>
+<circle cx="609.6" cy="78.4" r="3.5" fill="#338ced"></circle>
+<circle cx="606.1" cy="80.6" r="3.5" fill="#338ced"></circle>
+<circle cx="603.8" cy="80" r="3.5" fill="#338ced"></circle>
+<circle cx="601.2" cy="80.6" r="3.5" fill="#338ced"></circle>
+<circle cx="599" cy="79.4" r="3.5" fill="#338ced"></circle>
+<circle cx="596.6" cy="79.4" r="3.5" fill="#338ced"></circle>
+<circle cx="594.2" cy="80" r="3.5" fill="#338ced"></circle>
+<circle cx="591.6" cy="82" r="3.5" fill="#338ced"></circle>
+<circle cx="589.4" cy="81.3" r="3.5" fill="#338ced"></circle>
+<circle cx="587.2" cy="80.2" r="3.5" fill="#338ced"></circle>
+<circle cx="585" cy="78.4" r="3.5" fill="#338ced"></circle>
+<circle cx="582.7" cy="81.6" r="3.5" fill="#338ced"></circle>
+<circle cx="580.4" cy="79.5" r="3.5" fill="#338ced"></circle>
+<circle cx="578.1" cy="78.9" r="3.5" fill="#338ced"></circle>
+<circle cx="575.9" cy="80.2" r="3.5" fill="#338ced"></circle>
+<circle cx="573.4" cy="78.5" r="3.5" fill="#338ced"></circle>
+<circle cx="571.2" cy="79.9" r="3.5" fill="#338ced"></circle>
+<circle cx="568.5" cy="78.3" r="3.5" fill="#338ced"></circle>
+<circle cx="566.2" cy="78.9" r="3.5" fill="#338ced"></circle>
+<circle cx="563.8" cy="79.3" r="3.5" fill="#338ced"></circle>
+<circle cx="561" cy="78.2" r="3.5" fill="#338ced"></circle>
+<circle cx="558.9" cy="79.6" r="3.5" fill="#338ced"></circle>
+<circle cx="556.1" cy="79.2" r="3.5" fill="#338ced"></circle>
+<circle cx="554.1" cy="80.8" r="3.5" fill="#338ced"></circle>
+<circle cx="551.1" cy="80.4" r="3.5" fill="#338ced"></circle>
+<circle cx="547.8" cy="79.5" r="3.5" fill="#338ced"></circle>
+<circle cx="544.8" cy="79.5" r="3.5" fill="#338ced"></circle>
+<circle cx="540.6" cy="77.8" r="3.5" fill="#338ced"></circle>
+<circle cx="539.7" cy="81.4" r="3.5" fill="#338ced"></circle>
+<circle cx="535" cy="79.5" r="3.5" fill="#338ced"></circle>
+<circle cx="531.5" cy="79.6" r="3.5" fill="#338ced"></circle>
+<circle cx="527.6" cy="79.5" r="3.5" fill="#338ced"></circle>
+<circle cx="523.7" cy="79.7" r="3.5" fill="#338ced"></circle>
+<circle cx="519.3" cy="79.6" r="3.5" fill="#338ced"></circle>
+<polyline points="673.0,145.0 719.2,140.2" fill="none" stroke="#eb6263" stroke-width="3"></polyline>
+<polygon points="600.0,130.0 545.0,130.0 545.0,160.0 600.0,160.0" fill="#e76624" stroke-linejoin="round"></polygon>
+<circle cx="673" cy="145" r="8" fill="#191919" stroke="#e76624" stroke-width="3"></circle></svg>
+<text x="386" y="34" fill="#efefef" class="strong">The whole scan</text>
+<text x="386" y="56" fill="#a2a6ab">The left wall is also ahead. Turn right!</text></svg>

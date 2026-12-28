@@ -2,6 +2,14 @@
 
 What each version adds. All of them stay available under [releases](https://github.com/Israel-Charles/pyssarv/releases).
 
+## 0.3.0 (in development)
+
+- **Following a wall:** the car drives by itself along the left or right wall, in the middle, or on the inside of each bend. A second method does it the classic way, with two beams and a PID controller
+- <kbd>G</kbd> switches the driver off and on, and a person at the keyboard or gamepad takes over at any time
+- A guide to wall following
+- Drivers are a family of their own, so a file with one class adds another
+- `Simulation.command` now writes to the topic `program`, which goes before `driver`
+
 ## 0.2.0
 
 Assists that help whoever drives, a person or an algorithm. All are off at first.

@@ -2,7 +2,7 @@
 
 A simulated car with a LiDAR, driven and tuned from the browser. The Python examples run in order, as one script.
 
-**Contents:** [Start](#start) · [The page](#the-page) · [Assists](#assists) · [Views](#views) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
+**Contents:** [Start](#start) · [The page](#the-page) · [Drivers](#drivers) · [Assists](#assists) · [Views](#views) · [Timing](#timing) · [Gamepads](#gamepads) · [Other devices](#other-devices) · [Maps](#maps) · [Physics models](#physics-models) · [Use it from Python](#use-it-from-python) · [Draw on the map](#draw-on-the-map)
 
 ---
 
@@ -17,18 +17,22 @@ pyssarv sim --share                          # let other devices open the page
 ```mermaid
 flowchart LR
     P["Page"] -- "keyboard, gamepad, hold" --> C["control, 100 Hz"]
-    A["Your algorithm"] -- driver --> C
+    A["Your program"] -- program --> C
+    D["driver, 40 Hz"] -- driver --> C
     C -- command --> V["physics, 100 Hz"]
     C -- asked --> B["steer_assist, brake_assist, recovery, 100 Hz"]
     B -- advice --> C
+    V -- odometry --> D
     V -- odometry --> B
     V -- true_state --> L["lidar, 40 Hz"]
+    L -- scan --> D
     L -- scan --> B
     M["Map"] -- track --> V
     M -- track --> L
     K["car_specs, 10 Hz"] -- "size and limits" --> C
     K --> V
     K --> L
+    K --> D
     K --> B
 ```
 
@@ -41,9 +45,9 @@ Each box is a [module](core.md), and each arrow is a topic.
 | Top bar | Freeze time or change its speed, see who is in control, stop the car, and choose [what to show](#views) |
 | Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn |
 | Timing | How often each module runs, and how well it keeps up |
-| Drive | [Assists](#assists), keys, gamepad, and the pages that are open |
+| Drive | [The driver](#drivers), [assists](#assists), keys, gamepad, and the pages that are open |
 | Map tab | Load or generate a track, place the car, move the start, show or hide layers |
-| Tune | Every parameter of every module, the physics model, and the method of an assist. Changes apply at once |
+| Tune | Every parameter of every module, the physics model, and the method of the driver and the assists. Changes apply at once |
 | Topics | What the modules send each other, and how often |
 
 - Point at a column heading, a parameter name or a button to see what it means.
@@ -51,6 +55,24 @@ Each box is a [module](core.md), and each arrow is a topic.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
 - The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
+
+## Drivers
+
+A driver drives by itself. It is off at first. <kbd>G</kbd> switches it off and on, and the Drive tab has its method and main settings.
+
+| Method | What it does | Sides |
+|---|---|---|
+| `follow_wall` | Keeps its distance to a wall, using the whole scan | `left`, `right`, `middle`, `inside` of each bend |
+| `follow_wall_pid` | The same with two beams and a PID controller, the classic way | `left`, `right`, `middle` |
+
+The [guide to wall following](../guides/wall_following.md) explains both, and [every setting](../guides/wall_following.md#fine-tuning).
+
+- **`mode`** is `off`, `show` or `on`. `show` draws what the driver sees, and leaves the car alone.
+- **Who drives:** the gamepad goes first, then the keyboard, then [your own program](#drive-with-your-own-algorithm), then the driver. Any key or stick that moves the car takes over, and the driver goes on when you let go. The readings show who it is.
+- **Changing the method** while driving keeps the settings that both have.
+- **The assists** help a driver as they help you. With recovery and braking on, it also gets around ICRA 2025.
+- **If a driver fails,** the car stops. The error and a Restart button are under Tune.
+- **On the map,** the wall it follows has a blue edge. A ring marks the place ahead that it steers by, and lines lead from there to the walls. `follow_wall_pid` draws its two beams instead.
 
 ## Assists
 
@@ -255,7 +277,7 @@ print(sim.state.contacts)  # 0, it touched no wall
 - It gets around generated tracks. Tighter ones, such as ICRA 2025, need a better algorithm.
 - `sim.state` holds the true pose, speed and wall contacts, for a reward or a score. [Hitting a wall](#hitting-a-wall) helps to choose what a crash does.
 - `sim.reset()` puts the car back at the start, and `sim.place(Pose(x, y, heading))` anywhere it fits.
-- A command counts for 0.25 s, then the car stops. The gamepad and the keyboard go first, and `sim.hold()` stops the car whoever drives.
+- A command counts for 0.25 s, then the car stops, or the [driver](#drivers) takes over if one is on. The gamepad and the keyboard go first, and `sim.hold()` stops the car whoever drives.
 
 ### Let an assist help
 
@@ -277,6 +299,39 @@ brakes.switch("ittc")  # the other method, with the same mode and strength
 
 - `helping` names the assists that are changing the command right now. An algorithm that is scored should not get credit for what they saved.
 - `asked` is the topic with the command before the assists, and `command` the one after.
+
+### Add a driver
+
+A driver of your own can be tuned and switched like the built-in ones. This is the loop from above as one:
+
+```python
+from pyssarv.driver import DRIVER, Driver
+from pyssarv.messages import Drawing
+
+
+@DRIVER.register("more_room")
+class MoreRoom(Driver):
+    """Steers toward the side with more room."""
+
+    def drive(self, now):
+        front = now.scan.ranges[180:-180].clip(max=5.0)
+        right, ahead, left = (part.mean() for part in np.split(front, [240, 481]))
+        speed = min(self.params.speed, ahead)
+        return DriveCommand(speed, steering=0.5 * (left - right)), Drawing()
+
+
+driver = sim.runtime.slots["driver"]
+driver.switch("more_room")
+driver.tune(mode="on", speed=2.5)
+sim.reset()
+sim.runtime.advance(20.0)
+print(sim.state.contacts)  # 0
+```
+
+- **To have it on the page,** put the class in a file in `src/pyssarv/driver/`.
+- **`now`** is a [`View`](../src/pyssarv/driver/__init__.py): the scan, its hits as seen from the car, its speed and turning, and the size of the car.
+- **It returns** a command and a `Drawing` for the [map](#draw-on-the-map), which may be empty.
+- **For settings of its own,** give it a `Params` class, as [follow_wall_pid.py](../src/pyssarv/driver/follow_wall_pid.py) does.
 
 ### Add an assist method
 

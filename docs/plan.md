@@ -66,6 +66,8 @@ The assists of phase 2:
 - **They work for any driver,** a person or an algorithm, and can be tuned and switched like everything else.
 - **They use only what a real car can know:** the LiDAR, its speed and how fast it turns. Staying near a line also needs the car's position, which comes from the simulator until localization exists.
 
+The first driver of phase 3 [follows a wall](../guides/wall_following.md): the left one, the right one, the middle, or the inside of each bend. On ICRA 2025 it gets stuck in a pocket beside a hairpin. With recovery and braking on, it finished 72 of 72 laps there without a contact, at 2 to 4 m/s.
+
 ## Pluggable families
 
 Each family has one interface and a registry. An entry is picked by name in the config, on the command line, or on the page. Adding one means adding one file. Separate packages can register through Python entry points.
@@ -77,7 +79,7 @@ Each family has one interface and a registry. An entry is picked by name in the 
 | Assist: braking | Room along the car's curve, time to collision | Others |
 | Assist: steering | Off the walls, along a line | Others |
 | Assist: recovery | Back out, with four ways to steer | Others |
-| Driver: reactive | Follow-the-gap, disparity extender | Potential field, others |
+| Driver: reactive | Wall following with the whole scan or with two beams, follow-the-gap, disparity extender | Potential field, others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
 | Driver: hybrid | Race line plus reactive avoidance, several race lines | Learned corrections on a classical driver |
@@ -103,7 +105,7 @@ Everything here works from the page while the simulation or car keeps running.
 
 | Switch | What carries over |
 |---|---|
-| Driver | The car keeps its pose and speed. The new driver takes over at its first valid command. If none arrives within the stale-command limit, the car stops |
+| Driver | The car keeps its pose and speed, and the driver the settings that both have. The new one takes over at its first valid command. If none arrives within the stale-command limit, the car stops |
 | Assist method | Mode, strength and priority |
 | Physics model | Pose, speed and steering angle |
 | Localization | The last estimated pose becomes the new starting point |
@@ -126,7 +128,7 @@ A benchmark runs a set of drivers over a set of tracks, physics models and seeds
 | Assists | Share of the time one steps in, false alarms, speed at the wall |
 | Tracking | Distance and speed error from the race line |
 | Position | Localization error against the true pose |
-| Cost | Compute time per step |
+| Cost | Compute time per step, and the delay from a scan to the command based on it |
 
 Drivers can run with and without assists. An assist can hide a driver's mistakes, so a result names the ones that were on.
 
@@ -190,7 +192,8 @@ The guides have all measurements: [braking](../guides/emergency_braking.md#how-w
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| Reactive | Follow-the-gap, then disparity extender | Needs only LiDAR, so it can drive before maps or localization exist | **Potential field:** smoother, harder to tune |
+| Reactive | Wall following, follow-the-gap, then disparity extender | They need only LiDAR, so they can drive before maps or localization exist | **Potential field:** smoother, harder to tune |
+| Following a wall | The nearest part of the wall to a place ahead, from the whole scan | Sees corners, bulges and boxes: 120 of 120 random tracks without a contact, and every square corner | **Two beams and PID:** short, and the way it is usually taught, but blind to corners that turn away from its wall. Built as a second method |
 | Race line | Minimum curvature with SciPy bounded least squares, plus a friction-limited speed profile | No extra dependency | **OSQP or Clarabel:** faster solvers with hard limits. **Minimum time with CasADi:** quicker laps, heavier and slower to plan |
 | Line following | Pure pursuit, then Stanley | Few parameters, well understood | **LQR:** smoother at speed, needs a model. **PD with feedforward:** simple, more tuning |
 | Overtaking | Frenet path sampling | Works with any race line and is easy to inspect | **Switching between planned race lines:** each line is already optimized, but there are only a few. **Shifting the race line with a spline:** cheaper, fewer choices |
@@ -279,7 +282,7 @@ How often each part runs decides how well the car drives, so every rate is a par
 | Driver | 40 Hz | Once per scan |
 | Page | 60 Hz | Smooth to watch. It never slows the car down |
 
-For each module, the page shows its rate, how late its steps start, how long they take, its load, and the steps it missed. Once a driver exists, it also shows the delay from a scan to the command based on it.
+For each module, the page shows its rate, how late its steps start, how long they take, its load, and the steps it missed.
 
 ## Access from other devices
 
@@ -306,7 +309,7 @@ For encryption without a tunnel:
 
 These apply from phase 1.
 
-- **Priority:** gamepad, then keyboard, then autonomy, which writes the `driver` topic.
+- **Priority:** gamepad, then keyboard, then a program from outside (topic `program`), then the driver (topic `driver`).
 - **Stale commands:** anything older than 0.25 s stops the car.
 - **Assists:** they only advise. Stop wins over them, a person can always reverse, and advice older than 0.25 s is left out.
 - **Deadman:** on the real car, autonomy runs only while a button is held.
@@ -323,7 +326,7 @@ A layout file for the gamepad, as planned for the car, would solve it: which axi
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 to 2 are built.
+Each phase ends with something to run and see, plus tests. Phases 0 to 2 are built, and wall following from phase 3.
 
 | # | Phase | Done when |
 |---|---|---|
@@ -359,7 +362,7 @@ Each group of phases ends with a release, so that people can use what is there w
 | Advanced drivers | 9, 10 | MPC, learning-based and hybrid drivers |
 | Real car | 11 | Hardware and calibration |
 
-- **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0.
+- **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0. To have it with the assists but without drivers, stay on 0.2.0.
 - **Numbers** follow the order in which groups are finished: 0.3.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.
 - **Old versions** stay available. They get a fix only when it is worth it to the people who stay on them.
 

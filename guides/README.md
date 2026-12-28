@@ -8,6 +8,7 @@ How the parts of PySSARV work, one at a time: with pictures, experiments to do i
 | [Steering assistance](steering_assist.md) | How does it keep off the walls without bothering a good driver? |
 | [Recovery after a crash](recovery.md) | How does it get out of a corner that it cannot see behind? |
 | [All assists together](all_together.md) | Can they take a driver who never steers around a track? |
+| [Following a wall](wall_following.md) | How does a car drive by itself, without a map? |
 
 They build on each other a little, so this is a good order to read them in.
 
@@ -22,7 +23,7 @@ A car does not go from driven by hand to driving itself in one step. In between,
 | **Looks around and decides** | You | You | A program |
 | **Steers and sets the speed** | You | You | A program |
 | **Steps in when it gets dangerous** | You | You, and the assists | The assists, and you with the Stop button |
-| **In PySSARV** | Keyboard or gamepad | The same, with an assist switched on | [Your own algorithm](../docs/simulator.md#drive-with-your-own-algorithm), with or without assists |
+| **In PySSARV** | Keyboard or gamepad | The same, with an assist switched on | [A driver](../docs/simulator.md#drivers), or [your own algorithm](../docs/simulator.md#drive-with-your-own-algorithm), with or without assists |
 
 The assists do not care who drives. The same emergency brake that saves a person from a wall saves a program with a mistake in it.
 
