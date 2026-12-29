@@ -9,6 +9,8 @@ How the parts of PySSARV work, one at a time: with pictures, experiments to do i
 | [Recovery after a crash](recovery.md) | How does it get out of a corner that it cannot see behind? |
 | [All assists together](all_together.md) | Can they take a driver who never steers around a track? |
 | [Following a wall](wall_following.md) | How does a car drive by itself, without a map? |
+| [Following gaps](following_gaps.md) | How does it find a way past things that stand in it? |
+| [Potential field](potential_field.md) | What if everything it sees pushed it away? |
 
 They build on each other a little, so this is a good order to read them in.
 

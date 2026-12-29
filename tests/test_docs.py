@@ -103,6 +103,16 @@ def test_the_guide_to_wall_following_works_as_written(run_guide):
     assert printed == ["True", "0", "0"]
 
 
+def test_the_guide_to_gaps_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/following_gaps.md")
+    assert printed == ["0", "0", "0"]
+
+
+def test_the_guide_to_the_potential_field_works_as_written(run_guide):
+    _, _, printed = run_guide("guides/potential_field.md")
+    assert printed == ["0", "0"]
+
+
 @pytest.mark.parametrize("page", PAGES, ids=lambda page: str(page.relative_to(REPO)))
 def test_links_and_pictures_lead_somewhere(page):
     text = prose(page)

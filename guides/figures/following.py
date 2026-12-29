@@ -34,7 +34,8 @@ def drive(track: Track, start: Pose, seconds: float, method: str = "follow_wall"
     seen = []
     for _ in range(round(50 * seconds)):
         sim.runtime.advance(0.02)
-        seen.append({"pose": sim.state.pose, "contacts": sim.state.contacts, "view": view_of(sim)})
+        seen.append({"pose": sim.state.pose, "contacts": sim.state.contacts,
+                     "steering": sim.state.steering, "view": view_of(sim)})  # fmt: skip
     return seen
 
 

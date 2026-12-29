@@ -1,0 +1,23 @@
+<svg role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 292"><title>The beam passes the box, but the car would hit it</title>
+<style>text { font: 15px system-ui, sans-serif; }
+.small { font-size: 13px; } .strong { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<rect x="0.5" y="0.5" width="759" height="291" rx="8" fill="#ffffff" stroke="#dddfe2"></rect>
+<svg x="24" y="48" width="350" height="220" viewBox="24 48 350 220"><polygon points="-57.2,267.2 950.8,267.2 950.8,48.8 -57.2,48.8" fill="#ffffff"></polygon>
+<polyline points="-57.2,267.2 950.8,267.2" fill="none" stroke="#4b5057" stroke-width="6" stroke-linejoin="round"></polyline>
+<polyline points="-57.2,48.8 950.8,48.8" fill="none" stroke="#4b5057" stroke-width="6" stroke-linejoin="round"></polyline>
+<polygon points="245.2,267.2 312.4,267.2 312.4,158.0 245.2,158.0" fill="#d6d9dd" stroke="#4b5057" stroke-width="4"></polygon>
+<polyline points="99.9,187.4 593.8,86.9" fill="none" stroke="#dc3c3d" stroke-width="2.5"></polyline>
+<polygon points="264.9,141.0 219.6,150.2 224.7,174.9 269.9,165.7" fill="#f47230" stroke-linejoin="round" opacity="0.5" stroke="#dc3c3d" stroke-width="2"></polygon>
+<polygon points="114.2,174.8 68.0,174.8 68.0,200.0 114.2,200.0" fill="#f47230" stroke-linejoin="round"></polygon></svg>
+<text x="24" y="34" fill="#191919" class="strong">A beam fits</text>
+<text x="129" y="34" fill="#5f6368">and the car hits the corner</text>
+<svg x="386" y="48" width="350" height="220" viewBox="386 48 350 220"><polygon points="304.8,267.2 1312.8,267.2 1312.8,48.8 304.8,48.8" fill="#ffffff"></polygon>
+<polyline points="304.8,267.2 1312.8,267.2" fill="none" stroke="#4b5057" stroke-width="6" stroke-linejoin="round"></polyline>
+<polyline points="304.8,48.8 1312.8,48.8" fill="none" stroke="#4b5057" stroke-width="6" stroke-linejoin="round"></polyline>
+<polygon points="607.2,267.2 674.4,267.2 674.4,158.0 607.2,158.0" fill="#d6d9dd" stroke="#4b5057" stroke-width="4"></polygon>
+<polyline points="461.9,187.4 925.8,-9.5" fill="none" stroke="#257de0" stroke-width="2.5"></polyline>
+<polygon points="623.2,105.3 580.6,123.3 590.5,146.5 633.0,128.5" fill="#f47230" stroke-linejoin="round" opacity="0.5" stroke="#f47230" stroke-width="2"></polygon>
+<polygon points="476.2,174.8 430.0,174.8 430.0,200.0 476.2,200.0" fill="#f47230" stroke-linejoin="round"></polygon></svg>
+<text x="386" y="34" fill="#191919" class="strong">The car fits</text>
+<text x="491" y="34" fill="#5f6368">with the room it needs beside it</text></svg>
