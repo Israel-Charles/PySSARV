@@ -6,8 +6,10 @@ What each version adds. All of them stay available under [releases](https://gith
 
 - **Following a wall:** the car drives by itself along the left or right wall, in the middle, or on the inside of each bend. A second method does it the classic way, with two beams and a PID controller
 - **Switches for its limits:** never past the middle, slower in bends, slower before walls. Each can be off
+- **Following gaps:** `follow_gap` steers into the widest gap, and `disparity_extender` goes where the car can get farthest, with room beside every edge. `follow_gap_blaze` is the gap follower of [blaze_racer](https://github.com/airacer-ucf/blaze_racer) with the same settings
+- **Potential field:** everything near pushes the car away, and the way ahead pulls it on
 - <kbd>G</kbd> switches the driver off and on, and a person at the keyboard or gamepad takes over at any time
-- A guide to wall following
+- Guides to wall following, following gaps, and the potential field
 - **A lap counter** below the wall contacts, and as `sim.state.laps`
 - **Place car** is on the map, so it is there in every view
 - Buttons beside each number change it in about 20 steps from its lowest to its highest value, also on a phone

@@ -68,6 +68,8 @@ The assists of phase 2:
 
 The first driver of phase 3 [follows a wall](../guides/wall_following.md): the left one, the right one, the middle, or the inside of each bend. On ICRA 2025 it gets stuck in a pocket beside a hairpin. With recovery and braking on, it finished 72 of 72 laps there without a contact, at 2 to 4 m/s.
 
+The next ones [follow gaps](../guides/following_gaps.md): follow-the-gap, the disparity extender, and the gap follower of blaze_racer. The last one is a [potential field](../guides/potential_field.md). All of them drove 120 of 120 random tracks without a contact. The disparity extender has the quickest lap, 12.0 s against 13.3 s for follow-the-gap, and is the only one of them that gets around ICRA 2025 reliably, with recovery and braking on.
+
 ## Pluggable families
 
 Each family has one interface and a registry. An entry is picked by name in the config, on the command line, or on the page. Adding one means adding one file. Separate packages can register through Python entry points.
@@ -79,7 +81,7 @@ Each family has one interface and a registry. An entry is picked by name in the 
 | Assist: braking | Room along the car's curve, time to collision | Others |
 | Assist: steering | Off the walls, along a line | Others |
 | Assist: recovery | Back out, with four ways to steer | Others |
-| Driver: reactive | Wall following with the whole scan or with two beams, follow-the-gap, disparity extender | Potential field, others |
+| Driver: reactive | Wall following with the whole scan or with two beams, follow-the-gap, the same as in blaze_racer, disparity extender, potential field | Others |
 | Driver: map-based | Pure pursuit, Stanley | LQR, Frenet overtaking, MPC, MPPI |
 | Driver: learning-based | Runner for a trained policy | Imitation, reinforcement learning |
 | Driver: hybrid | Race line plus reactive avoidance, several race lines | Learned corrections on a classical driver |
@@ -192,7 +194,7 @@ The guides have all measurements: [braking](../guides/emergency_braking.md#how-w
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| Reactive | Wall following, follow-the-gap, then disparity extender | They need only LiDAR, so they can drive before maps or localization exist | **Potential field:** smoother, harder to tune |
+| Reactive | Wall following, follow-the-gap, then disparity extender | They need only LiDAR, so they can drive before maps or localization exist. The disparity extender is the fastest, and gets past boxes | **Potential field:** as smooth as follow-the-gap, but it stops before a box straight ahead. Built as well |
 | Following a wall | The nearest part of the wall to a place ahead, from the whole scan | Sees corners, bulges and boxes: 120 of 120 random tracks without a contact, and every square corner | **Two beams and PID:** short, and the way it is usually taught, but blind to corners that turn away from its wall. Built as a second method |
 | Race line | Minimum curvature with SciPy bounded least squares, plus a friction-limited speed profile | No extra dependency | **OSQP or Clarabel:** faster solvers with hard limits. **Minimum time with CasADi:** quicker laps, heavier and slower to plan |
 | Line following | Pure pursuit, then Stanley | Few parameters, well understood | **LQR:** smoother at speed, needs a model. **PD with feedforward:** simple, more tuning |
@@ -326,7 +328,7 @@ A layout file for the gamepad, as planned for the car, would solve it: which axi
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 to 2 are built, and wall following from phase 3.
+Each phase ends with something to run and see, plus tests. Phases 0 to 3 are built.
 
 | # | Phase | Done when |
 |---|---|---|

@@ -77,7 +77,7 @@ ruff check . && ruff format .
 
 ## Documentation
 
-- [Guides](guides/README.md): how the parts work, with pictures and experiments: [emergency braking](guides/emergency_braking.md), [steering assistance](guides/steering_assist.md), [recovery after a crash](guides/recovery.md), [all of them together](guides/all_together.md), and [following a wall](guides/wall_following.md)
+- [Guides](guides/README.md): how the parts work, with pictures and experiments: [emergency braking](guides/emergency_braking.md), [steering assistance](guides/steering_assist.md), [recovery after a crash](guides/recovery.md), [all of them together](guides/all_together.md), [following a wall](guides/wall_following.md), [following gaps](guides/following_gaps.md), and the [potential field](guides/potential_field.md)
 - [Simulator](docs/simulator.md): the page, drivers, assists, maps, physics models, and access from other devices
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part

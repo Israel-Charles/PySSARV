@@ -62,20 +62,32 @@ Each box is a [module](core.md), and each arrow is a topic.
 
 A driver drives by itself. It is off at first. <kbd>G</kbd> switches it off and on, and the Drive tab has its method and main settings.
 
-| Method | What it does | Sides |
+| Method | What it does | Guide |
 |---|---|---|
-| `follow_wall` | Keeps its distance to a wall, using the whole scan | `left`, `right`, `middle`, `inside` of each bend |
-| `follow_wall_pid` | The same with two beams and a PID controller, the classic way | `left`, `right`, `middle` |
+| `follow_wall` | Keeps its distance to a wall, using the whole scan: `left`, `right`, `middle`, or `inside` of each bend | [Following a wall](../guides/wall_following.md) |
+| `follow_wall_pid` | The same with two beams and a PID controller, the classic way: `left`, `right` or `middle` | |
+| `follow_gap` | Steers into the middle of the widest gap | [Following gaps](../guides/following_gaps.md) |
+| `disparity_extender` | Leaves room for the car beside every edge, and goes where it can then get farthest | |
+| `follow_gap_blaze` | The gap follower of [blaze_racer](https://github.com/airacer-ucf/blaze_racer), with the same settings | |
+| `potential_field` | Everything near pushes the car away, and the way ahead pulls it on | [Potential field](../guides/potential_field.md) |
 
-The [guide to wall following](../guides/wall_following.md) explains both, and [every setting](../guides/wall_following.md#fine-tuning).
+The guides explain every setting, and compare the methods.
 
 - **`mode`** is `off`, `show` or `on`. `show` draws what the driver sees, and leaves the car alone.
 - **Who drives:** the gamepad goes first, then the keyboard, then [your own program](#drive-with-your-own-algorithm), then the driver. Any key or stick that moves the car takes over, and the driver goes on when you let go. The readings show who it is.
-- **Its limits have switches:** `slow_in_bends`, `slow_at_walls`, and for wall followers `never_past_middle`. All are on at first.
+- **Its limits have switches:** `slow_in_bends`, `slow_at_walls`, and for wall followers `never_past_middle`. All are on at first. `follow_gap_blaze` has three fixed speeds instead.
 - **Changing the method** while driving keeps the settings that both have.
-- **The assists** help a driver as they help you. With recovery and braking on, it also gets around ICRA 2025.
+- **The assists** help a driver as they help you. With recovery and braking on, `follow_wall` also gets around ICRA 2025, and so does `disparity_extender` with a `view` of 90.
 - **If a driver fails,** the car stops. The error and a Restart button are under Tune.
-- **On the map,** the wall it follows has a blue edge. A ring marks the place ahead that it steers by, and lines lead from there to the walls. `follow_wall_pid` draws its two beams instead.
+- **On the map,** each one draws what it goes by. A ring marks its aim.
+
+  | Method | Drawing |
+  |---|---|
+  | `follow_wall` | A blue edge on the wall it follows, and lines from the place ahead to the walls |
+  | `follow_wall_pid` | Its two beams |
+  | `follow_gap`, `follow_gap_blaze` | The gap in blue, and the bubble around the nearest hit in red |
+  | `disparity_extender` | The ground that the car can reach in blue, and the edges as red dots |
+  | `potential_field` | Dots at the hits that push. Lines for the pull, the push in red, and both together |
 
 ## Assists
 
