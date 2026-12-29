@@ -11,6 +11,7 @@ from pyssarv.core import Inputs, ModuleParams
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate, load_track
 from pyssarv.messages import Advice, CarState, DriveCommand, ManualInput, Pose
 from pyssarv.sim import PHYSICS, Lidar, Simulation, contact
+from pyssarv.sim.laps import LapCounter, room_beside
 from pyssarv.sim.physics import Motion, fits
 from pyssarv.sim.raycast import cast
 
@@ -69,7 +70,7 @@ def test_rays_are_free_up_to_the_wall_they_hit_on_a_real_map(backend):
 
 
 def state_at(pose):
-    return CarState(pose, 0.0, 0.0, 0.0, 0.0, 0.0, False, 0)
+    return CarState(pose, 0.0, 0.0, 0.0, 0.0, 0.0, False, 0, 0)
 
 
 def test_a_scan_starts_at_the_lidar_and_covers_its_field_of_view(backend):
@@ -108,6 +109,49 @@ def test_noise_repeats_with_the_seed(backend):
     assert (scan(1) == scan(1)).all()
     assert not (scan(1) == scan(2)).all()
     assert np.std(scan(1) - scan(1, noise=0.0)) == pytest.approx(0.05, rel=0.1)
+
+
+# Laps
+
+
+def laps_along(track, places, turned=False):
+    """The count after each of these places, given in laps from the start along the centerline."""
+    line = track.centerline[:, :2]
+    ahead = np.roll(line, -1, axis=0) - np.roll(line, 1, axis=0)
+    headings = np.arctan2(ahead[:, 1], ahead[:, 0]) + (math.pi if turned else 0.0)
+    poses = [Pose(x, y, heading) for (x, y), heading in zip(line, headings, strict=True)]
+    at = round(places[0] * len(poses))
+    counter = LapCounter()
+    counter.begin(track, poses[at], CAR)
+    counts = [counter.count]
+    for place in places[1:]:
+        to = round(place * len(poses))
+        way = 1 if to > at else -1
+        for i in range(at, to, way):
+            counter.move(poses[i % len(poses)], poses[(i + way) % len(poses)], CAR)
+        at = to
+        counts.append(counter.count)
+    return counts
+
+
+@pytest.mark.parametrize("seed", [1, 4, 9])
+@pytest.mark.parametrize("turned", [False, True])
+def test_laps_are_counted_either_way_around(seed, turned):
+    track = generate(TrackOptions(seed=seed))
+    assert laps_along(track, [0, 0.5, 1.1, 1.9, 2.1, 3.1], turned) == [0, 0, 1, 1, 2, 3]
+    assert laps_along(track, [0, -0.5, -1.1, -2.1], turned) == [0, 0, 1, 2]
+
+
+def test_only_full_laps_from_the_line_count():
+    track = generate(TrackOptions(seed=1))
+    assert laps_along(track, [0, 0.1, -0.1, 0.1, -0.1, 0.1]) == [0] * 6  # back and forth
+    assert laps_along(track, [0, 1.1, 0.9, 1.1, 0.9, 1.9, 2.1]) == [0, 1, 1, 1, 1, 1, 2]
+    assert laps_along(track, [0.5, 0.9, 1.1, 1.9, 2.1]) == [0, 0, 0, 0, 1]  # put down elsewhere
+
+
+def test_the_line_reaches_the_wall_on_each_side():
+    left, right = room_beside(room(), Pose(5.0, 4.0, 0.0))
+    assert (left, right) == pytest.approx((16.0, 4.0), abs=1e-3)
 
 
 # Walls
@@ -462,6 +506,20 @@ def test_a_new_track_puts_the_car_at_its_start(sim):
         sim.reset()
         sim.runtime.advance(0.02)
         assert tuple(sim.state.pose) == pytest.approx(track.start)
+
+
+def test_the_state_counts_laps_until_the_car_is_put_down_again(sim):
+    sim.generate_map(TrackOptions(seed=5, length=20.0, bends=0.0))
+    driver, physics = sim.runtime.slots["driver"], sim.runtime.slots["physics"]
+    driver.tune(mode="on", speed=4.0)
+    sim.runtime.advance(7.0)  # a lap takes about 5 s
+    assert sim.state.laps == 1
+    physics.switch(next(name for name in PHYSICS.names() if name != physics.entry))
+    sim.runtime.advance(5.0)
+    assert sim.state.laps == 2
+    sim.reset()
+    sim.runtime.advance(1.0)
+    assert sim.state.laps == 0
 
 
 def test_the_start_can_be_moved_to_the_car_and_is_saved(sim):

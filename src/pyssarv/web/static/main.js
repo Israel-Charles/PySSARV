@@ -154,6 +154,7 @@ function showFrame(frame) {
   $("steering").textContent = fixed(Math.abs(angle), 0);
   $("wheel").style.rotate = `${-angle}deg`;
   $("contacts").textContent = state.contacts;
+  $("laps").textContent = state.laps;
   $("contacts").classList.toggle("touching", state.touching);
 }
 

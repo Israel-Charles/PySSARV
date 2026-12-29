@@ -192,7 +192,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | # | Do this | Look for |
 |---|---|---|
 | 1 | Press **Show** | The car stands still. A ring marks the place ahead, the left wall gets a blue edge, and a line leads to its nearest part. Drive with <kbd>W</kbd> <kbd>A</kbd> <kbd>D</kbd>, and they come along |
-| 2 | Let go, and press <kbd>G</kbd> | The car drives. *Driven by* says *follow wall*. A lap takes about 31 seconds |
+| 2 | Let go, and press <kbd>G</kbd> | The car drives. *Driven by* says *follow wall*. A lap takes about 31 seconds, and *Laps* counts them |
 | 3 | Hold <kbd>D</kbd> for a moment, then let go | You take over at once, and the car slows down. When you let go, it returns to its wall |
 | 4 | Set `side` to `right`, then `middle`, then `inside` | It changes sides without stopping. With `middle` and `inside`, both walls get a blue edge |
 | 5 | Set `speed` to 6 | It is only that fast on straights, and goes down to about 3 m/s in bends |

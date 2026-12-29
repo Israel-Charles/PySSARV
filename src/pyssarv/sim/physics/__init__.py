@@ -23,6 +23,7 @@ from pyssarv.messages import (
     wrap,
 )
 from pyssarv.sim import contact
+from pyssarv.sim.laps import LapCounter
 
 _SUBSTEP_S = 0.005
 _MOVE_AT_WALLS_M = 0.02  # at a time, so that a car that stops at a wall is close to it
@@ -38,6 +39,7 @@ _KEPT = (
     "_placement",
     "_contacts",
     "_touched_at",
+    "_laps",
 )
 
 
@@ -95,6 +97,7 @@ class Physics(Module):
         self._placement: Pose | None = None
         self._contacts = 0
         self._touched_at = -math.inf
+        self._laps = LapCounter()
 
     def move(
         self, motion: Motion, steering: float, acceleration: float, car: CarSpecs, dt: float
@@ -120,9 +123,9 @@ class Physics(Module):
         car = inputs["car_specs"] or CarSpecs()
         if track is not self._track:
             self._track = track
-            self._stand_at(track.start)
+            self._stand_at(track.start, track, car)
         elif inputs["placement"] is not self._placement:
-            self._stand_at(inputs["placement"])
+            self._stand_at(inputs["placement"], track, car)
         self._placement = inputs["placement"]
 
         command = inputs["command"]
@@ -130,14 +133,17 @@ class Physics(Module):
             command = DriveCommand(0.0, self._steering)
         elapsed = 0.0 if self._last is None else min(now - self._last, _LONGEST_STEP_S)
         self._last = now
+        before = Pose(*self._motion[:3])
         touching = self._advance(command, car, track, elapsed)
         if touching:
             if now - self._touched_at > _SAME_CONTACT_S:
                 self._contacts += 1
             self._touched_at = now
         motion = self._motion
+        pose = Pose(*motion[:3])
+        self._laps.move(before, pose, car)
         state = CarState(
-            pose=Pose(motion.x, motion.y, motion.heading),
+            pose=pose,
             speed=motion.forward,
             side_speed=motion.side,
             yaw_rate=motion.yaw_rate,
@@ -145,19 +151,21 @@ class Physics(Module):
             acceleration=self._acceleration,
             touching=touching,
             contacts=self._contacts,
+            laps=self._laps.count,
         )
         return {
             "true_state": state,
             "odometry": Odometry(motion.forward, motion.yaw_rate),
-            "pose": state.pose,
+            "pose": pose,
             "draw_car": _draw(state, car),
         }
 
-    def _stand_at(self, pose: Pose) -> None:
+    def _stand_at(self, pose: Pose, track: Track, car: CarSpecs) -> None:
         self._motion = Motion(*pose, 0.0, 0.0, 0.0)
         self._steering = self._acceleration = 0.0
         self._contacts = 0
         self._touched_at = -math.inf
+        self._laps.begin(track, pose, car)
 
     def _advance(self, command: DriveCommand, car: CarSpecs, track: Track, elapsed: float) -> bool:
         """Move through `elapsed` seconds in small steps. Returns whether a wall was touched."""

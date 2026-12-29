@@ -91,6 +91,7 @@ class CarState:
     acceleration: float
     touching: bool  # a wall
     contacts: int
+    laps: int  # full ones, since the car was put down
 
 
 @dataclass(frozen=True)

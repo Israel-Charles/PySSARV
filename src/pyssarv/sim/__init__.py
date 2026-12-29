@@ -18,13 +18,11 @@ from pyssarv.core import ConfigStore, Runtime
 from pyssarv.driver import DRIVER
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
 from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
+from pyssarv.sim.laps import room_beside
 from pyssarv.sim.lidar import Lidar
 from pyssarv.sim.physics import PHYSICS, fits
-from pyssarv.sim.raycast import cast
 
 __all__ = ["PHYSICS", "Lidar", "Simulation"]
-
-_LONGEST_START_LINE_M = 20.0
 
 
 class Simulation:
@@ -111,8 +109,7 @@ class Simulation:
             if self.state is None:
                 raise MapError("the car is not on the map yet")
             pose = self.state.pose
-            sides = np.array([np.pi / 2, -np.pi / 2])
-            left, right = cast(self._track, pose, pose.heading + sides, _LONGEST_START_LINE_M)
+            left, right = room_beside(self._track, pose)
             ends = pose.to_map(np.array([[0.0, left], [0.0, -right]]))
             line = tuple(tuple(map(float, end)) for end in ends)
             if self.maps and self._track.name in self.maps.names():
