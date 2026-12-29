@@ -2,6 +2,9 @@
 
 import { explain } from "./tips.js";
 
+const PRESSES = 18; // at least, from the lowest value to the highest
+const HOLD_MS = 400, REPEAT_MS = 80; // a button that is held goes on
+
 export class ParamControls {
   #rows = new Map();
 
@@ -61,10 +64,30 @@ function number(info) {
   const whole = info.kind === "int";
   const read = () => (typed.value === "" || !typed.checkValidity() ? null : tidy(typed.valueAsNumber));
   const tidy = (value) => (whole ? Math.round(value) : Number(value.toPrecision(6)));
-  const parts = [typed];
-  let slider = null;
-  // Rates and seeds span too much for a slider to be of use.
-  if (info.min !== null && info.max !== null && info.name !== "rate_hz" && info.max - info.min < 5000) {
+  // Rates and seeds span too much for a slider to be of use, or for large steps.
+  const spans = info.min !== null && info.max !== null && info.name !== "rate_hz" && info.max - info.min < 5000;
+  const step = spans ? stepOf(info.max - info.min, whole) : 1;
+  let slider = null, changed = () => {};
+  const press = (way) => {
+    const from = read();
+    if (from === null) return;
+    const to = tidy(Math.min(info.max ?? Infinity, Math.max(info.min ?? -Infinity, from + way * step)));
+    if (to === from) return;
+    typed.value = to;
+    if (slider) slider.value = to;
+    changed();
+  };
+  typed.addEventListener("keydown", (event) => {
+    const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+    if (!way) return;
+    event.preventDefault();
+    press(way);
+  });
+  typed.addEventListener("wheel", () => typed.blur()); // it scrolls the panel instead
+  const box = Object.assign(document.createElement("span"), { className: "stepper" });
+  box.append(stepButton("\u2212", () => press(-1)), typed, stepButton("+", () => press(1)));
+  const parts = [box];
+  if (spans) {
     slider = Object.assign(document.createElement("input"), { type: "range", min: info.min, max: info.max });
     slider.step = info.step ?? (whole ? 1 : (info.max - info.min) / 200);
     slider.tabIndex = -1;
@@ -77,7 +100,8 @@ function number(info) {
       typed.value = tidy(value);
       if (slider) slider.value = value;
     },
-    listen: (changed) => {
+    listen: (call) => {
+      changed = call;
       typed.addEventListener("change", () => {
         if (slider) slider.value = typed.value;
         changed();
@@ -89,6 +113,40 @@ function number(info) {
       });
     },
   };
+}
+
+// The largest round step that is small enough: 1, 2 or 5, and some zeros.
+function stepOf(span, whole) {
+  const largest = (span / PRESSES) * (1 + 1e-9), power = 10 ** Math.floor(Math.log10(largest));
+  const step = [5, 2, 1].find((digit) => digit * power <= largest) * power;
+  return whole ? Math.max(1, step) : step;
+}
+
+// For a pointer. The arrow keys do the same in the field.
+function stepButton(textContent, press) {
+  const button = Object.assign(document.createElement("button"), { type: "button", textContent, tabIndex: -1 });
+  button.setAttribute("aria-hidden", "true");
+  let timer = 0, repeated = false;
+  const stop = () => clearTimeout(timer);
+  const repeat = () => {
+    if (button.matches(":disabled") || !button.isConnected) return;
+    repeated = true;
+    press();
+    timer = setTimeout(repeat, REPEAT_MS);
+  };
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    stop();
+    repeated = false;
+    timer = setTimeout(repeat, HOLD_MS);
+  });
+  for (const end of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(end, stop);
+  button.addEventListener("mousedown", (event) => event.preventDefault()); // so that the keys still drive
+  button.addEventListener("click", () => {
+    if (!repeated) press();
+    repeated = false;
+  });
+  return button;
 }
 
 function checkbox() {

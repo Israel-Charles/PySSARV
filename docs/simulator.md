@@ -52,6 +52,7 @@ Each box is a [module](core.md), and each arrow is a topic.
 
 - Point at a column heading, a parameter name or a button to see what it means.
 - **Laps** counts full laps, from the start line back to it, in either direction. Going back and forth over the line counts nothing, and a car placed elsewhere starts its first lap at the line. Placing the car or going back to the start sets it to 0, as it does with the wall contacts.
+- **− and +** beside a number take it from its lowest to its highest value in about 20 steps, or more if that makes them round. Hold one to go on. The arrow keys do the same in the field, the slider goes in finer steps, and any value in between can be typed. Rates and seeds change by 1.
 - **Stop** brakes the car and holds it until you press Release. Holding it still is a good time to change settings.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.

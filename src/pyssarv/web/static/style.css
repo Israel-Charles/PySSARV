@@ -219,10 +219,19 @@ nav button[aria-selected="true"] { color: var(--text); border-bottom-color: var(
 .keys dt { width: 105px; }
 .keys dd { color: var(--quiet); }
 kbd { font: inherit; font-size: 0.85rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; background: var(--raised); }
-.param { display: grid; grid-template-columns: minmax(0, 1fr) 84px 72px; align-items: center; gap: 8px; padding: 2px 0; }
+.param { display: grid; grid-template-columns: minmax(0, 1fr) 70px 90px; align-items: center; gap: 8px; padding: 2px 0; }
 .param label { overflow-wrap: anywhere; line-height: 1.2; }
 .param input[type="range"] { width: 100%; margin: 0; }
-.param input[type="number"], .param > select, .param input:not([type]) { width: 100%; padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.param > select, .param input:not([type]) { width: 100%; padding: 2px 6px; font-variant-numeric: tabular-nums; }
+.stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; background: var(--raised); border: 1px solid var(--line); border-radius: 5px; }
+.stepper button { width: 20px; padding: 0; background: none; border: 0; color: var(--quiet); user-select: none; touch-action: manipulation; }
+.stepper button:hover:enabled { color: var(--text); }
+.stepper input[type="number"] { width: 100%; padding: 2px 0; background: none; border: 0; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+@media (pointer: coarse) { /* room for a finger */
+  .param { grid-template-columns: minmax(0, 1fr) 64px 116px; }
+  .stepper button { width: 32px; }
+}
 .param > :nth-child(2):last-child { grid-column: 3; }
 .param > select:last-child:nth-child(2), .param > input:not([type]):last-child:nth-child(2) { grid-column: 2 / 4; }
 .param > input[type="checkbox"] { justify-self: end; }

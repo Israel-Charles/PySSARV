@@ -9,6 +9,7 @@ What each version adds. All of them stay available under [releases](https://gith
 - A guide to wall following
 - **A lap counter** below the wall contacts, and as `sim.state.laps`
 - **Place car** is on the map, so it is there in every view
+- Buttons beside each number change it in about 20 steps from its lowest to its highest value, also on a phone
 - Drivers are a family of their own, so a file with one class adds another
 - `Simulation.command` now writes to the topic `program`, which goes before `driver`
 
