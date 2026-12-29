@@ -170,7 +170,7 @@ A big error would mean a lot of steering, and the car would drive in circles in 
 
 *Room* is measured from the side of the car. A positive error means steering to the left.
 
-If the wanted distance does not fit, because the track is too narrow, the car stays in the middle.
+If the wanted distance does not fit, because the track is too narrow, the car stays in the middle. The switch `never_past_middle` turns that off. Then it keeps the distance, even if that leads across the middle and into the other wall.
 
 `inside` needs to know where the next bend goes. The opening of step 4 tells it: if the way through is on the left, so is the bend. The farther to the side it is, the closer the car gets to that wall.
 
@@ -178,12 +178,14 @@ If the wanted distance does not fit, because the track is too narrow, the car st
 
 It drives at the speed you set, unless one of these is lower:
 
-| Limit | Formula | Example |
-|---|---|---|
-| **The bend.** [The tires must hold the car](steering_assist.md#step-1-where-a-steering-angle-leads) on a circle of radius $R$ | $v = \sqrt{6 \cdot R}$ | Wheels at 10°: $R$ = 1.9 m, 3.4 m/s |
-| **The wall ahead.** It must be able to stop 0.4 m before it | $v = \sqrt{2 \cdot 4 \cdot (d - 0.4)}$ | 2 m of room: 3.6 m/s |
+| Limit | Formula | Example | Its switch |
+|---|---|---|---|
+| **The bend.** [The tires must hold the car](steering_assist.md#step-1-where-a-steering-angle-leads) on a circle of radius $R$ | $v = \sqrt{6 \cdot R}$ | Wheels at 10°: $R$ = 1.9 m, 3.4 m/s | `slow_in_bends` |
+| **The wall ahead.** It must be able to stop 0.4 m before it | $v = \sqrt{2 \cdot 4 \cdot (d - 0.4)}$ | 2 m of room: 3.6 m/s | `slow_at_walls` |
 
 The second one never goes below 0.3 m/s. A driver who stands still has given up, but one who creeps shows that it still wants to go on. This is how [recovery](recovery.md) knows that it has to help.
+
+Both limits are on at first. With both off, the car drives at the speed you set, whatever comes.
 
 ## Try it
 
@@ -204,16 +206,18 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 
 ## Fine-tuning
 
-The first three settings are on the **Drive** tab, and all of them are under **Tune**, `driver`.
+The main settings and the switches are on the **Drive** tab, and all of them are under **Tune**, `driver`.
 
 | Setting | The question | At first |
 |---|---|---|
 | [`side`](#side-which-way-around) | Which way around? | left |
 | [`speed`](#speed-how-fast-at-most) | How fast at most? | 2 m/s |
 | [`distance`](#distance-how-close-to-the-wall) | How close to the wall? | 0.5 m |
+| [`never_past_middle`](#never_past_middle-may-it-cross-the-middle) | May it cross the middle? | On, so no |
 | [`look_ahead`](#look_ahead-how-far-to-look) | How far to look? | 0.35 s |
 | [`kp`](#kp-how-hard-to-steer) | How hard to steer? | 1 rad/m |
 | [`cornering`](#cornering-how-well-do-the-tires-hold) | How well do the tires hold? | 6 m/s² |
+| [`slow_in_bends`, `slow_at_walls`](#slow_in_bends-and-slow_at_walls-what-does-it-slow-down-for) | What does it slow down for? | Both on |
 | [`beams`, `ki`, `kd`](#beams-ki-and-kd-only-in-follow_wall_pid) | Only in `follow_wall_pid` | 50°, 0, 0 |
 
 The tables below come from 8 generated tracks, half of them 1.2 m wide and half 2 m, for 16 s each. Unless they say otherwise, the car follows the left wall, and `speed` is 4 m/s. **Clean** counts the tracks without a contact. **Average** is the speed it really drives. **Restless** is how far the wheels turn back and forth in one second.
@@ -248,7 +252,18 @@ Above 6 m/s, little changes on these tracks. The next bend is always too close.
 | Average | 3.2 m/s | 3.8 m/s | 3.8 m/s |
 
 - **Too low:** nothing is left for mistakes. The faster the car, the bigger they are.
-- **Too high:** it does no harm. The car never goes past the middle.
+- **Too high:** it does no harm, as long as `never_past_middle` is on.
+
+### `never_past_middle`: may it cross the middle?
+
+| At 6 m/s | 0.5 m | 0.8 m | 1.2 m |
+|---|---|---|---|
+| Clean, **on** | 8 of 8 | 8 of 8 | 8 of 8 |
+| Clean, off | 8 of 8 | 4 of 8 | 4 of 8 |
+
+The four that fail are the narrow tracks. They are 1.2 m wide, and the car 0.3 m. So 0.9 m of room is left, and at 0.8 m from one wall, it scrapes along the other.
+
+Switch it off to drive on the far side of a wide track, such as 1.2 m from the left wall where there are 2 m.
 
 ### `look_ahead`: how far to look?
 
@@ -280,6 +295,19 @@ Above 6 m/s, little changes on these tracks. The next bend is always too close.
 
 With a `grip` of 0.9, this floor holds 8.8 m/s² at most. On a slippery one, set it to about 7 times the `grip`, or the car slides out of the bend.
 
+### `slow_in_bends` and `slow_at_walls`: what does it slow down for?
+
+| At 6 m/s | **Both on** | Only for walls | Only in bends | Both off |
+|---|---|---|---|---|
+| Clean | 8 of 8 | 8 of 8 | 8 of 8 | 0 of 8 |
+| Average | 4.3 m/s | 4.4 m/s | 4.6 m/s | 5.2 m/s |
+
+- **One of them is enough here.** Before a bend there is a wall ahead, so either limit slows the car down.
+- **With both off,** it is too fast for the bends and hits a wall on every track. At 4 m/s, it still gets around all 8.
+- **They stand in for each other only in part.** At 4 m/s in a dead end, the car hits the wall at 0.7 m/s. With `slow_at_walls` off, it is 2.3 m/s.
+
+The [braking assist](emergency_braking.md) can do their work: with both switches off and the assist on, the car got around all 8 tracks at 6 m/s without a contact.
+
 ### `beams`, `ki` and `kd`: only in `follow_wall_pid`
 
 | `beams` | 30° | **50°** | 70° |
@@ -306,7 +334,9 @@ Close together, small errors of the LiDAR become big errors of the angle. Far ap
 | It runs wide in bends | Raise `kp`, or lower `speed` |
 | It cuts corners and touches the inner wall | Lower `look_ahead`, or raise `distance` |
 | It scrapes along the wall | Raise `distance` |
-| It slides | Lower `cornering` |
+| It slides | Lower `cornering`, and check that `slow_in_bends` is on |
+| It drives into walls ahead at full speed | Switch `slow_at_walls` on |
+| It scrapes along the wall that it does not follow | Switch `never_past_middle` on, or lower `distance` |
 | The wheels shake | Set `kd` to 0 |
 | It turns into a side road | Follow the other side, or the middle |
 | It stops at a wall | Switch [recovery](recovery.md) on |

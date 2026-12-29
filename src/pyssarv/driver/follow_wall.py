@@ -7,9 +7,8 @@ from typing import Any, Literal, NamedTuple
 
 import numpy as np
 
-from pyssarv.car_specs import CarSpecs
 from pyssarv.core import param
-from pyssarv.driver import DRIVER, Driver, View
+from pyssarv.driver import DRIVER, CarefulDriver, View, straight_ahead
 from pyssarv.messages import STALE_S, Drawing, DriveCommand, Shape
 
 _NEAREST_M = 0.6  # it looks at least this far ahead, also when slow
@@ -21,9 +20,6 @@ _BESIDE = math.radians(20)  # from straight ahead, where the left and the right 
 _BEND = math.radians(30)  # with the opening this far to one side, it is all the way inside
 _BULGE_M = 0.03  # more than the noise of the LiDAR
 _CROSSING_S = 0.3  # to change from one side of the track to the other
-_BRAKING = 4.0  # m/s^2
-_STOPS_M = 0.4  # from the LiDAR to a wall ahead
-_CREEP = 0.3  # m/s, so that recovery knows that it still wants to go on
 
 
 class Room(NamedTuple):
@@ -34,21 +30,26 @@ class Room(NamedTuple):
 
 
 @DRIVER.register("follow_wall")
-class FollowWall(Driver):
+class FollowWall(CarefulDriver):
     """Follows the left or right wall, the middle, or the inside of each bend.
 
     In a scan, the two walls of a track meet at the opening that the track leads through. The
     car looks at a place ahead, and steers so that it will have the right room to its wall there.
     """
 
-    class Params(Driver.Params):
+    class Params(CarefulDriver.Params):
         side: Literal["left", "right", "middle", "inside"] = param(
             "left", shared=True,
             help="Which wall it follows. Inside is the wall on the inside of the next bend.",
         )  # fmt: skip
         distance: float = param(
             0.5, min=0.0, max=3.0, step=0.05, unit="m", shared=True,
-            help="Room between the car's side and that wall. It never goes past the middle.",
+            help="Room between the car's side and that wall.",
+        )  # fmt: skip
+        never_past_middle: bool = param(
+            True, shared=True,
+            help="Where the track is too narrow for that distance, it stays in the middle. Off "
+            "keeps the distance, even if that takes it into the other wall.",
         )  # fmt: skip
         look_ahead: float = param(
             0.35, min=0.0, max=2.0, step=0.05, unit="s", shared=True,
@@ -57,10 +58,6 @@ class FollowWall(Driver):
         kp: float = param(
             1.0, min=0.0, max=5.0, step=0.1, unit="rad/m", shared=True,
             help="How far it turns the wheels for each meter that it is off.",
-        )  # fmt: skip
-        cornering: float = param(
-            6.0, min=1.0, max=20.0, step=0.5, unit="m/s^2", shared=True,
-            help="How hard it may corner. It slows down for bends that need more.",
         )  # fmt: skip
 
     def __init__(self, params: Any = None) -> None:
@@ -74,7 +71,7 @@ class FollowWall(Driver):
             elapsed = 0.0
             self.forget()
         self._last = now.now
-        free = _straight_ahead(now)
+        free = straight_ahead(now)
         reach = max(_NEAREST_M, now.motion.speed * self.params.look_ahead)
         reach = max(0.05, min(reach, free - 0.05))
         left, right, opening, shapes = self.look(now, reach)
@@ -82,7 +79,7 @@ class FollowWall(Driver):
         most = now.car.max_steering
         angle = max(-most, min(most, self.steer(off, elapsed)))
         place = np.array([[now.car.lidar_forward + reach, 0.0]])
-        return DriveCommand(self._speed(angle, free, now.car), angle), Drawing(
+        return DriveCommand(self.speed(angle, now), angle), Drawing(
             (*shapes, Shape("mark", place, "start", 14.0)), from_car=True
         )
 
@@ -121,7 +118,9 @@ class FollowWall(Driver):
     def _off(self, left: Room, right: Room, opening: float, reach: float, elapsed: float) -> float:
         """How far right of its place the car will be."""
         side, middle = self.params.side, (left.now + right.now) / 2
-        wanted = min(self.params.distance, middle)
+        wanted = self.params.distance
+        if self.params.never_past_middle:
+            wanted = min(wanted, middle)
         if side == "left":
             off, change = left.now - wanted, left.ahead - left.now
         elif side == "right":
@@ -136,19 +135,6 @@ class FollowWall(Driver):
         # Far from its wall, it heads there at an angle. Otherwise it would go around in circles.
         most = reach * math.sin(_STEEPEST)
         return max(-most, min(most, off)) + change
-
-    def _speed(self, angle: float, free: float, car: CarSpecs) -> float:
-        curve = abs(math.tan(angle)) / car.wheelbase
-        in_bend = math.sqrt(self.params.cornering / max(curve, 1e-6))
-        to_stop = math.sqrt(2 * _BRAKING * max(free - _STOPS_M, 0.0))
-        return min(self.params.speed, in_bend, max(to_stop, _CREEP))
-
-
-def _straight_ahead(now: View) -> float:
-    """How far from the LiDAR the first thing is that the car would hit going straight."""
-    x, y = now.points.T
-    in_the_way = (np.abs(y) < now.car.width / 2) & (x > now.car.lidar_forward)
-    return float(x[in_the_way].min(initial=np.inf)) - now.car.lidar_forward
 
 
 def _first_of_left_wall(points: np.ndarray, side: str) -> int:

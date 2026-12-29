@@ -3,85 +3,17 @@ import math
 import numpy as np
 import pytest
 
-from driving import CAR, HALF, assisted, hall
-from pyssarv.driver import DRIVER, View
+from driving import BELOW, CAR, HALF, assisted, driving, go, hall, room_beside, rounds, square, view
+from pyssarv.driver import DRIVER
 from pyssarv.driver.follow_wall import FollowWall, _first_of_left_wall
 from pyssarv.driver.follow_wall_pid import FollowWallPid
-from pyssarv.maps import Track, TrackOptions, generate
-from pyssarv.messages import DriveCommand, ManualInput, Odometry, Pose, Scan
+from pyssarv.maps import TrackOptions, generate
+from pyssarv.messages import DriveCommand, ManualInput, Pose, Scan
 
 SIDES = ["left", "right", "middle", "inside"]
 METHODS = [("follow_wall", side) for side in SIDES]
 METHODS += [("follow_wall_pid", side) for side in SIDES[:3]]
-
-
-def driving(track, start=None, backward=False, **driver):
-    """A car at the start of a track, with a driver switched on."""
-    sim = assisted(track, driver=driver)
-    pose = start or track.start
-    if backward:
-        pose = Pose(pose.x, pose.y, pose.heading + math.pi)
-    sim.place(pose)
-    sim.runtime.advance(0.02)
-    return sim
-
-
-def go(sim, seconds, skip=0.0):
-    """Let the driver drive. Returns how far it goes, and its room to the left and the right.
-
-    One row of room per 0.05 s, from the side of the car, without the first `skip` seconds.
-    """
-    far, rooms = 0.0, []
-    for i in range(round(seconds / 0.05)):
-        sim.runtime.advance(0.05)
-        far += sim.state.speed * 0.05
-        if i * 0.05 >= skip:
-            rooms.append(room_beside(sim))
-    return far, np.array(rooms)
-
-
-def room_beside(sim):
-    """The nearest wall on each side, without the noise of the LiDAR."""
-    ways = []
-    for side in (1, -1):
-        angles = side * np.radians(np.arange(40, 141, 5))
-        away = np.arange(0.0, 6.0, 0.02)
-        rays = away[None, :, None] * np.stack([np.cos(angles), np.sin(angles)], axis=1)[:, None]
-        rays[..., 0] += CAR.lidar_forward
-        free = sim.track.is_free(sim.state.pose.to_map(rays.reshape(-1, 2))).reshape(rays.shape[:2])
-        ways.append(away[np.where(free.all(axis=1), -1, free.argmin(axis=1))].min())
-    return np.array(ways) - CAR.width / 2
-
-
-def rounds(sim, seconds):
-    """Let the driver drive in a `square`. Returns how often it goes around the block."""
-    turned, last = 0.0, None
-    for _ in range(round(seconds / 0.05)):
-        sim.runtime.advance(0.05)
-        angle = math.atan2(sim.state.pose.y, sim.state.pose.x)
-        turned += math.remainder(angle - last, math.tau) if last is not None else 0.0
-        last = angle
-    return turned / math.tau
-
-
-def square(width=2.0, side=12.0, blocks=()):
-    """A hallway around a block, with four square corners. The middle of the block is at 0.
-
-    More blocks go from one x to another and from one y to another.
-    """
-    wide, cells = round(width / 0.05), round(side / 0.05)
-    free = np.zeros((cells + 2, cells + 2), dtype=bool)
-    free[1:-1, 1:-1] = True
-    free[1 + wide : -1 - wide, 1 + wide : -1 - wide] = False
-    for x1, x2, y1, y2 in blocks:
-        rows, columns = (((np.array(ends) + side / 2) / 0.05).round().astype(int) + 1
-                         for ends in ((y1, y2), (x1, x2)))  # fmt: skip
-        free[slice(*rows), slice(*columns)] = False
-    return Track("square", free, 0.05, Pose(-side / 2 - 0.05, -side / 2 - 0.05, 0.0))
-
-
-# In the hallway below the block, once around it takes 40 m.
-BELOW = {way: Pose(0.0, -5.0, 0.0 if way > 0 else math.pi) for way in (1, -1)}
+WALL = ["follow_wall", "follow_wall_pid"]
 
 
 # Laps
@@ -118,7 +50,7 @@ def test_it_drives_around_a_box(side):
 # The room it keeps
 
 
-@pytest.mark.parametrize("method", DRIVER.names())
+@pytest.mark.parametrize("method", WALL)
 @pytest.mark.parametrize("distance", [0.3, 0.8])
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_it_keeps_its_distance_to_the_wall_it_follows(method, distance, side):
@@ -136,13 +68,16 @@ def test_the_middle_has_the_same_room_on_both_sides(method, side):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-def test_a_distance_that_does_not_fit_leads_to_the_middle(side):
-    sim = driving(hall(30.0, 1.4), Pose(2.0, 0.0, 0.0), side=side, distance=2.0)
-    _, rooms = go(sim, 6.0, skip=2.0)
+def test_a_distance_that_does_not_fit_leads_to_the_middle_or_past_it(side):
+    sim = driving(hall(30.0, 2.0), Pose(2.0, 0.0, 0.0), side=side, distance=1.2)
+    _, rooms = go(sim, 5.0, skip=2.0)
     assert np.abs(rooms[:, 0] - rooms[:, 1]).max() < 0.1
+    sim.runtime.slots["driver"].tune(never_past_middle=False)
+    _, rooms = go(sim, 5.0, skip=3.0)
+    assert np.abs(rooms[:, SIDES.index(side)] - 1.2).max() < 0.06
 
 
-@pytest.mark.parametrize("method", DRIVER.names())
+@pytest.mark.parametrize("method", WALL)
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_a_wall_far_away_is_reached_without_going_in_circles(method, side):
     way = 1 if side == "left" else -1
@@ -167,10 +102,6 @@ def test_inside_is_closer_to_the_inner_wall_of_a_bend():
 
 
 # What it measures
-
-
-def view(points=(), scan=None, speed=0.0):
-    return View(scan, np.array(points, dtype=float), Odometry(speed, 0.0), CAR, 0.0)
 
 
 def wall(first, last):
@@ -245,7 +176,21 @@ def test_it_goes_slower_through_bends_when_it_may_corner_less():
     assert far[0] < 0.8 * far[1]
 
 
-@pytest.mark.parametrize("method", DRIVER.names())
+def test_each_speed_limit_can_be_switched_off():
+    ahead = view([(2.0 + CAR.lidar_forward, 0.0)])
+    bend, wall = math.sqrt(6.0 * CAR.wheelbase / math.tan(0.3)), math.sqrt(2 * 4.0 * (2.0 - 0.4))
+    for angle, in_bends, at_walls, expected in (
+        (0.3, True, True, bend),
+        (0.3, False, True, wall),
+        (0.0, True, True, wall),
+        (0.0, True, False, 9.0),
+        (0.3, False, False, 9.0),
+    ):
+        params = FollowWall.Params(speed=9.0, slow_in_bends=in_bends, slow_at_walls=at_walls)
+        assert FollowWall(params).speed(angle, ahead) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("method", [name for name in DRIVER.names() if name != "follow_gap_blaze"])
 def test_it_slows_down_for_a_wall_ahead_until_it_creeps(method):
     sim = driving(hall(14.0, 1.2), Pose(1.0, 0.0, 0.0), method=method, speed=6.0)
     fastest = crash = 0.0

@@ -5,7 +5,7 @@ import { ParamControls } from "./params.js";
 import { explain } from "./tips.js";
 
 const SLOT = "driver";
-const MAIN = ["side", "speed", "distance"]; // those a method has. The rest is under Tune
+const MAIN = ["side", "distance", "never_past_middle", "speed", "slow_in_bends", "slow_at_walls"]; // those a method has. The rest is under Tune
 const MODES = {
   off: "Does nothing",
   show: "Draws what it sees, but leaves the car alone",

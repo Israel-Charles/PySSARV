@@ -71,6 +71,7 @@ The [guide to wall following](../guides/wall_following.md) explains both, and [e
 
 - **`mode`** is `off`, `show` or `on`. `show` draws what the driver sees, and leaves the car alone.
 - **Who drives:** the gamepad goes first, then the keyboard, then [your own program](#drive-with-your-own-algorithm), then the driver. Any key or stick that moves the car takes over, and the driver goes on when you let go. The readings show who it is.
+- **Its limits have switches:** `slow_in_bends`, `slow_at_walls`, and for wall followers `never_past_middle`. All are on at first.
 - **Changing the method** while driving keeps the settings that both have.
 - **The assists** help a driver as they help you. With recovery and braking on, it also gets around ICRA 2025.
 - **If a driver fails,** the car stops. The error and a Restart button are under Tune.
