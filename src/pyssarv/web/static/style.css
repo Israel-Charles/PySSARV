@@ -248,9 +248,9 @@ dialog input { width: 100%; }
   aside { border-left: 0; border-top: 1px solid var(--line); }
   #readout { width: 165px; }
   #view-tools { bottom: auto; top: 12px; max-width: calc(100% - 24px); }
-  #hint { top: 96px; }
+  #hint { top: 132px; }
   aside { width: auto; }
-  #mini { top: 92px; }
+  #mini { top: 128px; }
   .clean #mini { top: 12px; }
   .clean main { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }
 }

@@ -8,6 +8,7 @@ What each version adds. All of them stay available under [releases](https://gith
 - <kbd>G</kbd> switches the driver off and on, and a person at the keyboard or gamepad takes over at any time
 - A guide to wall following
 - **A lap counter** below the wall contacts, and as `sim.state.laps`
+- **Place car** is on the map, so it is there in every view
 - Drivers are a family of their own, so a file with one class adds another
 - `Simulation.command` now writes to the topic `program`, which goes before `driver`
 

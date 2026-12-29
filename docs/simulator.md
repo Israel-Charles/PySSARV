@@ -43,10 +43,10 @@ Each box is a [module](core.md), and each arrow is a topic.
 | Part | What it does |
 |---|---|
 | Top bar | Freeze time or change its speed, see who is in control, stop the car, and choose [what to show](#views) |
-| Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn |
+| Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn. **Place car** puts the car where you press, facing where you drag |
 | Timing | How often each module runs, and how well it keeps up |
 | Drive | [The driver](#drivers), [assists](#assists), keys, gamepad, and the pages that are open |
-| Map tab | Load or generate a track, place the car, move the start, show or hide layers |
+| Map tab | Load or generate a track, go back to the start or move it, show or hide layers |
 | Tune | Every parameter of every module, the physics model, and the method of the driver and the assists. Changes apply at once |
 | Topics | What the modules send each other, and how often |
 
