@@ -11,11 +11,11 @@
 </head>
 <body>
   <header>
-    <h1><span id="car-name">PySSARV</span> <span class="tag">simulation</span></h1>
+    <h1><span id="car-name">PySSARV</span> <span class="tag" id="kind">simulation</span></h1>
     <p id="link-state" role="status">Connecting</p>
     <div class="group" role="group" aria-label="Time">
-      <button id="pause" class="needs-control" data-tip="Freeze or resume time (P)">Pause</button>
-      <label>Speed
+      <button id="pause" class="needs-control not-real" data-tip="Freeze or resume time (P)">Pause</button>
+      <label class="not-real">Speed
         <select id="speed" class="needs-control" data-tip="How fast simulated time passes">
           <option value="0.1">0.1x</option>
           <option value="0.25">0.25x</option>
@@ -53,11 +53,15 @@
     <dl id="readout">
       <div class="assists"><dt>Assists</dt><dd><span id="assisting">off</span></dd></div>
       <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
+      <div class="real"><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
+      <div class="real"><dt>Real wheels</dt><dd><span id="wheel-speed"></span></dd></div>
       <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
       <div><dt>Side slip</dt><dd><span id="slip">0.0</span> m/s</dd></div>
       <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
       <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
       <div><dt>Laps</dt><dd id="laps">0</dd></div>
+      <div class="real"><dt>Motor</dt><dd><span id="current"></span></dd></div>
+      <div class="real"><dt>Battery</dt><dd><span id="battery"></span></dd></div>
     </dl>
     <div id="view-tools" role="group" aria-label="Car and view">
       <button id="place" class="needs-control" aria-pressed="false" data-tip="Press where the car goes, and drag to where it faces">Place car</button>

@@ -33,12 +33,13 @@ Axis = Literal["x", "-x", "y", "-y", "z", "-z"]
 class Vesc(Module):
     """Turns commands into motor speed and servo position, and reads what the VESC measures.
 
-    It sends nothing before the first command. When commands stop coming, and when it is closed,
-    it brakes. If the connection breaks, the VESC's own timeout has to stop the car.
+    It sends nothing before the first command, and nothing while the car is held from the start.
+    When commands stop coming, and when it is closed, it brakes. If the connection breaks, the
+    VESC's own timeout has to stop the car.
     A VESC that is not allowed to brake gets no orders, since it could not slow the car down.
     """
 
-    inputs: ClassVar = {"command": DriveCommand, "car_specs": CarSpecs}
+    inputs: ClassVar = {"command": DriveCommand, "hold": bool, "car_specs": CarSpecs}
     outputs: ClassVar = {"telemetry": Telemetry, "imu": Imu, "vesc": Device}
 
     class Params(ModuleParams):
@@ -168,7 +169,7 @@ class Vesc(Module):
         elapsed = min(now - self._last, _LONGEST_STEP_S)
         self._last = now
         command = inputs["command"]
-        if command is None or not self._can_brake:
+        if command is None or not self._can_brake or (inputs["hold"] and not self._moved):
             return ()
         if inputs.age("command") > STALE_S:
             command = DriveCommand(0.0, 0.0)

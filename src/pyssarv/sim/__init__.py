@@ -31,6 +31,8 @@ class Simulation:
     Everything here can be called from any thread, before or while `runtime` runs.
     """
 
+    real = False  # whether real wheels turn
+
     def __init__(
         self,
         track: Track | None = None,
@@ -46,7 +48,7 @@ class Simulation:
         self.runtime.add("steer_assist", STEERING, "walls")
         self.runtime.add("brake_assist", BRAKING, "path")
         self.runtime.add("recovery", RECOVERY, "back_out")
-        self.runtime.add("physics", PHYSICS, physics)
+        self._add_car(physics)
         self.runtime.add("lidar", Lidar)
         self._lock = threading.RLock()
         self.use_track(track or generate())
@@ -119,6 +121,10 @@ class Simulation:
             self.runtime.publish("track", self._track)
             self._show()
 
+    def set_speed(self, speed: float) -> None:
+        """Speed time up, slow it down, or freeze it with 0."""
+        self.runtime.set_speed(speed)
+
     def hold(self, held: bool = True) -> None:
         """Stop the car and keep it still, or let it go."""
         self.runtime.publish("hold", held)
@@ -138,6 +144,10 @@ class Simulation:
         if not (math.isfinite(command.speed) and math.isfinite(command.steering)):
             raise ValueError(f"the car cannot follow {command}")
         self.runtime.publish("program", command)
+
+    def _add_car(self, physics: str) -> None:
+        """Add what follows the commands."""
+        self.runtime.add("physics", PHYSICS, physics)
 
     def _folder(self) -> MapFolder:
         if self.maps is None:

@@ -103,7 +103,7 @@ class Page:
             "switch": self._switch,
             "save": self._save,
             "load": self._load,
-            "speed": lambda value: sim.runtime.set_speed(float(value)),
+            "speed": lambda value: sim.set_speed(float(value)),
             "hold": lambda held: sim.hold(bool(held)),
             "load_map": lambda name: sim.load_map(str(name)) and None,
             "generate_map": self._generate_map,
@@ -143,6 +143,8 @@ class Page:
             if visitor in self._visitors:
                 self._visitors.remove(visitor)
                 self._release(visitor)
+                if self.sim.real and self._driver is None:
+                    self.sim.hold()  # nobody is there to stop the wheels
                 self._tell_everyone()
 
     async def _welcome(self, socket: WebSocket) -> Visitor | None:
@@ -171,6 +173,7 @@ class Page:
                 "name": self.name,
                 "version": __version__,
                 "shared": self.access.keys is not None,
+                "real": self.sim.real,
                 "families": self._families(),
                 "track_options": [asdict(info) for info in describe(TrackOptions)],
             }
@@ -297,6 +300,21 @@ class Page:
             "doing": self._doing(control.value) if control else {},
             "unable": self._unable(),
             "layers": layers,
+            "wheels": self._wheels() if self.sim.real else None,
+        }
+
+    def _wheels(self) -> dict[str, Any]:
+        """What the real motor is told, and what its controller says."""
+        read = self.sim.runtime.read
+        command, telemetry, vesc = read("command"), read("telemetry"), read("vesc")
+        fastest = self.sim.runtime.slots["vesc"].params.top_speed
+        return {
+            "asked": max(-fastest, min(fastest, command.value.speed)) if command else 0.0,
+            "speed": telemetry.value.speed if telemetry else None,
+            "battery": telemetry.value.battery_voltage if telemetry else None,
+            "current": telemetry.value.motor_current if telemetry else None,
+            "ready": bool(vesc and vesc.value.ready),
+            "problem": vesc.value.problem if vesc else "looking for it",
         }
 
     def _doing(self, control: ControlState) -> dict[str, str]:

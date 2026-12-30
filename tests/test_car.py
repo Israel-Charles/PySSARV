@@ -58,6 +58,7 @@ def test_it_drives_a_lap_without_touching_a_wall(fake, driving):
     assert driving.unwritten() == {
         "control": ["hold", "gamepad", "keyboard", "program", "steer_assist", "brake_assist",
                     "recovery"],
+        "vesc": ["hold"],
     }  # fmt: skip
 
 

@@ -204,8 +204,9 @@ def vesc(monkeypatch):
     return module
 
 
-def told_to(*command):
-    return Inputs.of(command=DriveCommand(*command) if command else None, car_specs=None)
+def told_to(*command, hold=None):
+    command = DriveCommand(*command) if command else None
+    return Inputs.of(command=command, hold=hold, car_specs=None)
 
 
 def drive(vesc, seconds, *command, start=0.0):
@@ -226,6 +227,15 @@ def test_nothing_is_sent_before_the_first_command(vesc):
     vesc.close()
     assert vesc.made[0].orders == []
     assert vesc.made[0].closed
+
+
+def test_a_car_that_is_held_from_the_start_gets_no_orders(vesc):
+    for i in range(20):
+        vesc.step(told_to(1.0, 0.0, hold=True), i / 100)
+    assert vesc.made[0].orders == []
+    drive(vesc, 0.5, 1.0, 0.0, start=0.2)
+    vesc.step(told_to(0.0, 0.0, hold=True), 0.7)
+    assert len(vesc.made[0].orders) == 2 * 51  # from then on it is told to stand
 
 
 def test_a_vesc_that_may_not_brake_is_not_driven(vesc, monkeypatch):

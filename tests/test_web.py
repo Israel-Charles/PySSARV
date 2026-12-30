@@ -15,6 +15,7 @@ import pytest
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
+from pyssarv.car.stand import Stand
 from pyssarv.core import ConfigError, ConfigStore
 from pyssarv.maps import TrackOptions, generate
 from pyssarv.sim import Simulation
@@ -147,9 +148,9 @@ def serve(tmp_path):
     """Starts a server, and gives a function that opens a page on it."""
     with ExitStack() as cleanup:
 
-        def start(access=None):
+        def start(access=None, kind=Simulation):
             store = ConfigStore(tmp_path / "config")
-            sim = Simulation(generate(TrackOptions(seed=1)), store=store, maps=tmp_path / "maps")
+            sim = kind(generate(TrackOptions(seed=1)), store=store, maps=tmp_path / "maps")
             listening = cleanup.enter_context(listen("127.0.0.1", 0))
             port = listening.getsockname()[1]
             web = make_server(Page(sim, access or Access(), "blue car"))
@@ -175,6 +176,8 @@ def serve(tmp_path):
             visit.sim, visit.port = sim, port
             return visit
 
+        start.folder = tmp_path / "config"
+        start.folder.mkdir()
         yield start
 
 
@@ -203,6 +206,26 @@ def test_the_page_gets_everything_it_draws(serve):
     ]
     assert status["modules"][5]["starts"].size > 5
     assert status["driver"] == setup["you"]
+
+
+def test_real_wheels_are_held_when_the_page_is_closed(serve):
+    (serve.folder / "vesc.toml").write_text('port = "tcp://127.0.0.1:1"\n')
+    visit = serve(kind=Stand)
+    page = visit()
+    assert page.wait("setup")["real"]
+    frame = page.wait(
+        "frame", lambda frame: frame["wheels"]["problem"] not in ("", "looking for it")
+    )
+    assert frame["control"]["held"]
+    assert not frame["wheels"]["ready"]
+    assert "real time" in page.ask("speed", value=2)
+    assert page.ask("hold", held=False) is None
+    page.wait("frame", lambda frame: not frame["control"]["held"])
+    page.link.close()
+    end = time.perf_counter() + 5
+    while not visit.sim.runtime.read("control").value.held:
+        assert time.perf_counter() < end
+        time.sleep(0.01)
 
 
 def test_driving_tuning_and_switching_from_the_page(serve):

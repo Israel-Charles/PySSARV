@@ -54,6 +54,16 @@ class Motion(NamedTuple):
     yaw_rate: float
 
 
+class WallParams(ModuleParams):
+    rate_hz: float = rate(100.0)
+    at_walls: Literal["slide", "stop"] = param(
+        "slide", help="Slide along a wall, or stop dead at the first touch."
+    )
+    wall_friction: float = param(
+        0.3, min=0.0, max=2.0, step=0.05, help="How much a wall slows a car that slides."
+    )
+
+
 class Physics(Module):
     """The parts every model shares: steering and motor limits, walls, and being placed.
 
@@ -73,16 +83,9 @@ class Physics(Module):
         "draw_car": Drawing,
     }
 
-    class Params(ModuleParams):
-        rate_hz: float = rate(100.0)
+    class Params(WallParams):
         speed_gain: float = param(
             8.0, min=0.5, max=50.0, step=0.5, unit="1/s", help="How hard it chases the asked speed."
-        )
-        at_walls: Literal["slide", "stop"] = param(
-            "slide", help="Slide along a wall, or stop dead at the first touch."
-        )
-        wall_friction: float = param(
-            0.3, min=0.0, max=2.0, step=0.05, help="How much a wall slows a car that slides."
         )
 
     def __init__(self, params: Any = None) -> None:
@@ -109,6 +112,19 @@ class Physics(Module):
         """Meters from the rear axle to the center of mass, and how far the mass is spread."""
         return car.wheelbase / 2, math.hypot(car.length, car.width) / math.sqrt(12)
 
+    def wanted(self, inputs: Inputs) -> DriveCommand:
+        """The speed and wheel angle to go for."""
+        command = inputs["command"]
+        if command is None or inputs.age("command") > STALE_S:
+            return DriveCommand(0.0, self._steering)
+        return command
+
+    def accelerate(self, speed: float, motion: Motion, car: CarSpecs, dt: float) -> float:
+        """How hard the motor pushes to reach `speed`."""
+        asked = (speed - motion.forward) * self.params.speed_gain
+        limit = car.max_acceleration if asked * motion.forward >= 0 else car.max_braking
+        return _clip(asked, limit)
+
     def hand_over(self) -> dict[str, Any]:
         return {name: getattr(self, name) for name in _KEPT}
 
@@ -128,9 +144,7 @@ class Physics(Module):
             self._stand_at(inputs["placement"], track, car)
         self._placement = inputs["placement"]
 
-        command = inputs["command"]
-        if command is None or inputs.age("command") > STALE_S:
-            command = DriveCommand(0.0, self._steering)
+        command = self.wanted(inputs)
         elapsed = 0.0 if self._last is None else min(now - self._last, _LONGEST_STEP_S)
         self._last = now
         before = Pose(*self._motion[:3])
@@ -188,9 +202,7 @@ class Physics(Module):
         for _ in range(count):
             self._steering += _clip(steering - self._steering, car.steering_speed * dt)
             motion = self._motion
-            asked = (speed - motion.forward) * self.params.speed_gain
-            limit = car.max_acceleration if asked * motion.forward >= 0 else car.max_braking
-            self._acceleration = _clip(asked, limit)
+            self._acceleration = self.accelerate(speed, motion, car, dt)
             following = self.move(motion, self._steering, self._acceleration, car, dt)
             following = following._replace(heading=wrap(following.heading))
             if near:

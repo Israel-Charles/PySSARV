@@ -101,6 +101,10 @@ def _sim_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--physics", choices=PHYSICS.names(), default="single_track", help="how the car moves"
     )
+    command.add_argument(
+        "--stand", action="store_true",
+        help="turn the wheels of a real car, which has to stand with them off the ground",
+    )  # fmt: skip
     command.add_argument("--port", type=int, help="overrides the setting")
     command.add_argument(
         "--share", action="store_true", help="let other devices on the network open the page"
@@ -209,9 +213,13 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     from pyssarv.web.access import Access, load_keys, network_address
     from pyssarv.web.server import Page, listen, make_server
 
+    if args.stand:
+        from pyssarv.car.stand import Stand as Simulated
+    else:
+        Simulated = Simulation
     maps = MapFolder(args.maps)
     chosen = args.map or next(iter(maps.names()), None)
-    sim = Simulation(
+    sim = Simulated(
         maps.load(chosen) if chosen else None, store=store, maps=args.maps, physics=args.physics
     )
     keys = load_keys(args.config) if args.share else None
@@ -225,7 +233,8 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     port = listening.getsockname()[1]
 
     link = f"http://localhost:{port}/"
-    print(f"{name}: simulation on {sim.track.name}, with {compute.active_backend()}")
+    what = "real wheels on the simulated" if sim.real else "simulation on"
+    print(f"{name}: {what} {sim.track.name}, with {compute.active_backend()}")
     if keys:
         shared = f"http://{network_address()}:{port}/"
         print(f"  to control  {shared}#key={quote(keys.control, safe='')}")
@@ -235,6 +244,9 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
         link += f"#key={quote(keys.control, safe='')}"
     else:
         print(f"  {link}")
+    if sim.real:
+        print("REAL WHEELS TURN once you press Release on the page. Keep them off the ground.")
+        print("Space, closing the page and Ctrl-C stop them.")
     print("Ctrl-C to quit.", flush=True)
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, [link]).start()
