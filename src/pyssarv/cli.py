@@ -25,9 +25,10 @@ from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, 
 from pyssarv.demo.signals import SIGNALS
 from pyssarv.driver import DRIVER
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
+from pyssarv.odometry import ODOMETRY
 from pyssarv.sim import PHYSICS, Simulation
 
-FAMILIES = (PHYSICS, DRIVER, STEERING, BRAKING, RECOVERY, SIGNALS)
+FAMILIES = (PHYSICS, ODOMETRY, DRIVER, STEERING, BRAKING, RECOVERY, SIGNALS)
 
 
 class Settings(Params):
@@ -52,13 +53,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         settings = store.load("pyssarv", Settings)
         compute.use_backend(args.backend or settings.backend)
         args.settings = settings
-        args.run(args, store)
+        return args.run(args, store) or 0
     except (ConfigError, MapError, ParamError, compute.BackendError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
-    return 0
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -76,6 +76,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, metavar="command")
     for name, run, about in (
         ("sim", _sim, "drive a simulated car in the browser"),
+        ("check", _check, "find and read the parts of a real car, without moving anything"),
+        ("fake", _fake, "a pretend VESC and LiDAR, to try the software of a car without one"),
         ("maps", _maps, "list the maps"),
         ("import-map", _import_map, "copy a map from a YAML file or an image"),
         ("generate-map", _generate_map, "make a random track and save it"),
@@ -102,6 +104,32 @@ def _sim_options(command: argparse.ArgumentParser) -> None:
         "--share", action="store_true", help="let other devices on the network open the page"
     )
     command.add_argument("--no-browser", action="store_true", help="do not open the page")
+
+
+def _check_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "what",
+        nargs="?",
+        choices=["computer", "vesc", "lidar", "gamepad"],
+        help="only this one, and go on showing what it measures (default: all)",
+    )
+    command.add_argument(
+        "--address", help="the VESC's port or the LiDAR's address, in place of the setting"
+    )
+    command.add_argument(
+        "--fake", metavar="ADDRESS", help="drive the car of `pyssarv fake` on another computer"
+    )
+    command.add_argument("--seconds", type=float, help="how long to show (default: until Ctrl-C)")
+
+
+def _fake_options(command: argparse.ArgumentParser) -> None:
+    _map_folder_option(command)
+    command.add_argument("--map", help="where the car drives (default: a generated track)")
+    command.add_argument(
+        "--share", action="store_true", help="let other computers on the network connect"
+    )
+    command.add_argument("--lidar-port", type=int, default=10940, help="(default: 10940)")
+    command.add_argument("--vesc-port", type=int, default=10941, help="(default: 10941)")
 
 
 def _import_options(command: argparse.ArgumentParser) -> None:
@@ -144,6 +172,8 @@ def _map_folder_option(command: argparse.ArgumentParser) -> None:
 
 _OPTIONS = {
     "sim": _sim_options,
+    "check": _check_options,
+    "fake": _fake_options,
     "maps": _map_folder_option,
     "import-map": _import_options,
     "generate-map": _generate_options,
@@ -186,6 +216,62 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
         threading.Timer(0.5, webbrowser.open, [link]).start()
     with listening, sim.runtime:
         make_server(Page(sim, Access(keys), name)).run(sockets=[listening])
+
+
+def _check(args: argparse.Namespace, store: ConfigStore) -> int:
+    from pyssarv.car import check
+    from pyssarv.car.check import computer, gamepad, lidar, vesc
+    from pyssarv.car.hokuyo import Hokuyo
+    from pyssarv.car.vesc import Vesc
+
+    if args.address and args.what not in ("vesc", "lidar"):
+        raise ConfigError("--address needs to know of what: pyssarv check vesc, or lidar")
+    if args.fake and args.what not in (None, "computer"):
+        raise ConfigError("--fake is for pyssarv check computer")
+    live = args.what not in (None, "computer") and (sys.stdout.isatty() or args.seconds)
+    report = check.Report(live=bool(live), seconds=args.seconds or 0.0)
+    wanted = [args.what] if args.what else ["computer", "vesc", "lidar", "gamepad"]
+    motor, scanner = store.load("vesc", Vesc.Params), store.load("hokuyo", Hokuyo.Params)
+    if args.address:
+        motor = motor.changed({"port": args.address})
+        scanner = scanner.changed({"address": args.address})
+    try:
+        for what in wanted:
+            if what == "computer":
+                computer.check(report, args.fake)
+            elif what == "vesc":
+                vesc.check(report, motor)
+            elif what == "lidar":
+                lidar.check(report, scanner)
+            else:
+                gamepad.check(report)
+    except KeyboardInterrupt:
+        print()
+    count = report.problems
+    print(f"\n{count or 'No'} problem{'' if count == 1 else 's'} found.")
+    return 1 if count else 0
+
+
+def _fake(args: argparse.Namespace, store: ConfigStore) -> None:
+    from pyssarv.car.fake import FakeCar
+    from pyssarv.web.access import network_address
+
+    track = MapFolder(args.maps).load(args.map) if args.map else generate()
+    host = "0.0.0.0" if args.share else "127.0.0.1"
+    try:
+        car = FakeCar(track, host, args.lidar_port, args.vesc_port)
+    except (OSError, OverflowError) as error:
+        raise ConfigError(f"a port cannot be used ({error}). Is another one running?") from None
+    with car:
+        shown = network_address() if args.share else "127.0.0.1"
+        print(f"A pretend car on {track.name}.")
+        print(f"  LiDAR  {shown}:{car.lidar.port}")
+        print(f"  VESC   tcp://{shown}:{car.vesc.port}")
+        if args.share:
+            print(f"On the car's computer: pyssarv check computer --fake {shown}")
+        print("Ctrl-C to quit.", flush=True)
+        while True:
+            time.sleep(1.0)
 
 
 def _maps(args: argparse.Namespace, store: ConfigStore) -> None:
