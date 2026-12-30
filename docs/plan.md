@@ -55,20 +55,20 @@ The assists of phase 2:
 
 | Assist | What it does | State |
 |---|---|---|
-| **Braking** | Keeps the car slow enough to stop before a wall | Built, with a [guide](../guides/emergency_braking.md) |
-| **Steering** | Keeps the car off the walls, or near a line that comes with the map | Built, with a [guide](../guides/steering_assist.md) |
-| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, the way it came, or straight | Built, with a [guide](../guides/recovery.md) |
+| **Braking** | Keeps the car slow enough to stop before a wall | Built, with a [guide](../guides/safety/emergency_braking.md) |
+| **Steering** | Keeps the car off the walls, or near a line that comes with the map | Built, with a [guide](../guides/safety/steering_assist.md) |
+| **Recovery** | Backs out after a crash, or just before one: toward the biggest gap, steering opposite to before the crash, the way it came, or straight | Built, with a [guide](../guides/safety/recovery.md) |
 
-[All of them together](../guides/all_together.md) got a driver who never steers around ICRA 2025: without a contact from the start line, and with 0 to 3 from other places and at other speeds.
+[All of them together](../guides/safety/all_together.md) got a driver who never steers around ICRA 2025: without a contact from the start line, and with 0 to 3 from other places and at other speeds.
 
 - **An assist advises, and `control` decides.** Every command still passes through one place, and an assist that fails takes nothing down with it.
 - **Each one has the same three settings:** a mode (off, show, on), a strength from a light touch to taking over, and a priority that decides which one has the last word.
 - **They work for any driver,** a person or an algorithm, and can be tuned and switched like everything else.
 - **They use only what a real car can know:** the LiDAR, its speed and how fast it turns. Staying near a line also needs the car's position, which comes from the simulator until localization exists.
 
-The first driver of phase 3 [follows a wall](../guides/wall_following.md): the left one, the right one, the middle, or the inside of each bend. On ICRA 2025 it gets stuck in a pocket beside a hairpin. With recovery and braking on, it finished 72 of 72 laps there without a contact, at 2 to 4 m/s.
+The first driver of phase 3 [follows a wall](../guides/reactive/wall_following.md): the left one, the right one, the middle, or the inside of each bend. On ICRA 2025 it gets stuck in a pocket beside a hairpin. With recovery and braking on, it finished 72 of 72 laps there without a contact, at 2 to 4 m/s.
 
-The next ones [follow gaps](../guides/following_gaps.md): follow-the-gap, the disparity extender, and the gap follower of blaze_racer. The last one is a [potential field](../guides/potential_field.md). All of them drove 120 of 120 random tracks without a contact. The disparity extender has the quickest lap, 12.0 s against 13.3 s for follow-the-gap, and is the only one of them that gets around ICRA 2025 reliably, with recovery and braking on.
+The next ones [follow gaps](../guides/reactive/following_gaps.md): follow-the-gap, the disparity extender, and the gap follower of blaze_racer. The last one is a [potential field](../guides/reactive/potential_field.md). All of them drove 120 of 120 random tracks without a contact. The disparity extender has the quickest lap, 12.0 s against 13.3 s for follow-the-gap, and is the only one of them that gets around ICRA 2025 reliably, with recovery and braking on.
 
 ## Pluggable families
 
@@ -188,7 +188,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 | Staying near a line | Pure pursuit, when the driver leaves a corridor around the line | Short, and at a width of 0 it follows the line by itself | **Stanley:** closer to the line, but nervous when slow |
 | Recovery | Back up a little, then give the car back | Needs only the LiDAR, and a memory of the last meters for what is behind | **Planning a way out:** gets out of tighter places, needs a map of the surroundings and more time |
 
-The guides have all measurements: [braking](../guides/emergency_braking.md#how-well-it-works), [steering](../guides/steering_assist.md#how-well-it-works), [recovery](../guides/recovery.md#how-well-it-works), and [all together](../guides/all_together.md#why-it-takes-all-three). At 6 m/s, braking by the room along the curve missed 2 of 40 crashes: the tires slide, and the odometry measures speed and turning but not the slide.
+The guides have all measurements: [braking](../guides/safety/emergency_braking.md#how-well-it-works), [steering](../guides/safety/steering_assist.md#how-well-it-works), [recovery](../guides/safety/recovery.md#how-well-it-works), and [all together](../guides/safety/all_together.md#why-it-takes-all-three). At 6 m/s, braking by the room along the curve missed 2 of 40 crashes: the tires slide, and the odometry measures speed and turning but not the slide.
 
 ### Driving
 

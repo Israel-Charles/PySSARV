@@ -3,8 +3,8 @@
 The car looks for the way that is most open and steers there. It gets around a track it has never seen, and past things that stand in the way.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/past_boxes.dark.svg">
-  <img alt="A hall with four boxes, twice. The follow_gap driver and the disparity_extender both weave between the boxes. The disparity_extender keeps farther away from the second one." src="figures/past_boxes.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/past_boxes.dark.svg">
+  <img alt="A hall with four boxes, twice. The follow_gap driver and the disparity_extender both weave between the boxes. The disparity_extender keeps farther away from the second one." src="../figures/past_boxes.light.svg">
 </picture>
 
 *The same hall with both methods, at 3 m/s.*
@@ -46,8 +46,8 @@ Steps 1 to 3 build the first one, steps 4 and 5 the second.
 The most dangerous thing is the closest one. So the car draws a **bubble** around the nearest hit, and leaves out every beam that passes through it.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/bubble_and_gap.dark.svg">
-  <img alt="Three pictures of a car before a box. In the first, beams go out in all directions. In the second, a red bubble covers the nearest hit, on the box. In the third, a narrow blue wedge to the left of the bubble marks the widest gap, and an orange line leads through its middle." src="figures/bubble_and_gap.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/bubble_and_gap.dark.svg">
+  <img alt="Three pictures of a car before a box. In the first, beams go out in all directions. In the second, a red bubble covers the nearest hit, on the box. In the third, a narrow blue wedge to the left of the bubble marks the widest gap, and an orange line leads through its middle." src="../figures/bubble_and_gap.light.svg">
 </picture>
 
 A bubble of radius $r$ around a hit at the distance $d$ hides this angle on both sides of it:
@@ -94,8 +94,8 @@ Then it sets the speed. The limits are the same as for wall following: [the bend
 A beam is as thin as a hair. The car is 30 cm wide. Where a beam just passes an edge, the car does not:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/wider_than_a_beam.dark.svg">
-  <img alt="On the left, a red line passes just beside the corner of a box, and a car on that line overlaps the corner. On the right, a blue line passes with more distance, and the car on it does not touch the box." src="figures/wider_than_a_beam.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/wider_than_a_beam.dark.svg">
+  <img alt="On the left, a red line passes just beside the corner of a box, and a car on that line overlaps the corner. On the right, a blue line passes with more distance, and the car on it does not touch the box." src="../figures/wider_than_a_beam.light.svg">
 </picture>
 
 The bubble hides only *one* hit, the nearest. That is often the wall beside the car, and not the box ahead that it is about to hit.
@@ -105,8 +105,8 @@ The bubble hides only *one* hit, the nearest. That is often the wall beside the 
 Where does it matter that the car is wide? Only at edges, where something near ends and something far begins. In a scan, that is easy to see: from one beam to the next, the distance jumps. Such a jump is called a **disparity**.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/extended_edges.dark.svg">
-  <img alt="On the left, a car before a box, with red dots at both of its edges. The blue area shows where the car can go, and it stays away from the box on both sides. On the right, the distance of each beam. The measured line jumps from 1.7 m at the box to 10 m on its left. The line with wide edges stays at 1.7 m for longer on both sides, and is highest at 6 m, where the car aims." src="figures/extended_edges.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/extended_edges.dark.svg">
+  <img alt="On the left, a car before a box, with red dots at both of its edges. The blue area shows where the car can go, and it stays away from the box on both sides. On the right, the distance of each beam. The measured line jumps from 1.7 m at the box to 10 m on its left. The line with wide edges stays at 1.7 m for longer on both sides, and is highest at 6 m, where the car aims." src="../figures/extended_edges.light.svg">
 </picture>
 
 1. Find all places where two neighboring beams differ by more than 0.2 m.
@@ -157,7 +157,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | 5 | Choose the method `disparity extender` | It goes on at the same speed. Now the blue area is where the car fits, and red dots mark the edges. A lap takes about 12 seconds |
 | 6 | Set `speed` to 4 and `margin` to 0 | It cuts the corners, and touches the inner walls |
 | 7 | Set `margin` back to 0.2, and choose `follow gap blaze` | It has only three speeds. The wheels are calm, and a lap takes about 18 seconds |
-| 8 | Choose `disparity extender` and set `view` to 90. Switch [braking](emergency_braking.md) and [recovery](recovery.md) on. On the **Map** tab, load ICRA_2025 ([where to get it](../README.md#install)) | It gets stuck in tight places, backs out, and finishes the lap |
+| 8 | Choose `disparity extender` and set `view` to 90. Switch [braking](../safety/emergency_braking.md) and [recovery](../safety/recovery.md) on. On the **Map** tab, load ICRA_2025 ([where to get it](../../README.md#install)) | It gets stuck in tight places, backs out, and finishes the lap |
 
 ## Fine-tuning
 
@@ -236,7 +236,7 @@ It hardly matters while `depth` is 30%, because near things are no gap anyway. W
 
 ### `view`: how far to the sides?
 
-180° works on every track here. On ICRA 2025, 90° is better for the `disparity_extender`. After [recovery](recovery.md) has backed it out of a dead end, the way back is often the longest one. If it cannot see that way, it does not turn around.
+180° works on every track here. On ICRA 2025, 90° is better for the `disparity_extender`. After [recovery](../safety/recovery.md) has backed it out of a dead end, the way back is often the longest one. If it cannot see that way, it does not turn around.
 
 ### Which one to change
 
@@ -247,7 +247,7 @@ It hardly matters while `depth` is 30%, because near things are no gap anyway. W
 | It runs wide in bends | Raise `gain`, or lower `speed` |
 | It does not go through a gap that is wide enough | Lower `margin` |
 | It turns around | Lower `view` |
-| It stops at a wall | Switch [recovery](recovery.md) on |
+| It stops at a wall | Switch [recovery](../safety/recovery.md) on |
 
 ## Write your own
 
@@ -321,7 +321,7 @@ sim.runtime.advance(20.0)
 print(sim.state.contacts)  # 0
 ```
 
-The real code: [follow_gap.py](../src/pyssarv/driver/follow_gap.py), [disparity_extender.py](../src/pyssarv/driver/disparity_extender.py) and [follow_gap_blaze.py](../src/pyssarv/driver/follow_gap_blaze.py). A new file in that folder adds a driver of your own, and [the page lists it](../docs/simulator.md#add-a-driver).
+The real code: [follow_gap.py](../../src/pyssarv/driver/follow_gap.py), [disparity_extender.py](../../src/pyssarv/driver/disparity_extender.py) and [follow_gap_blaze.py](../../src/pyssarv/driver/follow_gap_blaze.py). A new file in that folder adds a driver of your own, and [the page lists it](../../docs/simulator.md#add-a-driver).
 
 ## How well it works
 
@@ -334,7 +334,7 @@ The real code: [follow_gap.py](../src/pyssarv/driver/follow_gap.py), [disparity_
 
 The `disparity_extender` is the fastest, because the farthest place is usually on the inside of the next bend. It cuts corners by itself, as far as the car fits.
 
-**ICRA 2025** was made to be too hard for reactive drivers, and none of these finishes a lap alone. With [recovery](recovery.md) and [emergency braking](emergency_braking.md) on, the `disparity_extender` with a `view` of 90° finished 12 of 12, from 6 places at 3 and 4 m/s, in 50 to 71 s and without a contact. With 180°, or with the other two, the car often turns around on the way.
+**ICRA 2025** was made to be too hard for reactive drivers, and none of these finishes a lap alone. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, the `disparity_extender` with a `view` of 90° finished 12 of 12, from 6 places at 3 and 4 m/s, in 50 to 71 s and without a contact. With 180°, or with the other two, the car often turns around on the way.
 
 ## Where it fails
 

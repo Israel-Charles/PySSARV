@@ -3,8 +3,8 @@
 The car watches the way ahead. When it could not stop later, it brakes now, even if the driver does not.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/with_and_without.dark.svg">
-  <img alt="Two cars drive at a wall with the throttle held. One hits it at 3 m/s. The one with the assist slows down and stops 18 cm before it." src="figures/with_and_without.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/with_and_without.dark.svg">
+  <img alt="Two cars drive at a wall with the throttle held. One hits it at 3 m/s. The one with the assist slows down and stops 18 cm before it." src="../figures/with_and_without.light.svg">
 </picture>
 
 *Both drivers hold the throttle the whole time. Shown at half speed.*
@@ -34,7 +34,7 @@ The car asks this 100 times per second. Steps 1 and 2 below answer the two quest
 - Real cars look ahead with radar, cameras, or both. Most warn the driver first, and brake when nothing happens.
 - Every new car sold in the European Union must have it [since July 2024](https://single-market-economy.ec.europa.eu/news/mandatory-drivers-assistance-systems-expected-help-save-over-25000-lives-2038-2024-07-05_en).
 - Cars that warn and brake by themselves have [half as many rear-end crashes](https://www.iihs.org/research-areas/advanced-driver-assistance).
-- It does not make a car drive itself. It helps for a moment, and the driver drives before, during and after. [From manual to autonomous](README.md#from-manual-to-autonomous) has more on that.
+- It does not make a car drive itself. It helps for a moment, and the driver drives before, during and after. [From manual to autonomous](../README.md#from-manual-to-autonomous) has more on that.
 
 ## Step 1: how far the car needs to stop
 
@@ -63,8 +63,8 @@ $$\frac{v}{2} \cdot \frac{v}{a} = \frac{v^2}{2a}$$
 The speed is squared, and that changes everything. **Twice as fast means four times the braking distance.**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/stopping_distance.dark.svg">
-  <img alt="Bars with the distance needed to stop: 0.4 m at 1 m/s, 1.3 m at 3 m/s, 3.9 m at 6 m/s and 6.4 m at 8 m/s. The braking part grows the fastest." src="figures/stopping_distance.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/stopping_distance.dark.svg">
+  <img alt="Bars with the distance needed to stop: 0.4 m at 1 m/s, 1.3 m at 3 m/s, 3.9 m at 6 m/s and 6.4 m at 8 m/s. The braking part grows the fastest." src="../figures/stopping_distance.light.svg">
 </picture>
 
 > [!NOTE]
@@ -77,8 +77,8 @@ The LiDAR measures 1081 distances around the car, 40 times per second. Each one 
 ### How fast the beam gets shorter
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/one_beam.dark.svg">
-  <img alt="A car drives at 3 m/s along a wall. One beam points 40 degrees to the side and is 1.40 m long. It gets shorter by 2.3 m/s, so 0.51 s are left." src="figures/one_beam.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/one_beam.dark.svg">
+  <img alt="A car drives at 3 m/s along a wall. One beam points 40 degrees to the side and is 1.40 m long. It gets shorter by 2.3 m/s, so 0.51 s are left." src="../figures/one_beam.light.svg">
 </picture>
 
 Only the part of the car's speed that points along the beam makes it shorter. That part is the **cosine**: $c = v \cdot \cos\theta$. Straight ahead it is the full speed, at 60° it is half, and at 90° nothing is left.
@@ -98,8 +98,8 @@ The margin is not in there, because it counts as part of the car: as if the bump
 ### Whether the car hits it at all
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/in_the_way.dark.svg">
-  <img alt="A car between two walls, with a wall ahead. Only the three beams that end within a strip a little wider than the car count. The others end on the walls beside it, which the car passes." src="figures/in_the_way.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/in_the_way.dark.svg">
+  <img alt="A car between two walls, with a wall ahead. Only the three beams that end within a strip a little wider than the car count. The others end on the walls beside it, which the car passes." src="../figures/in_the_way.light.svg">
 </picture>
 
 The **sine** tells how far beside the car's middle the point is: $r \cdot \sin\theta$. The car is 30 cm wide, so a point more than 15 cm to the side is passed. The assist adds a side margin of 10 cm, to be careful.
@@ -123,15 +123,15 @@ Doing this for every beam and taking the most urgent one is called *instantaneou
 Straight on is a good guess on a straight track. In a bend, there is always a wall straight ahead. These are two methods in the same bend, at the same moment:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/same_moment.dark.svg">
-  <img alt="A car in a left bend. The method ittc sees the outer wall straight ahead, 0.25 s away, and brakes. The method path sees that the car's curve is free, and does not brake." src="figures/same_moment.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/same_moment.dark.svg">
+  <img alt="A car in a left bend. The method ittc sees the outer wall straight ahead, 0.25 s away, and brakes. The method path sees that the car's curve is free, and does not brake." src="../figures/same_moment.light.svg">
 </picture>
 
 ITTC brakes for the outer wall. But the car is turning, and will not go there. So the better question is: **if the car keeps turning like this, how far can it go until any part of its body touches something?**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/along_a_curve.dark.svg">
-  <img alt="The outline of the car moves along a curve to the left, until its front right corner touches the wall ahead." src="figures/along_a_curve.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/along_a_curve.dark.svg">
+  <img alt="The outline of the car moves along a curve to the left, until its front right corner touches the wall ahead." src="../figures/along_a_curve.light.svg">
 </picture>
 
 1. **Find the circle.** Steered wheels make a car drive in a circle. Its radius is $R = L / \tan\delta$, with the wheelbase $L$ and the angle of the front wheels $\delta$. With 0.33 m and 10°, it is 1.9 m.
@@ -194,11 +194,11 @@ Each setting answers a question that the assist cannot answer by itself. They ar
 | [`margin`](#margin-how-much-room-to-leave) | How much room to leave ahead? | 0.15 m |
 | [`side_margin`](#side_margin-how-close-is-still-in-the-way) | How close beside the car is still in the way? | 0.10 m for `ittc`, 0.05 m for `path` |
 | [`brake_below`](#brake_below-a-fixed-time) | Only `ittc`: a fixed time instead? | 0, which means no |
-| `strength`, `priority` | How much may the assist change, and who has the last word? | [All assists have these](README.md#an-assist-advises) |
+| `strength`, `priority` | How much may the assist change, and who has the last word? | [All assists have these](../README.md#an-assist-advises) |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/settings.dark.svg">
-  <img alt="Speed on the way to a wall for three values of braking, reaction and margin. A lower braking starts earlier and is gentler, but stops at the same place. Without reaction time the car hits the wall. The margin moves the place where it stops." src="figures/settings.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/settings.dark.svg">
+  <img alt="Speed on the way to a wall for three values of braking, reaction and margin. A lower braking starts earlier and is gentler, but stops at the same place. Without reaction time the car hits the wall. The margin moves the place where it stops." src="../figures/settings.light.svg">
 </picture>
 
 *Straight at a wall at 3 m/s with the throttle held. Orange brakes later, green earlier. Blue is how it is set at first.*
@@ -323,7 +323,7 @@ for _ in range(240):
 print(sim.state.contacts)  # 0
 ```
 
-The real code is short as well: [ittc.py](../src/pyssarv/assist/braking/ittc.py), [path.py](../src/pyssarv/assist/braking/path.py), and [arcs.py](../src/pyssarv/assist/arcs.py) for the curves. A new file in that folder adds a method of your own, and the page lists it.
+The real code is short as well: [ittc.py](../../src/pyssarv/assist/braking/ittc.py), [path.py](../../src/pyssarv/assist/braking/path.py), and [arcs.py](../../src/pyssarv/assist/arcs.py) for the curves. A new file in that folder adds a method of your own, and the page lists it.
 
 ## How well it works
 

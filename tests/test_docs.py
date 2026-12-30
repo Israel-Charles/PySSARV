@@ -11,7 +11,7 @@ CODE = REPO / "src" / "pyssarv"
 LOCAL_ONLY = ("notes.md", "thoughts.md")
 PAGES = sorted(
     page
-    for pattern in ("*.md", "docs/*.md", "guides/*.md")
+    for pattern in ("*.md", "docs/*.md", "guides/**/*.md")
     for page in REPO.glob(pattern)
     if page.name not in LOCAL_ONLY
 )
@@ -74,24 +74,24 @@ def test_the_simulator_guide_works_as_written(run_guide):
 
 
 def test_the_braking_guide_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/emergency_braking.md")
+    _, _, printed = run_guide("guides/safety/emergency_braking.md")
     assert printed == ["True", "0", "0"]
 
 
 def test_the_steering_guide_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/steering_assist.md")
+    _, _, printed = run_guide("guides/safety/steering_assist.md")
     assert printed == ["True", "0", "0"]
 
 
 def test_the_recovery_guide_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/recovery.md")
+    _, _, printed = run_guide("guides/safety/recovery.md")
     stuck, recovered, helped = printed
     assert (stuck, helped) == ("9", "True")
     assert abs(int(recovered) - 28) <= 3  # differs a little between processors
 
 
 def test_the_guide_to_all_assists_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/all_together.md")
+    _, _, printed = run_guide("guides/safety/all_together.md")
     assert printed[0] == "(9, 2, [])"
     distance, contacts, helped = ast.literal_eval(printed[1])
     assert abs(distance - 60) <= 5  # differs a little between processors
@@ -99,17 +99,17 @@ def test_the_guide_to_all_assists_works_as_written(run_guide):
 
 
 def test_the_guide_to_wall_following_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/wall_following.md")
+    _, _, printed = run_guide("guides/reactive/wall_following.md")
     assert printed == ["True", "0", "0"]
 
 
 def test_the_guide_to_gaps_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/following_gaps.md")
+    _, _, printed = run_guide("guides/reactive/following_gaps.md")
     assert printed == ["0", "0", "0"]
 
 
 def test_the_guide_to_the_potential_field_works_as_written(run_guide):
-    _, _, printed = run_guide("guides/potential_field.md")
+    _, _, printed = run_guide("guides/reactive/potential_field.md")
     assert printed == ["0", "0"]
 
 
@@ -133,7 +133,7 @@ def test_links_and_pictures_lead_somewhere(page):
 
 
 def test_every_figure_has_a_light_and_a_dark_version_and_is_used():
-    shown = "".join(page.read_text(encoding="utf-8") for page in REPO.glob("guides/*.md"))
+    shown = "".join(page.read_text(encoding="utf-8") for page in REPO.glob("guides/**/*.md"))
     figures = sorted(path.name for path in REPO.glob("guides/figures/*.svg"))
     assert figures
     for name in figures:

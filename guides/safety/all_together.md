@@ -3,8 +3,8 @@
 Each assist prevents one kind of trouble. Together, they take a driver who never steers around a whole race track.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/a_lap.dark.svg">
-  <img alt="The map ICRA 2025 with the way of one lap in 80 seconds. Steering helps for 39 seconds, mostly in the bends. Braking helps for 41 seconds, in the tight bends. The car backs up for 7 seconds in total, in the first hairpin and at four other tight corners." src="figures/a_lap.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/a_lap.dark.svg">
+  <img alt="The map ICRA 2025 with the way of one lap in 80 seconds. Steering helps for 39 seconds, mostly in the bends. Braking helps for 41 seconds, in the tight bends. The car backs up for 7 seconds in total, in the first hairpin and at four other tight corners." src="../figures/a_lap.light.svg">
 </picture>
 
 *The driver only holds the throttle, and asks for 3 m/s. The dots are the walls, as the LiDAR saw them.*
@@ -99,7 +99,7 @@ Few drivers never steer. These are three kinds of them on ICRA 2025 and four gen
 
 ## Try it
 
-Start the simulator with `pyssarv sim`, with the map ICRA_2025. If the simulator does not open with it, load it on the **Map** tab. If it is not in the list there, [the README](../README.md#install) says where to get it. The assists are on the **Drive** tab.
+Start the simulator with `pyssarv sim`, with the map ICRA_2025. If the simulator does not open with it, load it on the **Map** tab. If it is not in the list there, [the README](../../README.md#install) says where to get it. The assists are on the **Drive** tab.
 
 | # | Do this | Look for |
 |---|---|---|
@@ -150,7 +150,7 @@ print(drive("steer_assist", "brake_assist", "recovery"))
 
 The 60 m may be 58 m on your computer. Processors differ in the last digit of a calculation, and beside a wall, that can decide whether an assist acts now or a moment later. Over 30 seconds this adds up.
 
-Put your own algorithm in place of `DriveCommand(speed=3.0, steering=0.0)`. [The simulator page](../docs/simulator.md#drive-with-your-own-algorithm) has one to start from.
+Put your own algorithm in place of `DriveCommand(speed=3.0, steering=0.0)`. [The simulator page](../../docs/simulator.md#drive-with-your-own-algorithm) has one to start from.
 
 > [!TIP]
 > `helped` is a good score. An algorithm that needs less help is a better one, even if both finish the lap.
@@ -169,7 +169,7 @@ Almost, and the difference is worth a look:
 | **If it does nothing** | The driver drives on | The car stands |
 | **One lap of ICRA 2025** | 80 s | Whatever you make of it |
 
-The assists do not become useless when a program drives. They work the same way for it, and catch its mistakes, as they catch yours. The [first page](README.md#from-manual-to-autonomous) shows who does what at each stage.
+The assists do not become useless when a program drives. They work the same way for it, and catch its mistakes, as they catch yours. The [first page](../README.md#from-manual-to-autonomous) shows who does what at each stage.
 
 ## Questions
 
@@ -197,6 +197,6 @@ It never slows down before a bend. It brushes along the walls instead, 20 times 
 <details>
 <summary>What would you add to these three?</summary>
 
-There is no right answer. Some that real cars have: a warning before the assist acts, a speed limit, and keeping a distance to the car in front. A new method is [one file](../docs/simulator.md#add-an-assist-method), so you can try your idea.
+There is no right answer. Some that real cars have: a warning before the assist acts, a speed limit, and keeping a distance to the car in front. A new method is [one file](../../docs/simulator.md#add-an-assist-method), so you can try your idea.
 
 </details>

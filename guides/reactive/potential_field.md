@@ -3,8 +3,8 @@
 Everything the car sees pushes it away, and the way ahead pulls it on. The car adds up all the pushes and the pull, and goes where the sum points.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/push_and_pull.dark.svg">
-  <img alt="A car twice. Close to the left wall of a hall, a gray arrow points straight ahead, a red one to the back right, and a blue one between them, to the front right. Before a bend to the right, the red arrow points backward and to the right, and the blue one into the bend." src="figures/push_and_pull.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/push_and_pull.dark.svg">
+  <img alt="A car twice. Close to the left wall of a hall, a gray arrow points straight ahead, a red one to the back right, and a blue one between them, to the front right. Before a bend to the right, the red arrow points backward and to the right, and the blue one into the bend." src="../figures/push_and_pull.light.svg">
 </picture>
 
 *The red dots are the hits that push.*
@@ -90,8 +90,8 @@ The forces only decide where to go. How fast comes from [the bend and the wall a
 The marble has one problem: it can come to rest where it should not. For the car, that happens right before a box:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/stuck_before_a_box.dark.svg">
-  <img alt="Two halls with a box. On the left, the box is straight ahead. The gray arrow forward and the red arrow backward are equally long, and the path of the car ends before the box. On the right, the box is 25 cm to the side. The blue arrow points past it, and so does the path." src="figures/stuck_before_a_box.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/stuck_before_a_box.dark.svg">
+  <img alt="Two halls with a box. On the left, the box is straight ahead. The gray arrow forward and the red arrow backward are equally long, and the path of the car ends before the box. On the right, the box is 25 cm to the side. The blue arrow points past it, and so does the path." src="../figures/stuck_before_a_box.light.svg">
 </picture>
 
 Straight before the box, the push points exactly against the pull. Nothing says left or right, so the car creeps on until it touches the box. The walls make it worse: from farther away, they push the car toward the middle of the hall, and so right at the box.
@@ -112,7 +112,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | 4 | Set `pull` to 1 | It swings from side to side, and gets slower |
 | 5 | Set `pull` to 10 | The wheels are calm. But it turns late, gets close to the walls, and has to slow down |
 | 6 | Set `pull` back to 2.5. Press **Place car**, and point the car straight at a wall | It drives up to the wall and stays there |
-| 7 | Switch [braking](emergency_braking.md) and [recovery](recovery.md) on, and place the car the same way again | It backs out, turns, and drives on. It may go the other way around |
+| 7 | Switch [braking](../safety/emergency_braking.md) and [recovery](../safety/recovery.md) on, and place the car the same way again | It backs out, turns, and drives on. It may go the other way around |
 
 ## Fine-tuning
 
@@ -131,8 +131,8 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 Only the pull has a setting, and not the push. What matters is how the two compare.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/pulls.dark.svg">
-  <img alt="The path of the car around the same track with three pulls. With pull 1, it swings between the walls. With 2.5 and with 6, it is smooth." src="figures/pulls.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/pulls.dark.svg">
+  <img alt="The path of the car around the same track with three pulls. With pull 1, it swings between the walls. With 2.5 and with 6, it is smooth." src="../figures/pulls.light.svg">
 </picture>
 
 | `pull` | 1 | 2 | **2.5** | 5 | 10 |
@@ -189,7 +189,7 @@ What lies behind the car pushes it forward and to the side, although it is alrea
 | It swings from side to side | Raise `pull`, or lower `gain` |
 | It turns late, or hits boxes | Lower `pull` |
 | It swings only in narrow places | Lower `gain`, or `speed` |
-| It stops before something | Switch [recovery](recovery.md) on |
+| It stops before something | Switch [recovery](../safety/recovery.md) on |
 
 ## Write your own
 
@@ -236,7 +236,7 @@ sim.runtime.advance(20.0)
 print(sim.state.contacts)  # 0
 ```
 
-The real code: [potential_field.py](../src/pyssarv/driver/potential_field.py). A new file in that folder adds a driver of your own, and [the page lists it](../docs/simulator.md#add-a-driver).
+The real code: [potential_field.py](../../src/pyssarv/driver/potential_field.py). A new file in that folder adds a driver of your own, and [the page lists it](../../docs/simulator.md#add-a-driver).
 
 ## How well it works
 
@@ -249,7 +249,7 @@ The real code: [potential_field.py](../src/pyssarv/driver/potential_field.py). A
 
 It drives smoothly and stays away from everything. That also makes it the slowest of the three: the walls push it toward the middle, while a fast line touches the inside of each bend.
 
-**ICRA 2025** is too hard for it. With [recovery](recovery.md) and [emergency braking](emergency_braking.md) on, it did not finish a lap from any of 6 places.
+**ICRA 2025** is too hard for it. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, it did not finish a lap from any of 6 places.
 
 ## Where it fails
 
@@ -295,7 +295,7 @@ No. The push grows as the car gets closer, so there is still a place where both 
 <details>
 <summary>Harder: how could a car notice that it is in a trap?</summary>
 
-The sum of the forces is nearly zero, or points backward. Or simply: the car stands, although the driver wants to go on. [Recovery](recovery.md) looks for the second sign, because it works with every driver.
+The sum of the forces is nearly zero, or points backward. Or simply: the car stands, although the driver wants to go on. [Recovery](../safety/recovery.md) looks for the second sign, because it works with every driver.
 
 </details>
 

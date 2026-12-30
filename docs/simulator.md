@@ -64,12 +64,12 @@ A driver drives by itself. It is off at first. <kbd>G</kbd> switches it off and 
 
 | Method | What it does | Guide |
 |---|---|---|
-| `follow_wall` | Keeps its distance to a wall, using the whole scan: `left`, `right`, `middle`, or `inside` of each bend | [Following a wall](../guides/wall_following.md) |
+| `follow_wall` | Keeps its distance to a wall, using the whole scan: `left`, `right`, `middle`, or `inside` of each bend | [Following a wall](../guides/reactive/wall_following.md) |
 | `follow_wall_pid` | The same with two beams and a PID controller, the classic way: `left`, `right` or `middle` | |
-| `follow_gap` | Steers into the middle of the widest gap | [Following gaps](../guides/following_gaps.md) |
+| `follow_gap` | Steers into the middle of the widest gap | [Following gaps](../guides/reactive/following_gaps.md) |
 | `disparity_extender` | Leaves room for the car beside every edge, and goes where it can then get farthest | |
 | `follow_gap_blaze` | The gap follower of [blaze_racer](https://github.com/airacer-ucf/blaze_racer), with the same settings | |
-| `potential_field` | Everything near pushes the car away, and the way ahead pulls it on | [Potential field](../guides/potential_field.md) |
+| `potential_field` | Everything near pushes the car away, and the way ahead pulls it on | [Potential field](../guides/reactive/potential_field.md) |
 
 The guides explain every setting, and compare the methods.
 
@@ -95,11 +95,11 @@ An assist helps whoever drives, a person or an algorithm. [Guides](../guides/REA
 
 | Assist | Key | What it does | Methods |
 |---|---|---|---|
-| Steering | <kbd>L</kbd> | Turns the wheels when the driver's steering leads to where there is no way out. [Guide](../guides/steering_assist.md) | `walls` keeps off everything the LiDAR sees, `line` stays near the line of a map |
-| Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight ahead |
-| Recovery | <kbd>X</kbd> | Backs up a little and turns when the car is stuck at a wall, then gives the car back. [Guide](../guides/recovery.md) | `back_out`, with four ways to steer |
+| Steering | <kbd>L</kbd> | Turns the wheels when the driver's steering leads to where there is no way out. [Guide](../guides/safety/steering_assist.md) | `walls` keeps off everything the LiDAR sees, `line` stays near the line of a map |
+| Braking | <kbd>B</kbd> | Slows the car so that it stops before a wall, and holds it there while the throttle is held. [Guide](../guides/safety/emergency_braking.md) | `path` looks along the car's curve, `ittc` straight ahead |
+| Recovery | <kbd>X</kbd> | Backs up a little and turns when the car is stuck at a wall, then gives the car back. [Guide](../guides/safety/recovery.md) | `back_out`, with four ways to steer |
 
-They work [well together](../guides/all_together.md). Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
+They work [well together](../guides/safety/all_together.md). Each one has the same three settings. Mode and strength are on the Drive tab, and all three under Tune:
 
 | Setting | Values | Meaning |
 |---|---|---|
@@ -109,7 +109,7 @@ They work [well together](../guides/all_together.md). Each one has the same thre
 
 - **In the readings:** *Assists* says what they do, or would do. *Limiting speed* means that the car gets less throttle than asked for, and *braking* that it slows down.
 - **When one cannot help,** the Drive tab says why, such as `line` on a map without a line. Generated tracks have one, and so do F1TENTH maps with a [centerline file](#maps).
-- **Fine-tuning:** the guides explain every setting, and which one to change: [braking](../guides/emergency_braking.md#fine-tuning), [steering](../guides/steering_assist.md#fine-tuning), [recovery](../guides/recovery.md#fine-tuning).
+- **Fine-tuning:** the guides explain every setting, and which one to change: [braking](../guides/safety/emergency_braking.md#fine-tuning), [steering](../guides/safety/steering_assist.md#fine-tuning), [recovery](../guides/safety/recovery.md#fine-tuning).
 - **Always possible:** Stop wins over every assist, and reversing is never limited. Letting go of the throttle or reversing ends a recovery.
 - **If an assist fails,** the car drives on without it, and the readings say so. The error and a Restart button are under Tune.
 - **Changing the method** keeps mode, strength and priority. Everything else belongs to the method.

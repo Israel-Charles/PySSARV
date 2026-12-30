@@ -3,8 +3,8 @@
 The car stands at a wall and cannot go forward. It backs up a little, turns while it does, and gives the car back to the driver.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/crash_with_and_without.dark.svg">
-  <img alt="Two cars come to a corner to the left, turn too late and hit the wall. The one without the assist stays there. The one with the assist backs up while turning, and drives on through the corner." src="figures/crash_with_and_without.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/crash_with_and_without.dark.svg">
+  <img alt="Two cars come to a corner to the left, turn too late and hit the wall. The one without the assist stays there. The one with the assist backs up while turning, and drives on through the corner." src="../figures/crash_with_and_without.light.svg">
 </picture>
 
 *After the crash, both drivers do everything right, but neither reverses.*
@@ -26,7 +26,7 @@ flowchart LR
     B --> A
 ```
 
-The other assists [prevent a crash](README.md). This one comes after it, and it is short: less than a second of backing up, and the driver is in charge again.
+The other assists [prevent a crash](../README.md). This one comes after it, and it is short: less than a second of backing up, and the driver is in charge again.
 
 > [!IMPORTANT]
 > It only works while the driver wants to go forward. Letting go of the throttle or reversing by hand ends it at once.
@@ -55,8 +55,8 @@ If the car stands for a whole second although the driver wants to go, the third 
 Here is the hard part. The LiDAR sits at the front and sees 270°. The 90° behind the car are missing, and that is exactly where the car has to go.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/behind_the_car.dark.svg">
-  <img alt="A car with its nose at a wall. The LiDAR sees the wall ahead and to the sides. A wedge of 90 degrees behind the car is not seen. The walls inside it are remembered from before." src="figures/behind_the_car.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/behind_the_car.dark.svg">
+  <img alt="A car with its nose at a wall. The LiDAR sees the wall ahead and to the sides. A wedge of 90 degrees behind the car is not seen. The walls inside it are remembered from before." src="../figures/behind_the_car.light.svg">
 </picture>
 
 But the car was just there. So it **remembers**: it keeps one LiDAR scan for every 10 cm of the way, up to 25 of them. When it needs to know what is behind, it puts them together, and uses the parts that it cannot see right now.
@@ -77,8 +77,8 @@ It also makes one correction: where the car has been, there is no wall. If the m
 A car that backs up straight still faces the wall. To face somewhere else, it has to turn on the way. While reversing, this works the other way around:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/reversing.dark.svg">
-  <img alt="Two cars with the front wheels turned to the left. The one that drives 0.6 m forward turns its nose by 47 degrees to the left. The one that drives 0.6 m backward turns its nose by 47 degrees to the right." src="figures/reversing.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/reversing.dark.svg">
+  <img alt="Two cars with the front wheels turned to the left. The one that drives 0.6 m forward turns its nose by 47 degrees to the left. The one that drives 0.6 m backward turns its nose by 47 degrees to the right." src="../figures/reversing.light.svg">
 </picture>
 
 **Backward, wheels to the left turn the nose to the right.** The rear goes to the left, and so the nose swings to the right.
@@ -94,8 +94,8 @@ With 0.6 m and wheels turned all the way, 24°, that is 0.6 / 0.33 × 0.445 = 0.
 There is more than one good answer, so there is a setting for it, `turn`:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/ways_back.dark.svg">
-  <img alt="The same crash in a corner to the left, and where the car stands after backing up. With gap it faces the way out. With opposite it has turned on to the left, but less. With back it points at the wall again, as before the corner. With straight it still points as it did at the wall, a little to the left." src="figures/ways_back.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/ways_back.dark.svg">
+  <img alt="The same crash in a corner to the left, and where the car stands after backing up. With gap it faces the way out. With opposite it has turned on to the left, but less. With back it points at the wall again, as before the corner. With straight it still points as it did at the wall, a little to the left." src="../figures/ways_back.light.svg">
 </picture>
 
 *Dashed: at the wall. Blue: after backing up. 0° is along the hall that the car came from, and 90° along the one it should take.*
@@ -122,7 +122,7 @@ If the driver went straight before the crash, `opposite` has no side to choose, 
 
 ## Try it
 
-Start the simulator with `pyssarv sim`. These steps need the map ICRA_2025, whose first bend is a hairpin. If the simulator does not open with it, load it on the **Map** tab. If it is not in the list there, [the README](../README.md#install) says where to get it. The assists are on the **Drive** tab.
+Start the simulator with `pyssarv sim`. These steps need the map ICRA_2025, whose first bend is a hairpin. If the simulator does not open with it, load it on the **Map** tab. If it is not in the list there, [the README](../../README.md#install) says where to get it. The assists are on the **Drive** tab.
 
 | # | Do this | Look for |
 |---|---|---|
@@ -156,7 +156,7 @@ The settings are under **Tune**, `recovery`.
 | [`margin`](#margin-how-much-room-to-leave-behind) | How much room to leave behind the car? | 0.1 m |
 | [`before`](#before-how-far-to-look-back) | Only `opposite`: how much of the way before the crash counts? | 0.5 m |
 | [`strength`](#strength-all-or-nothing) | How much may it change? | 100% |
-| `priority` | [Who has the last word?](README.md#an-assist-advises) | 7, above the other assists |
+| `priority` | [Who has the last word?](../README.md#an-assist-advises) | 7, above the other assists |
 
 All tables come from the same crashes: 23 cars that stand at a wall on ICRA 2025 or a generated track, 1.2 or 2 m wide. **Time** is until the car is 3 m farther along the track, in the middle of all results. **Tries** is how often it had to back up, and **touches** how often it hit a wall again, both on average.
 
@@ -278,7 +278,7 @@ print(steps > 0)  # True, it had to help
 > [!NOTE]
 > A program that learns by trying may learn to lean on this: crash, and get a free turn. `helping` tells when it acts, so that a crash can still cost something.
 
-The real code: [back_out.py](../src/pyssarv/assist/recovery/back_out.py) for the plan, and [memory.py](../src/pyssarv/assist/recovery/memory.py) for what is behind. A new file in that folder adds a method of your own, and the page lists it.
+The real code: [back_out.py](../../src/pyssarv/assist/recovery/back_out.py) for the plan, and [memory.py](../../src/pyssarv/assist/recovery/memory.py) for what is behind. A new file in that folder adds a method of your own, and the page lists it.
 
 ## How well it works
 

@@ -3,8 +3,8 @@
 The car watches where the driver's steering leads. When there would soon be no way out, it turns the wheels. Otherwise it leaves them alone.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/bend_with_and_without.dark.svg">
-  <img alt="Two cars drive into the same bend. The one without the assist goes straight on into the wall. The one with the assist follows the bend, 15 cm from the outer wall." src="figures/bend_with_and_without.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/bend_with_and_without.dark.svg">
+  <img alt="Two cars drive into the same bend. The one without the assist goes straight on into the wall. The one with the assist follows the bend, 15 cm from the outer wall." src="../figures/bend_with_and_without.light.svg">
 </picture>
 
 *Neither driver steers. Both ask for 2 m/s, straight on, the whole time.*
@@ -50,8 +50,8 @@ The last one is the reason for the most important rule of this page: **an assist
 A car whose front wheels are turned drives in a circle. The more they are turned, the smaller it is:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/circles.dark.svg">
-  <img alt="On the left, circles by steering angle: a radius of 3.8 m at 5 degrees, 1.9 m at 10 degrees and 0.7 m at 24 degrees. On the right, the tightest circles the floor allows: 1.5 m at 3 m/s, 2.7 m at 4 m/s and 4.2 m at 5 m/s." src="figures/circles.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/circles.dark.svg">
+  <img alt="On the left, circles by steering angle: a radius of 3.8 m at 5 degrees, 1.9 m at 10 degrees and 0.7 m at 24 degrees. On the right, the tightest circles the floor allows: 1.5 m at 3 m/s, 2.7 m at 4 m/s and 4.2 m at 5 m/s." src="../figures/circles.light.svg">
 </picture>
 
 $$R = \frac{L}{\tan\delta}$$
@@ -87,8 +87,8 @@ The assist allows 6 m/s². So the faster the car is, the less it may steer:
 Now the car can do something that a person cannot: try 21 steering angles in less than a thousandth of a second, without moving. For each one, it works out [how far its body gets](emergency_braking.md#step-3-look-where-the-car-is-going) before it touches a wall.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/fan.dark.svg">
-  <img alt="A car in front of a bend to the right, with 21 curves that fan out from it. 15 of them end at the outer wall. 6 are free for 1.3 m. The one closest to straight on needs 12 degrees." src="figures/fan.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/fan.dark.svg">
+  <img alt="A car in front of a bend to the right, with 21 curves that fan out from it. 15 of them end at the outer wall. 6 are free for 1.3 m. The one closest to straight on needs 12 degrees." src="../figures/fan.light.svg">
 </picture>
 
 *The red curves end 15 cm before the wall, since that much room is always kept.*
@@ -102,8 +102,8 @@ A bend is not one circle. Before it, a good driver goes straight, although strai
 So the car plans two moves. The first one is what the driver does now, for 0.2 s. The second one is the best of 11 curves from there.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/two_moves.dark.svg">
-  <img alt="Two moments before a bend, with the car drawn dashed where it will be 0.2 s later. In the first, three curves from the dashed place are free, so the driver is left alone. In the second, all of them end at the wall, so it is time to steer." src="figures/two_moves.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/two_moves.dark.svg">
+  <img alt="Two moments before a bend, with the car drawn dashed where it will be 0.2 s later. In the first, three curves from the dashed place are free, so the driver is left alone. In the second, all of them end at the wall, so it is time to steer." src="../figures/two_moves.light.svg">
 </picture>
 
 Is any of them free? Then the driver can still make it, and the assist does nothing. If not, it tries the 21 angles as a first move, begins with the one closest to the driver's, and takes the first that has a way out.
@@ -133,8 +133,8 @@ For a driver who never steers, the two are about equally good. The second move o
 If the car knows a line to drive along, and where it is, it does not need to search. It picks a point on the line a little ahead, and steers so that its circle goes through that point. This is called **pure pursuit**, like a dog that runs after a rabbit.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/pure_pursuit.dark.svg">
-  <img alt="A car below a line. It aims at a point on the line that is 1.0 m away and 0.40 m to the side. An arc leads from the rear axle to that point, and needs a steering angle of 14 degrees." src="figures/pure_pursuit.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/pure_pursuit.dark.svg">
+  <img alt="A car below a line. It aims at a point on the line that is 1.0 m away and 0.40 m to the side. An arc leads from the rear axle to that point, and needs a steering angle of 14 degrees." src="../figures/pure_pursuit.light.svg">
 </picture>
 
 $$\delta = \arctan\frac{2 \cdot L \cdot y}{d^2}$$
@@ -174,7 +174,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | 7 | Strength back to 100. Under **Tune**, choose the method `line`. Hold <kbd>W</kbd>, and swing with <kbd>A</kbd> and <kbd>D</kbd> | The line appears on the floor. You can swing around it, but not get far from it |
 | 8 | Set `distance` to 0 and hold only <kbd>W</kbd> | The car follows the line. One lap takes 20 seconds |
 | 9 | Set `look_ahead` to 1 | It aims 3 m ahead, and cuts the corners by up to 60 cm |
-| 10 | On the **Map** tab, load ICRA_2025 ([where to get it](../README.md#install)) | The Drive tab says *Cannot help: this map has no line*. `walls` works there too, up to [the first hairpin](#where-it-fails) |
+| 10 | On the **Map** tab, load ICRA_2025 ([where to get it](../../README.md#install)) | The Drive tab says *Cannot help: this map has no line*. `walls` works there too, up to [the first hairpin](#where-it-fails) |
 
 <details>
 <summary>Why is it hard to hit a wall in experiment 7, although <code>line</code> knows no walls?</summary>
@@ -194,11 +194,11 @@ The settings are under **Tune**, `steer_assist`. Each method has its own.
 | `line` | [`distance`](#distance-of-line-how-far-may-the-driver-go) | How far may the driver go from the line? | 0.2 m |
 | | [`look_ahead`](#look_ahead-of-line-how-far-ahead-to-aim) | How far ahead to aim? | 0.35 s |
 | Both | [`cornering`](#cornering-how-well-do-the-tires-hold) | How well do the tires hold? | 6 m/s² |
-| | [`strength`, `priority`](README.md#an-assist-advises) | How much may it change, and who has the last word? | 100%, 3 |
+| | [`strength`, `priority`](../README.md#an-assist-advises) | How much may it change, and who has the last word? | 100%, 3 |
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/steering_settings.dark.svg">
-  <img alt="The distance over 5 seconds for a driver who keeps steering to the left. With walls, the car settles about 8, 18 and 33 cm from the wall for a distance of 0.05, 0.15 and 0.3 m, and touches the wall with 0.05 m. With line, it settles at 0, 20 and 50 cm from the line." src="figures/steering_settings.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/steering_settings.dark.svg">
+  <img alt="The distance over 5 seconds for a driver who keeps steering to the left. With walls, the car settles about 8, 18 and 33 cm from the wall for a distance of 0.05, 0.15 and 0.3 m, and touches the wall with 0.05 m. With line, it settles at 0, 20 and 50 cm from the line." src="../figures/steering_settings.light.svg">
 </picture>
 
 *The driver steers 6° to the left all the time, at 2 m/s. Blue is how it is set at first.*
@@ -346,7 +346,7 @@ for _ in range(800):
 print(sim.state.contacts)  # 0
 ```
 
-The real code: [walls.py](../src/pyssarv/assist/steering/walls.py) and [line.py](../src/pyssarv/assist/steering/line.py). A new file in that folder adds a method of your own, and the page lists it.
+The real code: [walls.py](../../src/pyssarv/assist/steering/walls.py) and [line.py](../../src/pyssarv/assist/steering/line.py). A new file in that folder adds a method of your own, and the page lists it.
 
 ## How well it works
 

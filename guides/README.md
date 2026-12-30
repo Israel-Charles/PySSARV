@@ -1,18 +1,27 @@
 # Guides
 
-How the parts of PySSARV work, one at a time: with pictures, experiments to do in the simulator, and code to change.
+How the parts of PySSARV work, one at a time: with pictures, experiments to do in the simulator, and code to change. They build on each other a little, so this is a good order to read them in.
+
+## Safety
+
+Assists step in when it gets dangerous, whoever drives.
 
 | Guide | The question it answers |
 |---|---|
-| [Automatic emergency braking](emergency_braking.md) | How does a car know that it has to brake now? |
-| [Steering assistance](steering_assist.md) | How does it keep off the walls without bothering a good driver? |
-| [Recovery after a crash](recovery.md) | How does it get out of a corner that it cannot see behind? |
-| [All assists together](all_together.md) | Can they take a driver who never steers around a track? |
-| [Following a wall](wall_following.md) | How does a car drive by itself, without a map? |
-| [Following gaps](following_gaps.md) | How does it find a way past things that stand in it? |
-| [Potential field](potential_field.md) | What if everything it sees pushed it away? |
+| [Automatic emergency braking](safety/emergency_braking.md) | How does a car know that it has to brake now? |
+| [Steering assistance](safety/steering_assist.md) | How does it keep off the walls without bothering a good driver? |
+| [Recovery after a crash](safety/recovery.md) | How does it get out of a corner that it cannot see behind? |
+| [All assists together](safety/all_together.md) | Can they take a driver who never steers around a track? |
 
-They build on each other a little, so this is a good order to read them in.
+## Reactive driving
+
+These drivers decide only by what the LiDAR sees right now. They need no map.
+
+| Guide | The question it answers |
+|---|---|
+| [Following a wall](reactive/wall_following.md) | How does a car drive by itself, without a map? |
+| [Following gaps](reactive/following_gaps.md) | How does it find a way past things that stand in it? |
+| [Potential field](reactive/potential_field.md) | What if everything it sees pushed it away? |
 
 ---
 
@@ -58,7 +67,7 @@ $$\text{result} = \text{asked} + \text{strength} \cdot (\text{wanted} - \text{as
 
 At 100% the assist takes over. Below that it is a compromise, and the car may still hit something.
 
-**Priority** decides when more than one assist has something to say. The advice is applied one after the other, and the one with the highest priority comes last, so it has the last word. On the page, the arrows beside each assist change the order. [An example with numbers](all_together.md#how-they-fit-together) shows how three of them fit together.
+**Priority** decides when more than one assist has something to say. The advice is applied one after the other, and the one with the highest priority comes last, so it has the last word. On the page, the arrows beside each assist change the order. [An example with numbers](safety/all_together.md#how-they-fit-together) shows how three of them fit together.
 
 The [simulator page](../docs/simulator.md#assists) shows where the settings are.
 

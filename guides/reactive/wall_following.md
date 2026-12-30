@@ -3,8 +3,8 @@
 The car drives by itself. All it does is keep the right distance to a wall, and that is enough to get around a track it has never seen.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/four_sides.dark.svg">
-  <img alt="The same track four times. The car follows the left wall, the right wall, the middle, and the inside of each bend." src="figures/four_sides.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/four_sides.dark.svg">
+  <img alt="The same track four times. The car follows the left wall, the right wall, the middle, and the inside of each bend." src="../figures/four_sides.light.svg">
 </picture>
 
 *One lap at 3 m/s with each of the four settings, 30 cm from the wall.*
@@ -47,8 +47,8 @@ Steps 1 to 3 build the first one, and steps 4 to 6 turn it into the second.
 One beam straight to the side is not enough. If the car is turned, that beam hits the wall at a slant and comes back too long. A second beam, 50° farther to the front, solves this:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/two_beams.dark.svg">
-  <img alt="A car beside a wall, turned away from it by 15 degrees. The beam to the side is 1.04 m long, and the one 50 degrees ahead of it 2.37 m. The real distance is 1.00 m. At a place 0.7 m ahead, it will be 1.18 m." src="figures/two_beams.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/two_beams.dark.svg">
+  <img alt="A car beside a wall, turned away from it by 15 degrees. The beam to the side is 1.04 m long, and the one 50 degrees ahead of it 2.37 m. The real distance is 1.00 m. At a place 0.7 m ahead, it will be 1.18 m." src="../figures/two_beams.light.svg">
 </picture>
 
 Together, the two lengths give the angle $\alpha$ between the car and the wall, and then the real distance $D$:
@@ -103,8 +103,8 @@ $$\delta = k_p \cdot e + k_i \cdot \int e \, dt + k_d \cdot \frac{de}{dt}$$
 Here is what the settings do to a car that starts 1.25 m from the wall and should be at 0.5 m, at 4 m/s:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/following_settings.dark.svg">
-  <img alt="The distance to the wall over 5 seconds. With a look-ahead of 0.35 s and kp 1, the car reaches 0.5 m in one second and stays there. Without looking ahead, or with a kp of 0.3, it first swings past to 0.4 m. With a look-ahead of 1 s it takes 3 seconds. With a kp of 4 it swings back and forth for ever." src="figures/following_settings.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/following_settings.dark.svg">
+  <img alt="The distance to the wall over 5 seconds. With a look-ahead of 0.35 s and kp 1, the car reaches 0.5 m in one second and stays there. Without looking ahead, or with a kp of 0.3, it first swings past to 0.4 m. With a look-ahead of 1 s it takes 3 seconds. With a kp of 4 it swings back and forth for ever." src="../figures/following_settings.light.svg">
 </picture>
 
 *Blue is how it is set at first.*
@@ -124,8 +124,8 @@ The LiDAR may be off by 1 cm. The next scan comes 0.025 s later. If only the err
 Two beams see two points of the wall. What is in between, or ahead, they do not know:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/square_corner.dark.svg">
-  <img alt="A car that follows its left wall, in a corner to the right. The two beams only hit the straight wall beside it. The whole scan shows that the left wall goes around the corner and is also ahead." src="figures/square_corner.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/square_corner.dark.svg">
+  <img alt="A car that follows its left wall, in a corner to the right. The two beams only hit the straight wall beside it. The whole scan shows that the left wall goes around the corner and is also ahead." src="../figures/square_corner.light.svg">
 </picture>
 
 *The ring is the place ahead. On the right, the red line leads from there to the nearest part of the left wall, and that is the one in front.*
@@ -135,8 +135,8 @@ So `follow_wall` replaces the two beams with a question: **how far is the place 
 But which beams hit the left wall, and which the right one? A track has a way through, and there the distance jumps:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="figures/opening.dark.svg">
-  <img alt="On the left, a car before a bend to the right, with the hits on the left wall in blue and those on the right wall in green. A dashed red line between them marks the opening. On the right, the distance of each beam. Along the left wall it rises to 4.4 m, then jumps down to 1.8 m, where the right wall begins." src="figures/opening.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/opening.dark.svg">
+  <img alt="On the left, a car before a bend to the right, with the hits on the left wall in blue and those on the right wall in green. A dashed red line between them marks the opening. On the right, the distance of each beam. Along the left wall it rises to 4.4 m, then jumps down to 1.8 m, where the right wall begins." src="../figures/opening.light.svg">
 </picture>
 
 1. Begin at the nearest hit on the side to follow.
@@ -180,10 +180,10 @@ It drives at the speed you set, unless one of these is lower:
 
 | Limit | Formula | Example | Its switch |
 |---|---|---|---|
-| **The bend.** [The tires must hold the car](steering_assist.md#step-1-where-a-steering-angle-leads) on a circle of radius $R$ | $v = \sqrt{6 \cdot R}$ | Wheels at 10°: $R$ = 1.9 m, 3.4 m/s | `slow_in_bends` |
+| **The bend.** [The tires must hold the car](../safety/steering_assist.md#step-1-where-a-steering-angle-leads) on a circle of radius $R$ | $v = \sqrt{6 \cdot R}$ | Wheels at 10°: $R$ = 1.9 m, 3.4 m/s | `slow_in_bends` |
 | **The wall ahead.** It must be able to stop 0.4 m before it | $v = \sqrt{2 \cdot 4 \cdot (d - 0.4)}$ | 2 m of room: 3.6 m/s | `slow_at_walls` |
 
-The second one never goes below 0.3 m/s. A driver who stands still has given up, but one who creeps shows that it still wants to go on. This is how [recovery](recovery.md) knows that it has to help.
+The second one never goes below 0.3 m/s. A driver who stands still has given up, but one who creeps shows that it still wants to go on. This is how [recovery](../safety/recovery.md) knows that it has to help.
 
 Both limits are on at first. With both off, the car drives at the speed you set, whatever comes.
 
@@ -202,7 +202,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | 7 | Set `distance` back to 0.5, choose the method `follow wall pid`, and press <kbd>R</kbd> | Now there are only two beams. It still gets around, but the wheels are more restless |
 | 8 | Under **Tune**, `driver`, set `kp` to 5 | The wheels swing from side to side, and so does the car |
 | 9 | Set `kp` to 0.2 | It steers too little, and runs into the wall in the first tight bend |
-| 10 | Set `kp` to 1. Choose `follow wall` and `middle`. On the **Map** tab, load ICRA_2025 ([where to get it](../README.md#install)) | After about 30 seconds, it drives into a pocket beside a hairpin, and gets stuck. Press <kbd>X</kbd> for [recovery](recovery.md): it backs out, and goes on |
+| 10 | Set `kp` to 1. Choose `follow wall` and `middle`. On the **Map** tab, load ICRA_2025 ([where to get it](../../README.md#install)) | After about 30 seconds, it drives into a pocket beside a hairpin, and gets stuck. Press <kbd>X</kbd> for [recovery](../safety/recovery.md): it backs out, and goes on |
 
 ## Fine-tuning
 
@@ -306,7 +306,7 @@ With a `grip` of 0.9, this floor holds 8.8 m/s² at most. On a slippery one, set
 - **With both off,** it is too fast for the bends and hits a wall on every track. At 4 m/s, it still gets around all 8.
 - **They stand in for each other only in part.** At 4 m/s in a dead end, the car hits the wall at 0.7 m/s. With `slow_at_walls` off, it is 2.3 m/s.
 
-The [braking assist](emergency_braking.md) can do their work: with both switches off and the assist on, the car got around all 8 tracks at 6 m/s without a contact.
+The [braking assist](../safety/emergency_braking.md) can do their work: with both switches off and the assist on, the car got around all 8 tracks at 6 m/s without a contact.
 
 ### `beams`, `ki` and `kd`: only in `follow_wall_pid`
 
@@ -339,7 +339,7 @@ Close together, small errors of the LiDAR become big errors of the angle. Far ap
 | It scrapes along the wall that it does not follow | Switch `never_past_middle` on, or lower `distance` |
 | The wheels shake | Set `kd` to 0 |
 | It turns into a side road | Follow the other side, or the middle |
-| It stops at a wall | Switch [recovery](recovery.md) on |
+| It stops at a wall | Switch [recovery](../safety/recovery.md) on |
 
 > [!TIP]
 > Tune at the speed you want to drive. Begin with `kp`: raise it until the car swings, then take half of that. Change one setting at a time.
@@ -402,7 +402,7 @@ sim.runtime.advance(20.0)
 print(sim.state.contacts)  # 0
 ```
 
-The real code: [follow_wall_pid.py](../src/pyssarv/driver/follow_wall_pid.py) and [follow_wall.py](../src/pyssarv/driver/follow_wall.py). A new file in that folder adds a driver of your own, and [the page lists it](../docs/simulator.md#add-a-driver).
+The real code: [follow_wall_pid.py](../../src/pyssarv/driver/follow_wall_pid.py) and [follow_wall.py](../../src/pyssarv/driver/follow_wall.py). A new file in that folder adds a driver of your own, and [the page lists it](../../docs/simulator.md#add-a-driver).
 
 ## How well it works
 
@@ -415,7 +415,7 @@ The real code: [follow_wall_pid.py](../src/pyssarv/driver/follow_wall_pid.py) an
 | Deep doorways in the followed wall, 0.9 to 1.2 m wide | Passes them | Turns into them |
 | A box of 30 cm on the track, in many places | 59 of 60 passed | 38 of 45 passed |
 
-**ICRA 2025** was made to be too hard for reactive drivers. On its own, `follow_wall` does not finish a lap: it gets stuck in a pocket beside a hairpin. With [recovery](recovery.md) and [emergency braking](emergency_braking.md) switched on, it gets around. These are laps from 6 places on the track, with each of the four sides:
+**ICRA 2025** was made to be too hard for reactive drivers. On its own, `follow_wall` does not finish a lap: it gets stuck in a pocket beside a hairpin. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) switched on, it gets around. These are laps from 6 places on the track, with each of the four sides:
 
 | `speed` | Laps finished | Contacts | Time for a lap |
 |---|---|---|---|
