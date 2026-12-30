@@ -39,15 +39,11 @@ class Measured(Kinematic):
 class Stand(Simulation):
     """A simulation with real wheels. They stand still until `hold(False)`."""
 
-    real = True
+    real = frozenset({"wheels"})
 
     def __init__(self, *args, **options) -> None:
         super().__init__(*args, **options)
         self.hold()
-
-    def set_speed(self, speed: float) -> None:
-        if speed != 1:
-            raise ValueError("real wheels only turn in real time")
 
     def _add_car(self, physics: str) -> None:
         self.runtime.add("vesc", Vesc)

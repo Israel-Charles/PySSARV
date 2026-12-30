@@ -78,14 +78,11 @@ export class TopicTable {
     const old = this.#history.find((one) => status.now - one.now <= 1.5) ?? status;
     this.#history = this.#history.slice(this.#history.indexOf(old)).slice(-20);
     if (this.body.closest("[hidden]")) return;
-    const counts = Object.fromEntries(old.topics.map((topic) => [topic.name, topic.count]));
-    const passed = status.now - old.now;
     for (const topic of status.topics) {
       if (!this.#rows.has(topic.name)) this.#rows.set(topic.name, this.#add(topic));
       const [, writer, hz, age] = this.#rows.get(topic.name).cells;
-      const rate = passed > 0 ? (topic.count - (counts[topic.name] ?? 0)) / passed : 0;
       writer.textContent = topic.writer ?? "nobody";
-      hz.textContent = fixed(rate, 1);
+      hz.textContent = fixed(this.rate(topic.name), 1);
       age.textContent = topic.age === null ? "never" : fixed(1000 * topic.age, 0);
     }
     for (const [name, row] of this.#rows) {
@@ -93,6 +90,13 @@ export class TopicTable {
       row.remove();
       this.#rows.delete(name);
     }
+  }
+
+  // How many times per second a topic was written lately.
+  rate(name) {
+    const [old, now] = [this.#history[0], this.#history.at(-1)];
+    const count = (status) => status.topics.find((topic) => topic.name === name)?.count ?? 0;
+    return now && now.now > old.now ? (count(now) - count(old)) / (now.now - old.now) : 0;
   }
 
   #add(topic) {

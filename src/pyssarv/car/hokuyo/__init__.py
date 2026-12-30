@@ -68,7 +68,7 @@ class Hokuyo(Module):
         except LinkError as error:
             self.close()
             self._retry_at = now + _RETRY_S
-            return {"hokuyo": Device(False, problem=str(error))}
+            return {"hokuyo": Device(False, problem=str(error)), "draw_lidar": Drawing()}
         if distances is None:
             return None
         return self.look_at(distances, self._scanner, inputs["car_specs"] or CarSpecs())

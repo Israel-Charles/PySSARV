@@ -28,6 +28,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from pyssarv import __version__, compute
+from pyssarv.car.hokuyo.seen import Seen
 from pyssarv.control import ASSISTS, PRIORITY
 from pyssarv.core import ConfigError, ParamError, UnknownEntry, WiringError, describe
 from pyssarv.maps import MapError, Track, TrackOptions
@@ -143,7 +144,7 @@ class Page:
             if visitor in self._visitors:
                 self._visitors.remove(visitor)
                 self._release(visitor)
-                if self.sim.real and self._driver is None:
+                if "wheels" in self.sim.real and self._driver is None:
                     self.sim.hold()  # nobody is there to stop the wheels
                 self._tell_everyone()
 
@@ -173,7 +174,7 @@ class Page:
                 "name": self.name,
                 "version": __version__,
                 "shared": self.access.keys is not None,
-                "real": self.sim.real,
+                "real": sorted(self.sim.real),
                 "families": self._families(),
                 "track_options": [asdict(info) for info in describe(TrackOptions)],
             }
@@ -300,16 +301,33 @@ class Page:
             "doing": self._doing(control.value) if control else {},
             "unable": self._unable(),
             "layers": layers,
-            "wheels": self._wheels() if self.sim.real else None,
+            "asked": self._asked(),
+            "wheels": self._wheels() if "wheels" in self.sim.real else None,
+            "lidar": self._lidar() if "LiDAR" in self.sim.real else None,
+        }
+
+    def _asked(self) -> float:
+        """The speed that the car is told, or would be told if its motor was in use."""
+        command = self.sim.runtime.read("command")
+        vesc = self.sim.runtime.slots.get("vesc")
+        fastest = vesc.params.top_speed if vesc else math.inf
+        return max(-fastest, min(fastest, command.value.speed)) if command else 0.0
+
+    def _lidar(self) -> dict[str, Any]:
+        """Whether the real LiDAR answers, and what it sees in a few numbers."""
+        lidar, scan = self.sim.runtime.read("hokuyo"), self.sim.runtime.read("scan")
+        ready = bool(lidar and lidar.value.ready)
+        return {
+            "ready": ready,
+            "problem": lidar.value.problem if lidar else "looking for it",
+            "seen": asdict(Seen.of(scan.value)) if ready and scan else None,
         }
 
     def _wheels(self) -> dict[str, Any]:
-        """What the real motor is told, and what its controller says."""
+        """What the controller of the real motor says."""
         read = self.sim.runtime.read
-        command, telemetry, vesc = read("command"), read("telemetry"), read("vesc")
-        fastest = self.sim.runtime.slots["vesc"].params.top_speed
+        telemetry, vesc = read("telemetry"), read("vesc")
         return {
-            "asked": max(-fastest, min(fastest, command.value.speed)) if command else 0.0,
             "speed": telemetry.value.speed if telemetry else None,
             "battery": telemetry.value.battery_voltage if telemetry else None,
             "current": telemetry.value.motor_current if telemetry else None,

@@ -125,8 +125,8 @@ function begin(message) {
   $("change-key").hidden = !message.shared;
   link.on.state("");
   $("car-name").textContent = message.name;
-  document.body.classList.toggle("real-wheels", message.real);
-  $("kind").textContent = message.real ? "real wheels" : "simulation";
+  for (const part of ["wheels", "LiDAR"]) document.body.classList.toggle(`real-${part}`, message.real.includes(part));
+  $("kind").textContent = message.real.length ? `real ${message.real.join(" and ")}` : "simulation";
   document.title = `${message.name} - PySSARV`;
   explain($("page-rate"), `PySSARV ${message.version}`);
   cards.clear();
@@ -148,7 +148,9 @@ function showFrame(frame) {
   const source = frame.control?.source ?? "none";
   $("source").textContent = held ? "held still" : driver.nameOf(source);
   assists.show(frame.control, frame.doing, frame.unable);
+  $("asked-speed").textContent = fixed(frame.asked, 2);
   if (frame.wheels) showWheels(frame.wheels);
+  if (frame.lidar) showLidar(frame.lidar);
   const state = frame.state;
   if (!state) return;
   $("car-speed").textContent = fixed(state.speed, 1);
@@ -161,15 +163,24 @@ function showFrame(frame) {
   $("contacts").classList.toggle("touching", state.touching);
 }
 
-let wheelHint = "";
+let partHint = ""; // about the real parts
 
 function showWheels(wheels) {
-  $("asked-speed").textContent = fixed(wheels.asked, 2);
   $("wheel-speed").textContent = wheels.ready ? `${fixed(wheels.speed ?? 0, 2)} m/s` : "?";
   $("current").textContent = wheels.ready ? `${fixed(wheels.current ?? 0, 1)} A` : "?";
   $("battery").textContent = wheels.ready ? `${fixed(wheels.battery ?? 0, 1)} V` : "?";
-  wheelHint = wheels.problem ? `VESC: ${wheels.problem}`
+  partHint = wheels.problem ? `VESC: ${wheels.problem}`
     : held ? "The wheels are held. Press Release, and real wheels turn." : "";
+}
+
+function showLidar({ ready, problem, seen }) {
+  const meters = (far) => (seen ? (far === null ? "nothing" : `${fixed(far, 2)} m`) : "?");
+  $("scans").textContent = ready ? `${fixed(topics.rate("scan"), 0)} per second` : "?";
+  $("hits").textContent = seen ? `${fixed(100 * seen.hits, 0)}%` : "?";
+  for (const way of ["ahead", "left", "right", "nearest"]) $(way).textContent = meters(seen?.[way]);
+  const side = seen?.nearest_at > 0 ? "left" : "right";
+  $("nearest-at").textContent = seen ? `${fixed(Math.abs(seen.nearest_at), 0)}\u00b0 ${side}` : "?";
+  partHint = problem ? `LiDAR: ${problem}. To find out why, stop this and run: pyssarv check lidar` : "";
 }
 
 function showStatus(message) {
@@ -182,7 +193,7 @@ function showStatus(message) {
   view.car = status.slots.car_specs.values;
   showScales($("readout"), view.layers);
   $("who").textContent = mine ? "You are in control" : person ? `${person.name} is in control` : "Nobody is in control";
-  if (mine && !placing) hint(wheelHint);
+  if (mine && !placing) hint(partHint);
 
   const frozen = status.speed === 0;
   $("pause").textContent = frozen ? "Resume" : "Pause";

@@ -15,6 +15,8 @@ import pytest
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
+from pyssarv.car.fake import FakeCar
+from pyssarv.car.look import Look
 from pyssarv.car.stand import Stand
 from pyssarv.core import ConfigError, ConfigStore
 from pyssarv.maps import TrackOptions, generate
@@ -212,7 +214,7 @@ def test_real_wheels_are_held_when_the_page_is_closed(serve):
     (serve.folder / "vesc.toml").write_text('port = "tcp://127.0.0.1:1"\n')
     visit = serve(kind=Stand)
     page = visit()
-    assert page.wait("setup")["real"]
+    assert page.wait("setup")["real"] == ["wheels"]
     frame = page.wait(
         "frame", lambda frame: frame["wheels"]["problem"] not in ("", "looking for it")
     )
@@ -226,6 +228,25 @@ def test_real_wheels_are_held_when_the_page_is_closed(serve):
     while not visit.sim.runtime.read("control").value.held:
         assert time.perf_counter() < end
         time.sleep(0.01)
+
+
+def test_a_real_lidar_is_shown_with_what_it_sees(serve):
+    hall = generate(TrackOptions(seed=1))
+    with FakeCar(hall, lidar_port=0, vesc_port=0) as car:
+        (serve.folder / "hokuyo.toml").write_text(f'address = "{car.lidar.address}"\n')
+        page = serve(kind=Look)()
+        assert page.wait("setup")["real"] == ["LiDAR"]
+        seen = lambda frame: "lidar" in frame["layers"] and frame["lidar"]["seen"]  # noqa: E731
+        frame = page.wait("frame", seen)
+        assert frame["lidar"]["ready"]
+        assert frame["lidar"]["seen"]["hits"] == 1
+        assert 0.3 < frame["lidar"]["seen"]["left"] < 3
+        assert frame["layers"]["lidar"][0]["points"].size > 1000
+        assert frame["wheels"] is None
+        car.lidar.plugged = False
+        frame = page.wait("frame", lambda frame: not frame["lidar"]["ready"])
+        assert frame["lidar"]["problem"]
+        assert frame["lidar"]["seen"] is None
 
 
 def test_driving_tuning_and_switching_from_the_page(serve):

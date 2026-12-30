@@ -6,6 +6,7 @@ import dataclasses
 import math
 import threading
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 
@@ -31,7 +32,7 @@ class Simulation:
     Everything here can be called from any thread, before or while `runtime` runs.
     """
 
-    real = False  # whether real wheels turn
+    real: ClassVar[frozenset[str]] = frozenset()  # its real parts: "wheels" or "LiDAR"
 
     def __init__(
         self,
@@ -49,7 +50,7 @@ class Simulation:
         self.runtime.add("brake_assist", BRAKING, "path")
         self.runtime.add("recovery", RECOVERY, "back_out")
         self._add_car(physics)
-        self.runtime.add("lidar", Lidar)
+        self._add_lidar()
         self._lock = threading.RLock()
         self.use_track(track or generate())
 
@@ -123,6 +124,8 @@ class Simulation:
 
     def set_speed(self, speed: float) -> None:
         """Speed time up, slow it down, or freeze it with 0."""
+        if self.real and speed != 1:
+            raise ValueError(f"only real time works with real {' and '.join(sorted(self.real))}")
         self.runtime.set_speed(speed)
 
     def hold(self, held: bool = True) -> None:
@@ -148,6 +151,9 @@ class Simulation:
     def _add_car(self, physics: str) -> None:
         """Add what follows the commands."""
         self.runtime.add("physics", PHYSICS, physics)
+
+    def _add_lidar(self) -> None:
+        self.runtime.add("lidar", Lidar)
 
     def _folder(self) -> MapFolder:
         if self.maps is None:

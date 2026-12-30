@@ -52,16 +52,23 @@
     </div>
     <dl id="readout">
       <div class="assists"><dt>Assists</dt><dd><span id="assisting">off</span></dd></div>
-      <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
-      <div class="real"><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
-      <div class="real"><dt>Real wheels</dt><dd><span id="wheel-speed"></span></dd></div>
+      <div class="speed not-lidar"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
+      <div class="wheels lidar"><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
+      <div class="wheels"><dt>Real wheels</dt><dd><span id="wheel-speed"></span></dd></div>
       <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
-      <div><dt>Side slip</dt><dd><span id="slip">0.0</span> m/s</dd></div>
+      <div class="not-lidar"><dt>Side slip</dt><dd><span id="slip">0.0</span> m/s</dd></div>
       <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
-      <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
-      <div><dt>Laps</dt><dd id="laps">0</dd></div>
-      <div class="real"><dt>Motor</dt><dd><span id="current"></span></dd></div>
-      <div class="real"><dt>Battery</dt><dd><span id="battery"></span></dd></div>
+      <div class="not-lidar"><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
+      <div class="not-lidar"><dt>Laps</dt><dd id="laps">0</dd></div>
+      <div class="wheels"><dt>Motor</dt><dd><span id="current"></span></dd></div>
+      <div class="wheels"><dt>Battery</dt><dd><span id="battery"></span></dd></div>
+      <div class="lidar"><dt>Scans</dt><dd><span id="scans"></span></dd></div>
+      <div class="lidar"><dt>Beams that hit</dt><dd><span id="hits"></span></dd></div>
+      <div class="lidar"><dt>Ahead</dt><dd><span id="ahead"></span></dd></div>
+      <div class="lidar"><dt>Left</dt><dd><span id="left"></span></dd></div>
+      <div class="lidar"><dt>Right</dt><dd><span id="right"></span></dd></div>
+      <div class="lidar"><dt>Nearest</dt><dd><span id="nearest"></span></dd></div>
+      <div class="lidar"><dt>Nearest is at</dt><dd><span id="nearest-at"></span></dd></div>
     </dl>
     <div id="view-tools" role="group" aria-label="Car and view">
       <button id="place" class="needs-control" aria-pressed="false" data-tip="Press where the car goes, and drag to where it faces">Place car</button>
@@ -131,7 +138,7 @@
         <div><dt><kbd>L</kbd></dt><dd>Steering assist off, on</dd></div>
         <div><dt><kbd>X</kbd></dt><dd>Recovery off, on</dd></div>
         <div><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
-        <div><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
+        <div class="not-real"><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
         <div><dt><kbd>T</kbd></dt><dd>Car always faces up</dd></div>
         <div><dt><kbd>V</kbd></dt><dd>Next camera on the car</dd></div>

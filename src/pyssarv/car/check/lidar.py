@@ -11,13 +11,13 @@ import numpy as np
 from pyssarv.car.check import Report, network
 from pyssarv.car.hokuyo import Hokuyo
 from pyssarv.car.hokuyo.scanner import Scanner
+from pyssarv.car.hokuyo.seen import Seen
 from pyssarv.car.link import LinkError
 from pyssarv.car_specs import CarSpecs
 from pyssarv.messages import Scan
 
 _MEASURED_S = 2.0
 _WIDE, _HIGH = 61, 25  # characters in the picture
-_NAMES = (("ahead", 0), ("left", 90), ("right", -90))
 
 
 def check(report: Report, params: Hokuyo.Params) -> None:
@@ -84,22 +84,16 @@ def _module(scanner: Scanner, params: Hokuyo.Params, distances: np.ndarray) -> d
 
 
 def _summary(scan: Scan) -> str:
-    hit = scan.ranges < scan.max_range
-    parts = [f"{name} {_toward(scan, angle)}" for name, angle in _NAMES]
-    nearest = int(np.argmin(scan.ranges))
-    side = "left" if scan.angles[nearest] > 0 else "right"
-    turned = abs(math.degrees(scan.angles[nearest]))
+    seen = Seen.of(scan)
+    parts = [
+        f"{name} {'nothing' if far is None else f'{far:.2f} m'}"
+        for name, far in (("ahead", seen.ahead), ("left", seen.left), ("right", seen.right))
+    ]
+    side = "left" if seen.nearest_at > 0 else "right"
     return (
-        f"{', '.join(parts)}, nearest {scan.ranges[nearest]:.2f} m at {turned:.0f}° {side},"
-        f" {100 * hit.mean():.0f}% of the beams hit something"
+        f"{', '.join(parts)}, nearest {seen.nearest:.2f} m at {abs(seen.nearest_at):.0f}° {side},"
+        f" {100 * seen.hits:.0f}% of the beams hit something"
     )
-
-
-def _toward(scan: Scan, degrees: float) -> str:
-    around = np.abs(scan.angles - math.radians(degrees)) < math.radians(2)
-    ranges = scan.ranges[around]
-    ranges = ranges[ranges < scan.max_range]
-    return f"{np.median(ranges):.2f} m" if ranges.size else "nothing"
 
 
 def picture(scan: Scan) -> str:

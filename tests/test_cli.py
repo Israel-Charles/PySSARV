@@ -46,6 +46,12 @@ def test_list_shows_every_signal(run):
     assert "frequency = 0.5 Hz [0 to 10]  Repeats per second." in text
 
 
+def test_a_real_lidar_is_not_shown_while_real_wheels_turn(run):
+    code, text = run("sim", "--stand", "--lidar")
+    assert code == 1
+    assert "--lidar leaves the motor alone" in text
+
+
 def test_demo_runs_to_the_end(run, tmp_path):
     code, text = run("demo", "--seconds", "0.3")
     assert code == 0
