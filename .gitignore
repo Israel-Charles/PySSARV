@@ -232,3 +232,6 @@ keys.toml
 
 # Other files and directories to ignore
 .DS_Store
+
+# VESC Backup files
+config/vesc_backups/

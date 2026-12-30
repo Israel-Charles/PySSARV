@@ -1,0 +1,5 @@
+# The ends of the start line, seen in the driving direction.
+
+[start_line]
+left = [15.3891, 13.0103]
+right = [16.104, 11.1424]
