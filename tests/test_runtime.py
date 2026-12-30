@@ -91,6 +91,14 @@ def test_modules_run_at_their_rate(runtime):
     ]
 
 
+def test_waiting_threads_never_spin(runtime):
+    """Windows rounds the time they wait down to whole milliseconds."""
+    before = sys.getswitchinterval()
+    with runtime:
+        assert round(1e6 * sys.getswitchinterval()) >= 1000
+    assert sys.getswitchinterval() == before
+
+
 def test_small_advances_add_up(runtime):
     for _ in range(300):
         runtime.advance(1 / 300)

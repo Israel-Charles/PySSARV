@@ -19,8 +19,9 @@ from pyssarv.core.topic import Bus, Inputs, Stamped, Topic, WiringError
 log = logging.getLogger(__name__)
 
 # How often Python lets another thread run. The default of 5 ms makes a 100 Hz loop late as
-# soon as another thread is busy.
-SWITCH_INTERVAL_S = 0.0005
+# soon as another thread is busy. Windows counts in whole milliseconds: with less than one, every
+# waiting thread keeps a processor busy.
+SWITCH_INTERVAL_S = 0.001
 _STOP_TIMEOUT_S = 2.0
 _LONG_WAIT_S = 0.1
 _SHORT_WAIT_S = 0.0003

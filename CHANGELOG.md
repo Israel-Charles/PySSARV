@@ -15,8 +15,9 @@ The first part of the real car: finding and reading its parts, and turning its w
 - **Odometry** from the motor's speed and the IMU, or the steering where there is none
 - A page about the [real car](https://github.com/Israel-Charles/pyssarv/blob/main/docs/car.md), with the settings that a VESC needs, and the network of the LiDAR on each system
 - Modules can let go of ports and connections, with `close`
+- On Windows, modules that wait their turn leave the processors free
 
-**Known limits:** real VESCs were read, and one had its settings changed. Turning wheels was only tried with a pretend one. The LiDAR and the gamepads were only tried with pretend ones.
+**Known limits:** real VESCs and a real LiDAR were read, and one VESC had its settings changed. Turning wheels and the gamepads were only tried with pretend ones.
 
 ## 0.3.0
 
