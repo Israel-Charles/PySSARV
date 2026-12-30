@@ -1,8 +1,8 @@
 # Real car
 
-How to connect a VESC, a Hokuyo UST-10LX and a gamepad, and check that they work. PySSARV finds and reads them. It does not drive a real car yet, and nothing on this page makes one move.
+How to connect a VESC, a Hokuyo UST-10LX and a gamepad, check that they work, and turn the wheels of a car on a stand. Only [`pyssarv sim --stand`](#on-a-stand) moves anything. PySSARV does not drive a car on the floor yet.
 
-**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
+**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [On a stand](#on-a-stand) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
 
 ---
 
@@ -184,6 +184,12 @@ network:
 
 **macOS:** `sudo networksetup -setmanual "USB 10/100/1000 LAN" 192.168.0.15 255.255.255.0`, with the name that `networksetup -listallnetworkservices` shows.
 
+If that port already has an address for something else, this adds a second one until the next restart. `networksetup -listallhardwareports` shows its name, such as `en6`:
+
+```sh
+sudo ifconfig en6 alias 192.168.0.15 255.255.255.0
+```
+
 **Windows,** in PowerShell as administrator: `New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.0.15 -PrefixLength 24`, with the name that `Get-NetAdapter` shows.
 
 ### When the Wi-Fi uses the same addresses
@@ -241,6 +247,35 @@ What to look at while they show live:
 - **VESC:** push the car forward by hand. Speed and distance have to go up. If they go down, set `motor_reversed`.
 - **LiDAR:** compare the picture with the room. If left and right are swapped, set `upside_down`.
 - **Gamepad out of reach:** hold a bumper, then take the battery out, or walk away. Some receivers go on sending the last state, with the bumper still held, and no program can tell. Do not rely on such a gamepad to stop the car.
+
+## On a stand
+
+The motor and the steering are real, the track and the LiDAR are simulated. The simulated car moves as fast as the real wheels turn, so a driver can lap a virtual track while the car stays where it is.
+
+1. Put the car on a stand with **all wheels off the ground**, so that it cannot fall or roll off. Keep hands and cables away from the wheels.
+2. `pyssarv check vesc` should find no problem. With a timeout of 1000 ms, the wheels turn on for a second after a crash of the program.
+3. Make an easy track, and start:
+
+```sh
+pyssarv generate-map --name easy
+pyssarv sim --stand --map easy
+```
+
+The wheels are held at first, and the VESC gets no orders. **Once you press Release, real wheels turn.** The steering then goes to its middle. Try these in this order, and correct what is wrong on the Tune tab, under `vesc`. Press <kbd>Space</kbd> before you change `motor_reversed`, and Save at the end.
+
+| Try | Should happen | If not |
+|---|---|---|
+| Release, nothing else | The front wheels point straight ahead | Change `servo_middle` |
+| <kbd>A</kbd> | They steer to the left | Swap `servo_left` and `servo_right` |
+| <kbd>A</kbd>, then <kbd>D</kbd>, held | They reach each end, and the servo does not hum there | Bring `servo_left` or `servo_right` closer to the middle |
+| <kbd>W</kbd>, briefly | The wheels turn forward | Switch `motor_reversed` |
+| <kbd>W</kbd>, held | They run smoothly, and **Real wheels** reaches **Asked** | If they jerk at low speed, raise `slowest` |
+| <kbd>G</kbd> | The driver laps the track | Try another method on the Drive tab |
+
+- **To stop:** <kbd>Space</kbd>, closing the page, or Ctrl-C in the terminal.
+- **Never faster than `top_speed`,** which is 1 m/s until you raise it.
+- **If the VESC drops out,** the wheels stop by its own timeout. When it is back, driving goes on unless the wheels are held.
+- **It cannot show** grip, stopping distance, or how far the wheels really steer. In the air, they also speed up faster than on the floor.
 
 ## Without a car
 
@@ -321,11 +356,11 @@ with FakeCar(generate(), lidar_port=0, vesc_port=0) as fake:
 | Module | Reads | Writes |
 |---|---|---|
 | `Hokuyo` | `car_specs` | `scan`, `draw_lidar`, `hokuyo` |
-| `Vesc` | `command`, `car_specs` | `telemetry`, `imu`, `vesc` |
+| `Vesc` | `command`, `hold`, `car_specs` | `telemetry`, `imu`, `vesc` |
 | `ODOMETRY`, with `sensored` | `telemetry`, `imu`, `car_specs` | `odometry`, `pose` |
 
 - `hokuyo` and `vesc` tell whether the device answers, what it is, and what is wrong. Each module keeps trying to connect, once a second.
-- `Vesc` sends nothing to the motor until something writes `command`. **From then on, real wheels turn.** It brakes when commands are older than 0.25 s, and when it is closed. With Allow Braking off in the VESC, it only reads.
+- `Vesc` sends nothing to the motor until something writes `command`. **From then on, real wheels turn.** While `hold` is on from the start, it also sends nothing. It brakes when commands are older than 0.25 s, and when it is closed. With Allow Braking off in the VESC, it only reads.
 - `Hokuyo` writes no scan while the LiDAR is gone, covered or blind.
 - `sensored` measures what the IMU is off by whenever the car stands, and takes it off.
 

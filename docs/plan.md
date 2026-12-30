@@ -269,7 +269,7 @@ Only two modules know that they are in a simulator: `physics` and `lidar`. On th
 | Round | Result | Does the car move? | State |
 |---|---|---|---|
 | 1 | The VESC, LiDAR and gamepad are found, read and [checked](car.md) | No | Built |
-| 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | |
+| 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | [Virtual laps](car.md#on-a-stand) are built |
 | 3 | Assists and drivers on the car, ready for a competition | Slow laps, then faster | |
 
 ### The settings of a VESC
@@ -296,7 +296,7 @@ The same program runs with any mix of real and simulated parts, so problems show
 | Mode | VESC, motor, servo | LiDAR | Shows | State |
 |---|---|---|---|---|
 | Fake | Simulated, here or on a laptop | Simulated | Whether the car's computer keeps up, and what happens when a device fails | Built |
-| Stand | **Real, wheels off the ground** | Simulated | Directions, speed control, real delays, heat. The driver laps a virtual track while the real wheels turn and steer | |
+| Stand | **Real, wheels off the ground** | Simulated | Directions, speed control, real delays, heat. The driver laps a virtual track while the real wheels turn and steer | [Built](car.md#on-a-stand) |
 | Dry | Read only | **Real** | What the driver would do, while the car is pushed around | |
 | Floor | Real | Real | Driving | |
 

@@ -63,12 +63,13 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 
 ## Develop
 
-`main` holds the newest work, which may not be released yet. Now that is the [real car](docs/car.md): finding and checking its VESC, its Hokuyo LiDAR and a gamepad.
+`main` holds the newest work, which may not be released yet. Now that is the [real car](docs/car.md): finding and checking its VESC, its Hokuyo LiDAR and a gamepad, and turning its wheels on a stand.
 
 | Command, on `main` only | What it does |
 |---|---|
 | `pyssarv check` | Finds and reads the parts of a car, and says what to do about each problem. Nothing moves |
 | `pyssarv vesc` | Shows the settings stored in a VESC. `set` stores what a car needs, `backup`, `compare` and `restore` keep them in files |
+| `pyssarv sim --stand` | Turns the wheels of a real car on a stand, while it drives on a simulated track |
 | `pyssarv fake` | A pretend VESC and LiDAR with a simulated car behind them, to try the software of a car without one |
 
 ```sh
