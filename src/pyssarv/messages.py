@@ -102,6 +102,41 @@ class Odometry:
     yaw_rate: float
 
 
+@dataclass(frozen=True)
+class Telemetry:
+    """What the motor controller reports. The servo reports nothing, so `steering` is its order."""
+
+    speed: float
+    distance: float  # since the controller was switched on, less when going back
+    steering: float
+    motor_current: float  # A
+    battery_current: float
+    battery_voltage: float  # V
+    board_temperature: float  # degrees Celsius
+    motor_temperature: float
+    fault: str  # empty if there is none
+    timed_out: bool  # it has not been told to drive for a while, and lets go of the motor
+
+
+@dataclass(frozen=True)
+class Imu:
+    """How the car turns and is pushed, in rad/s and m/s^2. Standing level, only `up` is not 0."""
+
+    yaw_rate: float
+    forward: float
+    left: float
+    up: float
+
+
+@dataclass(frozen=True)
+class Device:
+    """Whether something connected to the car answers."""
+
+    ready: bool
+    about: str = ""  # what it is, once it has answered
+    problem: str = ""  # why it does not
+
+
 @dataclass(frozen=True, eq=False)
 class Scan:
     """One LiDAR turn. Beam `i` points at `first_angle + i * step` from the car's heading."""

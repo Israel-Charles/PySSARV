@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyssarv"
-version = "0.3.0"
+version = "0.4.0.dev0"
 description = "A standalone Python stack for small-scale autonomous racing vehicles"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -26,6 +26,7 @@ dependencies = [
     "pydantic>=2.10",
     "pyyaml>=6.0.2",
     "scipy>=1.14",
+    "serialx>=1.15",
     "starlette>=0.45",
     "tomlkit>=0.13.2",
     "uvicorn>=0.34",
