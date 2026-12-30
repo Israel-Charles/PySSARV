@@ -297,7 +297,7 @@ The same program runs with any mix of real and simulated parts, so problems show
 |---|---|---|---|---|
 | Fake | Simulated, here or on a laptop | Simulated | Whether the car's computer keeps up, and what happens when a device fails | Built |
 | Stand | **Real, wheels off the ground** | Simulated | Directions, speed control, real delays, heat. The driver laps a virtual track while the real wheels turn and steer | [Built](car.md#on-a-stand) |
-| Dry | Read only | **Real** | What the driver would do, while the car is pushed around | |
+| Dry | Read only | **Real** | What the driver would do, while the car is pushed around | [For a car that stands still](car.md#the-lidar-on-the-page), without its VESC |
 | Floor | Real | Real | Driving | |
 
 ### What lets the car move

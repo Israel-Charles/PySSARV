@@ -2,7 +2,7 @@
 
 How to connect a VESC, a Hokuyo UST-10LX and a gamepad, check that they work, and turn the wheels of a car on a stand. Only [`pyssarv sim --stand`](#on-a-stand) moves anything. PySSARV does not drive a car on the floor yet.
 
-**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [On a stand](#on-a-stand) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
+**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [The LiDAR on the page](#the-lidar-on-the-page) · [On a stand](#on-a-stand) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
 
 ---
 
@@ -223,7 +223,7 @@ Each layout is a small file in [src/pyssarv/car/gamepad](../src/pyssarv/car/game
 | `pyssarv check` | Everything below, one after the other |
 | `pyssarv check computer` | Drives a simulated car for 10 s through a pretend VESC and LiDAR, to see whether this computer keeps up |
 | `pyssarv check vesc` | Finds the VESC, reads it and its settings, then shows live what it measures |
-| `pyssarv check lidar` | Connects to the LiDAR, then draws live what it sees |
+| `pyssarv check lidar` | Connects to the LiDAR, then draws live what it sees, as text. [The page](#the-lidar-on-the-page) shows more |
 | `pyssarv check gamepad` | Finds the gamepad, then shows live what is pressed |
 
 Nothing moves, and each problem comes with what to type or do. `--address` tries another port or address than the one in the settings.
@@ -247,6 +247,30 @@ What to look at while they show live:
 - **VESC:** push the car forward by hand. Speed and distance have to go up. If they go down, set `motor_reversed`.
 - **LiDAR:** compare the picture with the room. If left and right are swapped, set `upside_down`.
 - **Gamepad out of reach:** hold a bumper, then take the battery out, or walk away. Some receivers go on sending the last state, with the bumper still held, and no program can tell. Do not rely on such a gamepad to stop the car.
+
+## The LiDAR on the page
+
+```sh
+pyssarv sim --lidar
+```
+
+The page then shows what the real LiDAR sees, 40 times a second. The car stands on an open floor and faces up. Its motor is left alone, so nothing moves.
+
+| Look at | It should |
+|---|---|
+| The dots | Look like the room. Red is near, violet is far, and the rings are 1, 2, 5 and 10 m from the LiDAR |
+| **Scans** | Be 40 per second |
+| **Beams that hit** | Be near 100% in a room. Glass, black and shiny things send nothing back |
+| **Ahead**, **Left**, **Right** | Match a tape measure, within 4 cm |
+| A hand on the left | Show up on the left, also under **Nearest**. If not, switch `upside_down` on the Tune tab, under `hokuyo`, and Save |
+| <kbd>V</kbd> | Show the same from the car |
+| <kbd>G</kbd> | Switch the driver on. **Asked**, **Steering** and the front wheels on the page show what it would do in this room |
+
+- **When the LiDAR is gone,** the page says so and shows nothing old. It goes on by itself when the LiDAR is back.
+- **One program at a time:** the LiDAR does not answer `pyssarv check lidar` while the page uses it.
+- **Beside the stand:** `pyssarv sim --stand` has a simulated LiDAR, so both can run at once. Give one of them another port, such as `--port 8001`.
+- **Another address:** `pyssarv sim --lidar 192.168.0.11`. This also shows the LiDAR of `pyssarv fake`, with `--lidar 127.0.0.1`.
+- **On a map:** with `--map` the car stands on it. **Place car** puts it where it really is, to compare the walls.
 
 ## On a stand
 
