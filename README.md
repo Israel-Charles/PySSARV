@@ -12,7 +12,7 @@ A Python-based autonomous driving stack for Small-Scale Autonomous Racing Vehicl
 | **Memory** | 4 GB | 8 GB |
 | **Free disk space** | 500 MB | 1 GB, with room for maps |
 | **Python** | 3.11 | 3.13 |
-| **numba** | Not needed for driving, with or without braking assistance | Yes, for all assists at once and for speeding time up |
+| **numba** | Not needed for driving, by hand or with a driver, and with or without braking assistance | Yes, for all assists at once and for speeding time up |
 | **Browser** | A current version of Chrome. Others were not tried | The same |
 
 No graphics card is needed, and no internet once it is installed.
@@ -29,7 +29,7 @@ Measured on a laptop from 2020 (Intel Core i7-1068NG7, 4 cores) while driving on
 | Braking only, without numba, two cores busy | 50%, 100 MB | 65%, 480 MB | All kept |
 | All assists, without numba | 110%, 90 MB | 70%, 480 MB | The LiDAR falls from 40 to 34 Hz, and steering assistance from 100 to 83 Hz |
 
-The minimum follows from these numbers, and was not tried on such a computer. The **Timing** panel of the page shows how well yours keeps up. If it falls behind, install numba, switch off an assist, or lower `beams` under **Tune**, `lidar`.
+A driver adds 5 to 8% of a core. The minimum follows from these numbers, and was not tried on such a computer. The **Timing** panel of the page shows how well yours keeps up. If it falls behind, install numba, switch off an assist, or lower `beams` under **Tune**, `lidar`.
 
 </details>
 
@@ -40,11 +40,11 @@ In a new folder:
 ```sh
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install "pyssarv[fast] @ https://github.com/Israel-Charles/pyssarv/releases/download/v0.2.0/pyssarv-0.2.0-py3-none-any.whl"
+pip install "pyssarv[fast] @ https://github.com/Israel-Charles/pyssarv/releases/download/v0.3.0/pyssarv-0.3.0-py3-none-any.whl"
 pyssarv sim
 ```
 
-The simulator opens in your browser, on a generated track. Drive with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or a gamepad, or [with your own algorithm](docs/simulator.md#drive-with-your-own-algorithm). [Assists](guides/README.md) for braking, steering and getting out of a crash can be switched on beside the map.
+The simulator opens in your browser, on a generated track. Drive with <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or a gamepad, or [with your own algorithm](docs/simulator.md#drive-with-your-own-algorithm). Or press <kbd>G</kbd>, and a [driver](guides/README.md#reactive-driving) does it: along a wall, through the gaps, or pushed by everything near it. [Assists](guides/README.md#safety) for braking, steering and getting out of a crash can be switched on beside the map.
 
 - Maps and settings are kept in the folder you start it from, in `maps/` and `config/`. The ICRA 2025 map is in the source code zip of each release: copy its `maps/` folder into yours.
 - Every version stays [available](https://github.com/Israel-Charles/pyssarv/releases), and the [changelog](CHANGELOG.md) says what each one adds. To stay on one, keep its number in the command above.

@@ -2,19 +2,24 @@
 
 What each version adds. All of them stay available under [releases](https://github.com/Israel-Charles/pyssarv/releases).
 
-## 0.3.0 (in development)
+## 0.3.0
 
-- **Following a wall:** the car drives by itself along the left or right wall, in the middle, or on the inside of each bend. A second method does it the classic way, with two beams and a PID controller
-- **Switches for its limits:** never past the middle, slower in bends, slower before walls. Each can be off
+Drivers that need no map: the car drives by itself, by what its LiDAR sees right now. They are off at first.
+
+- **Following a wall:** `follow_wall` keeps its distance to the left or right wall, drives in the middle, or on the inside of each bend. `follow_wall_pid` does it the classic way, with two beams and a PID controller
 - **Following gaps:** `follow_gap` steers into the widest gap, and `disparity_extender` goes where the car can get farthest, with room beside every edge. `follow_gap_blaze` is the gap follower of [blaze_racer](https://github.com/airacer-ucf/blaze_racer) with the same settings
-- **Potential field:** everything near pushes the car away, and the way ahead pulls it on
-- <kbd>G</kbd> switches the driver off and on, and a person at the keyboard or gamepad takes over at any time
-- Guides to wall following, following gaps, and the potential field
+- **Potential field:** with `potential_field`, everything near pushes the car away, and the way ahead pulls it on
+- **Switches for the limits of a driver:** never past the middle, slower in bends, slower before walls
+- <kbd>G</kbd> switches the driver off and on. The method can change while driving, and a person at the keyboard or gamepad takes over at any time
+- A file with one class adds a driver of your own
 - **A lap counter** below the wall contacts, and as `sim.state.laps`
 - **Place car** is on the map, so it is there in every view
 - Buttons beside each number change it in about 20 steps from its lowest to its highest value, also on a phone
-- Drivers are a family of their own, so a file with one class adds another
-- `Simulation.command` now writes to the topic `program`, which goes before `driver`
+- [Guides](https://github.com/Israel-Charles/pyssarv/blob/v0.3.0/guides/README.md#reactive-driving) to wall following, following gaps, and the potential field. All guides are now in two groups, safety and reactive driving
+
+**Changed:** `Simulation.command` writes to the topic `program` instead of `driver`, and goes before a driver that is on. The start of ICRA 2025 faces the other way around the track.
+
+**Known limits:** the drivers were tried in the simulator only. They see the walls, not where the track goes, so none of them gets around ICRA 2025 without recovery. `follow_gap_blaze` hits boxes on the track, and `potential_field` stops before one that is straight ahead. The page was tried in Chrome only.
 
 ## 0.2.0
 
