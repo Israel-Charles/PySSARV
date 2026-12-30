@@ -50,7 +50,7 @@ def _measure(report: Report, scanner: Scanner, params: Hokuyo.Params) -> None:
     shape = scanner.shape
     steps = np.diff(clocks) % (1 << 24)
     lost = int(np.sum(np.maximum(np.round(steps * shape.rate_hz / 1000) - 1, 0)))
-    rate = (len(clocks) - 1) / _MEASURED_S
+    rate = 1000 * steps.size / max(steps.sum(), 1)
     text = f"{rate:.0f} scans per second, {shape.beams} beams each"
     if scanner.damaged or lost > 0.05 * len(clocks):
         report.problem(

@@ -1,5 +1,6 @@
 import dataclasses
 import re
+import time
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ from pyssarv.car import check, fake
 from pyssarv.car.check import computer, lidar, network, vesc
 from pyssarv.car.check.network import Network
 from pyssarv.car.gamepad import STANDARD
+from pyssarv.car.hokuyo.scip import Shape
 from pyssarv.car.vesc import protocol, settings
 from pyssarv.cli import main
 from pyssarv.maps import TrackOptions, generate
@@ -107,13 +109,45 @@ def test_an_imu_mounted_another_way(run, car, tmp_path):
     assert 'set imu_up = "z"' in run("vesc", "--address", car.vesc.address)[1]
 
 
-def test_a_good_lidar(run, car):
-    code, text = run("lidar", "--address", car.lidar.address, "--seconds", "0.2")
+def test_a_lidar(run, car):
+    text = run("lidar", "--address", car.lidar.address, "--seconds", "0.2")[1]
     assert "PySSARV fake UST-10LX" in text
-    assert re.search(r"(3[5-9]|4[0-5]) scans per second, 1081 beams each", text)
+    assert re.search(r"\d+ scans per second, 1081 beams each", text)
     assert "ahead " in text
     assert text.count("^") >= 1
-    assert code == 0
+
+
+@pytest.mark.parametrize(
+    "every, said, expected",
+    [
+        (1, "ok       40 scans per second, 1081 beams each", 0),
+        (2, "PROBLEM  20 scans per second, 1081 beams each, but ", 1),
+    ],
+)
+def test_the_scans_of_a_lidar_are_counted(run, monkeypatch, every, said, expected):
+    """Not with the pretend one, which is slower itself on a busy computer."""
+
+    class Steady:
+        shape = Shape(0, 1080, 540, 1440, 40.0)
+        about, damaged = "steady", 0
+        clock = (1 << 24) - 100  # it starts again at 0 meanwhile
+
+        def __init__(self, address):
+            pass
+
+        def poll(self, wait):
+            time.sleep(0.001)
+            self.clock = (self.clock + 25 * every) % (1 << 24)
+            return np.full(1081, 2000)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(lidar, "Scanner", Steady)
+    monkeypatch.setattr(lidar, "_MEASURED_S", 0.1)
+    code, text = run("lidar")
+    assert said in text
+    assert code == expected
 
 
 def test_a_covered_lidar(run, car):
