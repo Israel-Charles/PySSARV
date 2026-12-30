@@ -240,7 +240,7 @@ class Vesc(Module):
             if answers:
                 values = protocol.values(answers[protocol.VALUES])
                 if abs(values.erpm / self.params.erpm) < _STILL:
-                    board.send(protocol.current(0.0))
+                    board.ask(protocol.VALUES, orders=[protocol.current(0.0)])
                     return
             time.sleep(0.01)
 

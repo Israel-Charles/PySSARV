@@ -185,6 +185,7 @@ class Pretend:
 
     firmware = protocol.Firmware((6, 6), "test")
     can_brake = 1
+    unsure = 0  # orders that may not have arrived yet
 
     def __init__(self):
         self.orders, self.erpm, self.closed, self.quiet = [], 0.0, False, False
@@ -196,12 +197,14 @@ class Pretend:
         self.send(*orders)
         if self.quiet:
             return {}
+        self.unsure = 0
         values = bytearray(VALUES)
         values[1 + 22 : 1 + 26] = struct.pack(">i", round(self.erpm))
         values[1 + 52] = 0  # no fault
         return {protocol.VALUES: bytes(values)}
 
     def send(self, *orders):
+        self.unsure = len(orders)
         for one in orders:
             self.orders.append(one)
             if one[0] == protocol.RPM:
@@ -210,6 +213,8 @@ class Pretend:
                 self.erpm = 0.0
 
     def close(self):
+        """Like a real port, which drops what was sent just before."""
+        del self.orders[len(self.orders) - self.unsure :]
         self.closed = True
 
 
