@@ -241,6 +241,42 @@ def test_time_and_modules_carry_on_after_a_restart(runtime):
     assert runtime.read("count").value == pytest.approx(count + 10, abs=1)
 
 
+class Port(Counter):
+    """Holds something from its first step on."""
+
+    held: ClassVar = []
+
+    def step(self, inputs, now):
+        if not self.held:
+            self.held.append(self)
+        if self.params.by == 0:
+            raise RuntimeError("wheel fell off")
+        return super().step(inputs, now)
+
+    def close(self):
+        self.held.clear()
+
+
+def test_modules_let_go_when_the_runtime_stops_and_can_start_again():
+    runtime = Runtime()
+    runtime.add("port", Port)
+    for _ in range(2):
+        with runtime:
+            wait_for(lambda: Port.held)
+        assert Port.held == []
+
+
+def test_a_module_that_failed_lets_go():
+    runtime = Runtime()
+    port = runtime.add("port", Port)
+    runtime.advance(0.1)
+    assert Port.held
+    port.tune(by=0)
+    runtime.advance(0.1)
+    assert status(runtime, "port").state == "failed"
+    assert Port.held == []
+
+
 def test_waiting_for_a_slow_module_to_stop_does_not_make_the_others_late(runtime):
     stepping = threading.Event()
 

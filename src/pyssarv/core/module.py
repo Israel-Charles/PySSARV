@@ -31,6 +31,13 @@ class Component:
     def take_over(self, state: Mapping[str, Any]) -> None:
         """Receive the state of the component this one replaces. Ignore unknown keys."""
 
+    def close(self) -> None:
+        """Let go of ports, connections and files.
+
+        Called when another component takes over, after a failure, and when the runtime stops, so
+        it can be called twice. The runtime can start again: open them in `step`, not in `__init__`.
+        """
+
 
 class Module(Component):
     """A component that runs at a set rate, reading and writing topics.

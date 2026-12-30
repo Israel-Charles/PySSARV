@@ -105,8 +105,10 @@ class Slot(Generic[C]):
             if following:
                 self.entry, self.current = following
             wanted = self._wanted[self.entry]
-        if following and hand_over:
-            self.current.take_over(self._state_of(old))
+        if following:
+            if hand_over:
+                self.current.take_over(self._state_of(old))
+            close(old, self.name)
         if wanted is not self.current.params:
             before, self.current.params = self.current.params, wanted
             self.current.params_changed(before)
@@ -138,3 +140,11 @@ class Slot(Generic[C]):
         except Exception:
             log.exception("'%s' could not hand over its state", self.name)
             return {}
+
+
+def close(component: Component, name: str) -> None:
+    """Close a component. A failure is logged, so that it does not stop the others."""
+    try:
+        component.close()
+    except Exception:
+        log.exception("'%s' could not be closed", name)

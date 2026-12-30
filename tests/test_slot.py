@@ -66,6 +66,22 @@ def test_switching_hands_over_state(slot):
     assert slot.current.count == 0
 
 
+def test_the_old_component_lets_go_before_the_new_one_is_used(slot):
+    old, closed = slot.current, []
+    old.close = lambda: closed.append(old)
+    slot.switch("disc")
+    assert closed == []
+    slot.update()
+    assert closed == [old]
+
+
+def test_a_component_that_cannot_close_is_still_replaced(slot):
+    slot.current.close = lambda: 1 / 0
+    slot.switch("disc")
+    assert slot.update() is True
+    assert slot.entry == "disc"
+
+
 def test_each_entry_keeps_its_values(slot):
     slot.tune(size=2)
     slot.switch("disc")

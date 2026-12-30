@@ -12,7 +12,7 @@ from typing import Any
 from pyssarv.core.config import ConfigStore
 from pyssarv.core.family import Family
 from pyssarv.core.module import Module
-from pyssarv.core.slot import Slot
+from pyssarv.core.slot import Slot, close
 from pyssarv.core.timing import Schedule, Spread, Timing
 from pyssarv.core.topic import Bus, Inputs, Stamped, Topic, WiringError
 
@@ -239,6 +239,7 @@ class _Runner:
         except Exception as error:
             self.error = f"{type(error).__name__}: {error}"
             log.exception("'%s' (%s) stopped after an error", self.slot.name, self.slot.entry)
+            close(self.slot.current, self.slot.name)
 
     def reschedule(self, now: float) -> None:
         self.schedule.next(self.slot.params.rate_hz, now)
@@ -288,6 +289,12 @@ class _Runner:
         )
 
     def _loop(self, runtime: Runtime) -> None:
+        try:
+            self._run(runtime)
+        finally:
+            close(self.slot.current, self.slot.name)
+
+    def _run(self, runtime: Runtime) -> None:
         stop = runtime._stop
         while not stop.is_set():
             speed = runtime.speed

@@ -67,6 +67,7 @@ class Car(Module):
 - `now` is the time in seconds. Use it instead of the system clock, so the module also works faster than real time.
 - `rate_hz` comes with `ModuleParams`. Use `rate_hz: float = rate(100.0)` for another default.
 - Do slow work, such as loading a file, in `__init__`. It runs outside the loop, even when swapping.
+- Open a port or connection in `step`, and let go of it in `close`. That is called when another module takes over, after an error, and when the runtime stops.
 - Do not change a value after returning it, since readers share the same object.
 
 A family groups modules that do the same job. Here are two ways to hold a speed:
