@@ -82,3 +82,24 @@ ruff check . && ruff format .
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part
 - [Releasing](docs/releasing.md): how a version is made
+
+## References and Credits
+
+- https://roboracer.ai/
+- https://github.com/f1tenth/f1tenth_gym_ros
+- https://github.com/f1tenth/f1tenth_system
+- https://github.com/airacer-ucf/blaze_racer
+- https://github.com/Noce99/AuRoRus
+- https://f1tenth-coursekit.readthedocs.io
+- https://airacer-ucf.github.io/workshops
+- https://single-market-economy.ec.europa.eu/news/mandatory-drivers-assistance-systems-expected-help-save-over-25000-lives-2038-2024-07-05_en
+- https://www.iihs.org/research-areas/advanced-driver-assistance
+- https://saemobilus.sae.org/content/j3016_202104
+- https://docs.nav2.org/behavior_trees/overview/detailed_behavior_tree_walkthrough.html
+- https://courses.cs.washington.edu/courses/cse478/26sp/lectures/Lecture11_PurePursuit.pdf
+- https://www.nathanotterness.com/2019/04/the-disparity-extender-algorithm-and.html
+- https://research.itu.edu.tr/en/publications/a-novel-obstacle-avoidance-algorithm-follow-the-gap-method/
+- https://ykoren.engin.umich.edu/wp-content/uploads/sites/122/2014/05/4-Potential-Field-Methods-and-Their-Inherent-Limitations-for-Mobile-Robot-Navigation.19853.pdf
+- https://doi.org/10.1177/027836498600500106
+- https://en.wikipedia.org/wiki/Maze-solving_algorithm#Hand-on-wall_rule
+- https://iroboteducation.github.io/create3_docs/api/wall-follow/
