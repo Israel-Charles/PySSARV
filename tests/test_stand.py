@@ -38,34 +38,40 @@ def orders(sim):
     return ORDERS & sim.wheels.vesc.received.keys()
 
 
-def drive(sim, seconds, speed, steering=0.0):
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
+def drive(sim, speed, steering, until):
+    """Ask for the same again and again, as long as it takes."""
+
+    def there():
         sim.command(DriveCommand(speed, steering))
-        time.sleep(0.02)
+        return until()
+
+    wait_for(there)
+
+
+def far(state, start):
+    return np.hypot(state.pose.x - start.x, state.pose.y - start.y)
 
 
 def test_nothing_is_sent_until_it_is_let_go(stand):
-    drive(stand, 0.5, 1.0, 0.2)
+    end = time.monotonic() + 0.5
+    drive(stand, 1.0, 0.2, until=lambda: time.monotonic() > end)
     assert orders(stand) == set()
     assert stand.state.speed == 0
     stand.hold(False)
-    wait_for(lambda: orders(stand) >= {protocol.BRAKE, protocol.SERVO}, 2)
+    wait_for(lambda: orders(stand) >= {protocol.BRAKE, protocol.SERVO})
 
 
 def test_the_simulated_car_moves_as_the_wheels_turn(stand):
     stand.hold(False)
-    start = stand.state.pose
-    drive(stand, 1.5, 3.0, 0.1)
-    assert stand.state.contacts == 0
-    assert stand.state.speed == pytest.approx(1.0, abs=0.05)  # as fast as its VESC may go
-    assert stand.state.speed == pytest.approx(stand.wheels.state.speed, abs=0.05)
+    start, wheels = stand.state.pose, stand.wheels
+    # It gets as fast as its VESC may go
+    drive(stand, 3.0, 0.1, until=lambda: stand.state.speed > 0.97 and wheels.state.speed > 0.97)
+    assert stand.state.speed < 1.03
     assert stand.state.steering == pytest.approx(0.1, abs=0.01)
-    moved = np.hypot(stand.state.pose.x - start.x, stand.state.pose.y - start.y)
-    assert 0.8 < moved < 1.6
     stand.hold()
-    wait_for(lambda: abs(stand.wheels.state.speed) < 0.05, 3)
-    assert abs(stand.state.speed) < 0.1
+    wait_for(lambda: abs(wheels.state.speed) < 0.05 and abs(stand.state.speed) < 0.05)
+    assert stand.state.contacts == 0
+    assert far(stand.state, start) == pytest.approx(far(wheels.state, OPEN.start), abs=0.2)
 
 
 def test_a_driver_laps_the_virtual_track(stand):
@@ -79,10 +85,9 @@ def test_a_driver_laps_the_virtual_track(stand):
 
 def test_without_its_vesc_the_car_stands(stand):
     stand.hold(False)
-    drive(stand, 1.0, 1.0)
+    drive(stand, 1.0, 0.0, until=lambda: stand.state.speed > 0.5)
     stand.wheels.vesc.plugged = False
-    drive(stand, 0.8, 1.0)
-    assert stand.state.speed == 0
+    drive(stand, 1.0, 0.0, until=lambda: stand.state.speed == 0)
     assert not stand.runtime.read("vesc").value.ready
 
 
