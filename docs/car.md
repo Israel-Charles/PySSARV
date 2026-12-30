@@ -1,0 +1,340 @@
+# Real car
+
+How to connect a VESC, a Hokuyo UST-10LX and a gamepad, and check that they work. PySSARV finds and reads them. It does not drive a real car yet, and nothing on this page makes one move.
+
+**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
+
+---
+
+## Overview
+
+```mermaid
+flowchart LR
+    B["Battery"] --> V["VESC"]
+    B --> L["LiDAR, 10 to 30 V"]
+    B --> C["Computer"]
+    C <-- "USB" --> V
+    C <-- "network cable" --> L
+    G["Gamepad"] -- "USB or Bluetooth" --> C
+    V -- "3 wires" --> M["Motor"]
+    V -- "servo plug" --> S["Steering servo"]
+```
+
+| Part | What it does | Talks through |
+|---|---|---|
+| VESC | Runs the motor at the speed it is told, and turns the servo. Measures speed, distance, currents, voltage, temperatures, and turning if it has an IMU | USB, as a serial port |
+| Hokuyo UST-10LX | Measures the distance to everything within 270°, 40 times a second | Network cable |
+| Gamepad | Lets a person drive | USB, its own receiver, or Bluetooth |
+
+## Install
+
+[uv](https://docs.astral.sh/uv/) brings its own Python and leaves that of the system alone. The commands are the same on every system:
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone https://github.com/Israel-Charles/pyssarv.git
+cd pyssarv
+uv venv --python 3.13
+uv pip install -e ".[fast]"
+source .venv/bin/activate
+pyssarv check
+```
+
+On Windows, the first line is `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`, and the one before the last is `.venv\Scripts\activate`. Open a new terminal after installing uv.
+
+| System | Its own Python | On a Jetson with |
+|---|---|---|
+| Ubuntu 26.04 | 3.14 | |
+| Ubuntu 24.04 | 3.12 | JetPack 7 |
+| **Ubuntu 22.04** | 3.10, too old | JetPack 6 |
+| Ubuntu 20.04 | 3.8, too old | JetPack 5 |
+| Ubuntu 18.04 | 3.6, too old | JetPack 4 |
+
+The first `pyssarv check` takes longer, since numba compiles the heavy math then. Do it before the car has to be ready.
+
+### Permission on Linux
+
+Linux keeps serial ports and gamepads from normal users. One file changes that for the VESC and for gamepads:
+
+```sh
+sudo cp src/pyssarv/car/99-pyssarv.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+It also names the VESC `/dev/vesc`, and stops ModemManager from talking to it as if it were a modem.
+
+## The VESC
+
+### Set it up once
+
+This is done in [VESC Tool](https://vesc-project.com/vesc_tool), with the **wheels off the ground**. The names can differ a little between its versions.
+
+1. Update the firmware. PySSARV works with 5.03 and newer.
+2. Run the motor setup, which measures the motor and asks for the battery.
+3. Set the values below, and write both the motor and the app settings.
+4. Close VESC Tool. Only one program can use the port.
+
+| Setting | Where | Default | For a car | Why |
+|---|---|---|---|---|
+| Timeout | App Settings, General | 1000 ms | **150 ms** | For this long, the motor drives on when the computer goes silent |
+| Timeout Brake Current | App Settings, General | 0 A | [See below](#the-timeout-brake-current) | At 0, the car then only rolls out |
+| Enable Servo Output | App Settings, General | False | **True** | Without it there is no steering |
+| APP to Use | App Settings, General | UART | UART or No App | PPM needs the pin that the servo is on |
+| Ramp eRPMs per second | Motor Settings, PID Controllers | 25000 | 50000 | It limits speeding up and braking, to about 5 m/s² at 25000 |
+| Allow Braking | Motor Settings, PID Controllers | True | True | Without it, a lower speed only lets the car roll |
+| Minimum ERPM | Motor Settings, PID Controllers | 900 | 900 | Below it, the motor is let go. The lowest speed in [the settings](#settings) has to be above it |
+
+PySSARV cannot see or change these values.
+
+### The timeout brake current
+
+This is what the VESC does by itself when the computer has gone silent: the program crashed, the cable came out, or the computer lost power. It turns the motor into a generator, which slows the wheels. More current brakes harder, forward and in reverse.
+
+- **0 A** lets the motor turn freely. The car rolls until something stops it.
+- **Too much** locks the wheels. The car then slides, and turning the wheels would not help.
+
+Stopping distance = speed × timeout + speed² / (2 × braking). At 3 m/s:
+
+| Timeout | Braking | Before braking | While braking | Total |
+|---|---|---|---|---|
+| 1000 ms | None | 3 m, still driven | Rolls out | More than 3 m |
+| 150 ms | Gentle, 2 m/s² | 0.45 m | 2.25 m | 2.7 m |
+| 150 ms | Firm, 4 m/s² | 0.45 m | 1.1 m | 1.6 m |
+
+How much current that takes depends on the motor, the gears, the tires and the weight. Begin with 5 A, and never leave it at 0. The servo has no timeout: it stays where it was.
+
+### Motors with and without a sensor
+
+A motor with a sensor knows its speed from standstill on. Without one, the VESC works it out from the voltage of the turning motor, which is too weak at low speeds. Such a motor starts with a jerk, and has a speed below which it does not run smoothly.
+
+## The LiDAR
+
+| Hokuyo UST-10LX | |
+|---|---|
+| Scan | 270°, 1081 beams, 0.25° apart, 40 per second |
+| Range | 0.06 to 10 m on white, 4 m on a dark surface |
+| Accuracy | ±40 mm |
+| Power | 10 to 30 V, 150 mA, and 450 mA while it starts |
+| Start | Up to 10 s. The blue light blinks until it is ready |
+| Address | `192.168.0.10`, port 10940 |
+
+- **Dark, shiny and glass walls** can send nothing back. This looks the same as nothing being there.
+- **Mount it on metal,** since it needs a heat sink. Hokuyo recommends a plate of 200 × 200 × 2 mm.
+- **Keep it out of direct sun,** and nothing within 6 cm of its window.
+- **A 3-cell battery** falls to 10 V when it is nearly empty. Then the LiDAR stops, so give it 12 V from a converter.
+- **It is not a safety device,** as Hokuyo says itself.
+
+| Wire | Goes to |
+|---|---|
+| Brown | Plus, 10 to 30 V |
+| Blue | Minus |
+| Orange, light blue, red, gray | Nothing. They are the sync output and the reset of the address |
+
+### Give the computer an address beside it
+
+The LiDAR has a fixed address and gives out none. The computer needs one that begins with `192.168.0.` too. `pyssarv check lidar` prints the commands with the right names in them.
+
+**Ubuntu with a desktop, and Jetsons.** This lasts, and leaves the Wi-Fi as it is:
+
+```sh
+sudo nmcli connection add type ethernet ifname eth0 con-name lidar ipv4.method manual ipv4.addresses 192.168.0.15/24 ipv4.never-default yes ipv6.method ignore
+sudo nmcli connection up lidar
+```
+
+`ip -brief link` lists the names. The network port may be called `eth0`, `eno1` or `enp3s0`.
+
+**Ubuntu Server.** Put this into `/etc/netplan/60-lidar.yaml`, then run `sudo netplan apply`:
+
+```yaml
+network:
+  version: 2
+  ethernets:
+    eth0:
+      addresses: [192.168.0.15/24]
+      optional: true
+```
+
+**macOS:** `sudo networksetup -setmanual "USB 10/100/1000 LAN" 192.168.0.15 255.255.255.0`, with the name that `networksetup -listallnetworkservices` shows.
+
+**Windows,** in PowerShell as administrator: `New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.0.15 -PrefixLength 24`, with the name that `Get-NetAdapter` shows.
+
+### When the Wi-Fi uses the same addresses
+
+Many routers also use `192.168.0.x`. The computer may then look for the LiDAR on the Wi-Fi. This sends only the LiDAR's address through the cable:
+
+```sh
+sudo nmcli connection add type ethernet ifname eth0 con-name lidar ipv4.method manual ipv4.addresses 192.168.0.15/32 ipv4.routes "192.168.0.10/32" ipv4.never-default yes ipv6.method ignore
+sudo nmcli connection up lidar
+```
+
+If something on the Wi-Fi has the address `192.168.0.10`, it cannot be reached meanwhile.
+
+## Gamepads
+
+On Linux, PySSARV reads a gamepad that is plugged into the car's computer by itself. On Windows and macOS, the browser reads it, as in the [simulator](simulator.md#gamepads).
+
+| Gamepad | Notes |
+|---|---|
+| Logitech F710 | Its switch on **D** works on more systems. Then the right stick is the throttle, since its triggers are only on or off |
+| Xbox One | On a cable, or Bluetooth |
+| PlayStation 4 | On a cable, or Bluetooth |
+| Others, such as 8BitDo | Work if Linux names their buttons in its [standard way](https://docs.kernel.org/input/gamepad.html) |
+
+Each layout is a small file in [src/pyssarv/car/gamepad](../src/pyssarv/car/gamepad/__init__.py), and a new file adds a gamepad. `pyssarv check gamepad` shows its id and the numbers of its buttons.
+
+## Checks
+
+| Command | What it does |
+|---|---|
+| `pyssarv check` | Everything below, one after the other |
+| `pyssarv check computer` | Drives a simulated car for 10 s through a pretend VESC and LiDAR, to see whether this computer keeps up |
+| `pyssarv check vesc` | Finds the VESC and reads it, then shows live what it measures |
+| `pyssarv check lidar` | Connects to the LiDAR, then draws live what it sees |
+| `pyssarv check gamepad` | Finds the gamepad, then shows live what is pressed |
+
+Nothing moves, and each problem comes with what to type or do. `--address` tries another port or address than the one in the settings.
+
+```
+VESC
+  ok       VESC 60_MK6 with firmware 6.05, on /dev/ttyACM0
+  ok       answers in 1.1 ms
+  ok       battery 11.8 V, board 25 °C, motor 25 °C
+  ok       IMU, with its z up
+
+LiDAR at 192.168.0.10
+  PROBLEM  no answer from tcp://192.168.0.10:10940: this computer has no address beside the LiDAR's, 192.168.0.10
+           sudo nmcli connection add type ethernet ifname eth0 con-name lidar ...
+```
+
+What to look at while they show live:
+
+- **VESC:** push the car forward by hand. Speed and distance have to go up. If they go down, set `motor_reversed`.
+- **LiDAR:** compare the picture with the room. If left and right are swapped, set `upside_down`.
+- **Gamepad out of reach:** hold a bumper, then take the battery out, or walk away. Some receivers go on sending the last state, with the bumper still held, and no program can tell. Do not rely on such a gamepad to stop the car.
+
+## Without a car
+
+`pyssarv fake` is a simulated car that can only be reached through a pretend VESC and LiDAR. They speak like the real ones, so the software of the car can be tried before the car is built.
+
+```sh
+pyssarv fake --share                               # on a laptop
+pyssarv check computer --fake 192.168.0.20         # on the car's computer, with the laptop's address
+```
+
+This way the car's computer has only its own work to do, and the scans come through a real network. Without `--fake`, `check computer` simulates the car as well, which is more work than a real car makes.
+
+## Settings
+
+The files are in `config/`, in the folder you start PySSARV from. A file needs only the values that differ from the default. `pyssarv info` shows where the folder is.
+
+**`config/vesc.toml`**
+
+| Setting | Default | |
+|---|---|---|
+| `port` | `"auto"` | Such as `"/dev/ttyACM0"` or `"COM3"`. For the UART pins, also set `rate_hz = 50`, since they are slower than USB |
+| `erpm_per_mps` | 4600 | How fast the motor turns for each m/s: pole pairs × gear ratio × 60 / tire circumference in meters |
+| `motor_reversed` | false | |
+| `servo_middle`, `servo_left`, `servo_right` | 0.5, 0.2, 0.8 | Servo positions with the wheels straight, and all the way to each side |
+| `angle_left`, `angle_right` | 0.25 rad | Wheel angles there |
+| `imu_forward`, `imu_up` | `"x"`, `"z"` | Which way of the VESC points to the car's front, and up. One of x, y, z, or -x, -y, -z |
+| `slowest` | 0.2 m/s | Lowest speed at which the motor runs smoothly |
+| `top_speed` | 1 m/s | It never drives faster than this |
+| `brake_current` | 5 A | Stops the car at the end, and keeps it still |
+
+With values from an F1TENTH car's `vesc.yaml`:
+
+| PySSARV | F1TENTH |
+|---|---|
+| `erpm_per_mps` | `speed_to_erpm_gain` |
+| `servo_middle` | `steering_angle_to_servo_offset` |
+| `servo_left`, `servo_right` | `servo_min`, `servo_max`, if `steering_angle_to_servo_gain` is negative |
+| `angle_left` | (offset − `servo_min`) / gain, without the sign |
+| `angle_right` | (`servo_max` − offset) / gain, without the sign |
+
+**`config/hokuyo.toml`**
+
+| Setting | Default | |
+|---|---|---|
+| `address` | `"192.168.0.10"` | |
+| `upside_down` | false | |
+| `max_range` | 30 m | Hits farther away are left out |
+| `fewest_hits` | 10% | With fewer of its beams hitting something, a scan is not used |
+| `most_covered` | 20% | With more of its beams ending right at the LiDAR, a scan is not used |
+
+## Use it from Python
+
+The parts of a car are [modules](core.md), like those of the simulator. This reads a pretend car:
+
+```python
+import time
+
+from pyssarv.car.fake import FakeCar
+from pyssarv.car.hokuyo import Hokuyo
+from pyssarv.car.vesc import Vesc
+from pyssarv.core import Runtime
+from pyssarv.maps import generate
+from pyssarv.odometry import ODOMETRY
+
+with FakeCar(generate(), lidar_port=0, vesc_port=0) as fake:
+    runtime = Runtime()
+    runtime.add("hokuyo", Hokuyo).tune(address=fake.lidar.address)
+    runtime.add("vesc", Vesc).tune(port=fake.vesc.address)
+    runtime.add("odometry", ODOMETRY, "sensored")
+    with runtime:
+        time.sleep(1.0)
+        print(runtime.read("scan").value.ranges.size)  # 1081
+        print(runtime.read("telemetry").value.battery_voltage)  # 11.8
+        print(runtime.read("odometry").value.speed)  # 0.0
+```
+
+| Module | Reads | Writes |
+|---|---|---|
+| `Hokuyo` | `car_specs` | `scan`, `draw_lidar`, `hokuyo` |
+| `Vesc` | `command`, `car_specs` | `telemetry`, `imu`, `vesc` |
+| `ODOMETRY`, with `sensored` | `telemetry`, `imu`, `car_specs` | `odometry`, `pose` |
+
+- `hokuyo` and `vesc` tell whether the device answers, what it is, and what is wrong. Each module keeps trying to connect, once a second.
+- `Vesc` sends nothing to the motor until something writes `command`. **From then on, real wheels turn.** It brakes when commands are older than 0.25 s, and when it is closed.
+- `Hokuyo` writes no scan while the LiDAR is gone, covered or blind.
+- `sensored` measures what the IMU is off by whenever the car stands, and takes it off.
+
+## What they say to each other
+
+### VESC
+
+Everything is sent in packets:
+
+| Bytes | Meaning |
+|---|---|
+| 1 | 2 for a short packet, 3 for one with more than 255 bytes |
+| 1 or 2 | How many bytes the message has |
+| The message | A command number, then its data |
+| 2 | Checksum: CRC-16 with polynomial 0x1021, starting at 0 |
+| 1 | 3 |
+
+| Number | Message | Data |
+|---|---|---|
+| 0 | What are you? | Answer: firmware version, name of the board |
+| 4 | What do you measure? | Answer: temperatures, currents, speed, voltage, distance, fault |
+| 65 | What does your IMU measure? | Answer: acceleration and turning along each axis |
+| 6 | Push with this current | mA |
+| 7 | Brake with this current | mA |
+| 8 | Hold this speed | ERPM: turns per minute × pole pairs of the motor |
+| 12 | Turn the servo | 0 to 1000 |
+
+Numbers have their highest byte first. Asking for the values is `02 01 04 40 84 03`. The same packets work on the UART pins, at 115200 baud. A VESC can also be reached on a CAN bus, or controlled through its PPM and ADC pins like a remote control. PySSARV does not use these.
+
+### LiDAR
+
+Hokuyo's language is called SCIP. It is text, with a line for each request:
+
+| Request | Answer |
+|---|---|
+| `QT` | Stops sending scans |
+| `VV` | Its name, firmware and serial number |
+| `PP` | How it measures: steps per turn, first, last and front step, speed |
+| `MD0000108000000` | Every scan from now on, with steps 0 to 1080 |
+
+An answer repeats the request, then has a line with a status, lines with data, and an empty line. A distance is a number of millimeters in 3 characters: each holds 6 bits, with 48 added to make it readable. `1Dh` is 1, 20, 56, so 1 × 64² + 20 × 64 + 56 = 5432 mm. Each line ends with a checksum.
+
+65533 means that nothing came back, and values below 21 that something is right at the window.

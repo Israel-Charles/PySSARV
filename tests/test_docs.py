@@ -73,6 +73,10 @@ def test_the_simulator_guide_works_as_written(run_guide):
     assert (brakes.entry, brakes.params.mode) == ("ittc", "on")
 
 
+def test_the_car_guide_works_as_written(run_guide):
+    assert run_guide("docs/car.md")[2] == ["1081", "11.8", "0.0"]
+
+
 def test_the_braking_guide_works_as_written(run_guide):
     _, _, printed = run_guide("guides/safety/emergency_braking.md")
     assert printed == ["True", "0", "0"]

@@ -63,7 +63,12 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 
 ## Develop
 
-`main` holds the newest work, which may not be released yet.
+`main` holds the newest work, which may not be released yet. Now that is the [real car](docs/car.md): finding and checking its VESC, its Hokuyo LiDAR and a gamepad.
+
+| Command, on `main` only | What it does |
+|---|---|
+| `pyssarv check` | Finds and reads the parts of a car, and says what to do about each problem. Nothing moves |
+| `pyssarv fake` | A pretend VESC and LiDAR with a simulated car behind them, to try the software of a car without one |
 
 ```sh
 git clone https://github.com/Israel-Charles/pyssarv.git
@@ -81,6 +86,7 @@ ruff check . && ruff format .
   - **Safety:** [emergency braking](guides/safety/emergency_braking.md), [steering assistance](guides/safety/steering_assist.md), [recovery after a crash](guides/safety/recovery.md), and [all of them together](guides/safety/all_together.md)
   - **Reactive driving:** [following a wall](guides/reactive/wall_following.md), [following gaps](guides/reactive/following_gaps.md), and the [potential field](guides/reactive/potential_field.md)
 - [Simulator](docs/simulator.md): the page, drivers, assists, maps, physics models, and access from other devices
+- [Real car](docs/car.md): connecting a VESC, a Hokuyo LiDAR and a gamepad, and checking them
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part
 - [Releasing](docs/releasing.md): how a version is made
@@ -105,3 +111,12 @@ ruff check . && ruff format .
 - https://doi.org/10.1177/027836498600500106
 - https://en.wikipedia.org/wiki/Maze-solving_algorithm#Hand-on-wall_rule
 - https://iroboteducation.github.io/create3_docs/api/wall-follow/
+- https://github.com/vedderb/bldc
+- https://f1tenth.readthedocs.io/en/main/getting_started/firmware/firmware_vesc.html
+- https://www.ai.uni-bremen.de/wiki/_media/software/ust-10lx_specification.pdf
+- https://www.ai.uni-bremen.de/wiki/_media/software/ust-10lx_20lx_scip_specifications_c-42-04076.pdf
+- https://github.com/puddly/serialx
+- https://docs.astral.sh/uv
+- https://docs.kernel.org/input/gamepad.html
+- https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/data/keyboards
+- https://modemmanager.org/docs/modemmanager/port-and-device-detection/

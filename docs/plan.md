@@ -1,16 +1,17 @@
 # Plan of action
 
-PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, simulation first and the real car later.
+PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, in simulation first, and then on the real car.
 
-**Contents:** [Principles](#principles) · [From manual to autonomous](#from-manual-to-autonomous) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
+**Contents:** [Principles](#principles) · [From manual to autonomous](#from-manual-to-autonomous) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Real car](#real-car) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
 
 ---
 
 ## Principles
 
 - **Easy to run.** One `pip install`, one command, one browser page. No ROS, Docker or Node.
-- **Portable.** Runs on current macOS, Windows and Linux, and tests run on all three. Code for one system only, such as a device driver, stays in its own module.
+- **Portable.** Runs on current macOS, Windows and Linux, and tests run on all three. Code for one system only, such as reading a gamepad, stays in its own module. Where a choice has to be made for the car's computer, Ubuntu 22.04, 20.04 and 24.04 come first.
 - **Maintained dependencies.** Few packages, each with recent releases and wheels for all three systems. Heavier ones are optional extras.
+- **One command for a whole setup.** The car, its driver, its assists and their values start together. In a competition there is no time for more.
 - **Standalone features.** Each feature is a module with plain inputs and outputs. It can be used and tested alone, then plugged into the whole.
 - **Take what you need.** A feature runs only when chosen, heavy dependencies are optional, and every release stays available.
 - **No hidden clock.** A module exposes `step(inputs, now) -> outputs` and owns no thread or timer. The same code runs live, faster than real time in tests, and on the car.
@@ -215,9 +216,10 @@ The guides have all measurements: [braking](../guides/safety/emergency_braking.m
 
 | Part | Recommended | Why | Alternatives |
 |---|---|---|---|
-| VESC | Own driver on `serialx` | Few commands are needed, and packet code can be tested without hardware. `serialx` is actively maintained on all three systems | **`pyserial`:** long proven, but its last release is from 2020. **Third-party VESC package:** less code, depends on its upkeep |
+| VESC | Own driver on `serialx`, over USB | Few commands are needed, and packet code can be tested without hardware. `serialx` is actively maintained on all three systems | **`pyserial`:** long proven, but its last release is from 2020. **Third-party VESC package:** less code, depends on its upkeep |
 | Hokuyo LiDAR | Own SCIP 2.0 driver over TCP | Same reasons | **Third-party package:** same trade-off |
-| Gamepad | Browser Gamepad API in simulation, direct Linux device on the car | No install on a laptop, and no Wi-Fi between pad and car | **pygame-ce:** one path for both, larger dependency |
+| Gamepad | Browser Gamepad API in simulation, `/dev/input/event*` on the car | No install on a laptop, and no Wi-Fi between pad and car. The older `/dev/input/js0` is missing on JetPack 6 | **pygame-ce:** one path for both, larger dependency |
+| Python on the car | [uv](https://docs.astral.sh/uv/) | Ubuntu 22.04 and older come with a Python that is too old. uv puts another one beside it, with the same commands everywhere | **Docker:** the whole system comes along, and devices have to be passed in. **Building Python:** slow on a small computer |
 
 Gamepads to support: PlayStation 4, Xbox One, Logitech F710 and 8BitDo Ultimate 2C Wireless. On the car, each one gets a small layout file, so adding another needs no code.
 
@@ -260,13 +262,46 @@ Maps can be copied to and from the F1TENTH stack without conversion.
 
 - **Import:** also accepts PGM and TIFF. If the YAML's image path is from another machine, the image beside the YAML is used.
 
+## Real car
+
+Only two modules know that they are in a simulator: `physics` and `lidar`. On the car, `vesc` and `hokuyo` take their places, and the control, drivers and assists stay as they are. It is built in three rounds, each tried on the car before the next:
+
+| Round | Result | Does the car move? | State |
+|---|---|---|---|
+| 1 | The VESC, LiDAR and gamepad are found, read and [checked](car.md) | No | Built |
+| 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | |
+| 3 | Assists and drivers on the car, ready for a competition | Slow laps, then faster | |
+
+### Hardware in the loop
+
+The same program runs with any mix of real and simulated parts, so problems show up before the car is on the floor.
+
+| Mode | VESC, motor, servo | LiDAR | Shows | State |
+|---|---|---|---|---|
+| Fake | Simulated, here or on a laptop | Simulated | Whether the car's computer keeps up, and what happens when a device fails | Built |
+| Stand | **Real, wheels off the ground** | Simulated | Directions, speed control, real delays, heat. The driver laps a virtual track while the real wheels turn and steer | |
+| Dry | Read only | **Real** | What the driver would do, while the car is pushed around | |
+| Floor | Real | Real | Driving | |
+
+### What lets the car move
+
+Starting the program never moves the car. One setting, `go`, decides what does. It works with and without a gamepad.
+
+| `go` | The car moves | With a gamepad | Without |
+|---|---|---|---|
+| **`hold`** (default) | Only while something is held | One bumper to drive by hand, the other for the driver | On the page: the driving keys, or a button to hold for the driver |
+| **`start`** | From one press until Stop | Its start button | The page's Start button, or Enter in the terminal |
+
+- With `start`, something that can stop the car has to stay connected: the page, a gamepad or the terminal. If the last one is lost for a second, the car stops.
+- The VESC's own timeout stops the car when the computer goes silent.
+
 ## Odometry with a VESC
 
 Speed and turning sources are chosen separately, with a preset per motor type.
 
 | Preset | Speed from | Turning from |
 |---|---|---|
-| Sensored | VESC telemetry (ERPM) | IMU yaw rate, or commanded steering |
+| Sensored, built | VESC telemetry (ERPM) | IMU yaw rate, or commanded steering |
 | Sensorless | Commanded speed, limited by acceleration. Telemetry optional above a set speed | IMU yaw rate, or commanded steering |
 
 The simulator produces the same signals, including poor low-speed telemetry, so both presets are tested before the car.
@@ -279,7 +314,9 @@ How often each part runs decides how well the car drives, so every rate is a par
 |---|---|---|
 | Physics | 100 Hz, in 5 ms steps inside | Smooth motion, and the tire model stays stable |
 | Command priority | 100 Hz | Adds at most 10 ms of delay |
-| LiDAR | 40 Hz | As the Hokuyo UTM-30LX-EW |
+| LiDAR | 40 Hz | As the Hokuyo UTM-30LX-EW and UST-10LX |
+| VESC | 100 Hz | As fast as commands come |
+| Odometry | 100 Hz | As fast as the VESC measures |
 | Assists | 100 Hz | They follow the car between two scans. At 8 m/s it moves 20 cm in that time |
 | Driver | 40 Hz | Once per scan |
 | Page | 60 Hz | Smooth to watch. It never slows the car down |
@@ -297,7 +334,7 @@ The car drives without a screen, so its page is opened from laptops and phones o
 | Two developers drive at once | One page is in control. Taking over is a deliberate click, and shows on every page |
 | Another website sends commands through a developer's browser | Connections are only accepted from the car's own page |
 | Someone listens on the network and reads a key | An SSH tunnel, which is encrypted |
-| The network fails | The car stops after 0.25 s without a command. On the car, the held button is on a gamepad connected to it directly |
+| The network fails | The car stops after 0.25 s without a command. A gamepad that is connected to the car directly does not need the network |
 
 For encryption without a tunnel:
 
@@ -314,7 +351,8 @@ These apply from phase 1.
 - **Priority:** gamepad, then keyboard, then a program from outside (topic `program`), then the driver (topic `driver`).
 - **Stale commands:** anything older than 0.25 s stops the car.
 - **Assists:** they only advise. Stop wins over them, a person can always reverse, and advice older than 0.25 s is left out.
-- **Deadman:** on the real car, autonomy runs only while a button is held.
+- **Go:** a real car moves only [when a person says so](#what-lets-the-car-move).
+- **Checks:** what looks at the car's parts never moves them.
 - **Network:** the page is local by default. Opening it to other devices is opt-in and needs a key, since it can drive the car.
 - **Walls:** the simulator detects contact. The car slides along the wall or stops, as set.
 
@@ -324,11 +362,11 @@ These apply from phase 1.
 |---|---|---|
 | **8BitDo Ultimate 2C Wireless over its USB-C dongle:** the Mac only finds it in D-input mode, and the browser then reports no standard layout, so the page cannot use it | Intel Mac | Connect it over Bluetooth |
 
-A layout file for the gamepad, as planned for the car, would solve it: which axis steers, and which ones are the triggers.
+A layout file for the gamepad, as [on the car](car.md#gamepads), would solve it: which axis steers, and which ones are the triggers.
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 to 3 are built.
+Each phase ends with something to run and see, plus tests. Phases 0 to 3 are built, and phase 4 has begun.
 
 | # | Phase | Done when |
 |---|---|---|
@@ -336,17 +374,16 @@ Each phase ends with something to run and see, plus tests. Phases 0 to 3 are bui
 | 1 | Maps, simulator, page | A simulated car is driven with WASD and its LiDAR hits are drawn. The physics model is switched and tuned while driving. An algorithm drives from Python. An F1TENTH map loads unchanged, and a saved one follows the same format |
 | 2 | Driver assistance | Each assist is tuned, switched, and combined with the others and with any driver. Driving straight at a wall ends in a stop before it. The steering assist keeps the car off the walls, or near a line. A crashed car backs out and drives on. A guide explains each assist |
 | 3 | Reactive driving | Drivers use the same input as an algorithm in Python. Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
-| 4 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
-| 5 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
-| 6 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
-| 7 | Mapping | A map built from a recorded lap is saved and raced on |
-| 8 | Opponents, detection, overtaking | The car passes a slower opponent without contact, by leaving its race line and by switching to another one |
-| 9 | MPC | It is compared with pure pursuit on the same track |
-| 10 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
-| 11 | Hardware and calibration | Wheels-up checks pass, then the car drives slow laps |
+| 4 | Real car | Its parts are found and read. Checks with the wheels off the ground pass, and the wheels lap a virtual track. Then the car drives laps by itself, started with one command |
+| 5 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
+| 6 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
+| 7 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
+| 8 | Mapping | A map built from a recorded lap is saved and raced on |
+| 9 | Opponents, detection, overtaking | The car passes a slower opponent without contact, by leaving its race line and by switching to another one |
+| 10 | MPC | It is compared with pure pursuit on the same track |
+| 11 | Learning-based and hybrid drivers | A trained policy laps a track it was not trained on |
 
-- Phases 4 and 5 can swap.
-- Phase 11 can start any time after phase 3, because drivers use the same inputs and outputs as the simulator.
+- Phases 5 and 6 can swap.
 - New family entries can be added any time after their family exists.
 
 ## Releases
@@ -358,15 +395,15 @@ Each group of phases ends with a release, so that people can use what is there w
 | **0.1.0** | 0, 1 | The simulator |
 | **0.2.0** | 2 | Emergency braking, steering help, recovery after a crash |
 | **0.3.0** | 3 | Drivers that need no map: following walls and gaps, and a potential field |
-| Benchmarks | 4 | Recording, lap times, comparisons |
-| Race line | 5 | Planning a line and following it |
-| Position and mapping | 6, 7 | Odometry, localization, building maps |
-| Racing others | 8 | Opponents, detection, overtaking |
-| Advanced drivers | 9, 10 | MPC, learning-based and hybrid drivers |
-| Real car | 11 | Hardware and calibration |
+| 0.4.0 | 4 | The real car |
+| Benchmarks | 5 | Recording, lap times, comparisons |
+| Race line | 6 | Planning a line and following it |
+| Position and mapping | 7, 8 | Odometry, localization, building maps |
+| Racing others | 9 | Opponents, detection, overtaking |
+| Advanced drivers | 10, 11 | MPC, learning-based and hybrid drivers |
 
 - **A release holds everything built so far.** To have the simulator and nothing else, stay on 0.1.0. To have it with the assists but without drivers, stay on 0.2.0. To have it with drivers that need no map, stay on 0.3.0.
-- **Numbers** follow the order in which groups are finished: 0.4.0 is the next one, whichever it is. Fixes count up the last number, as in 0.1.1.
+- **Numbers** follow the order in which groups are finished: 0.5.0 is the one after the real car, whichever it is. Fixes count up the last number, as in 0.1.1.
 - **Old versions** stay available. They get a fix only when it is worth it to the people who stay on them.
 
 [Releasing](releasing.md) has the steps.
