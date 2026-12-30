@@ -65,25 +65,54 @@ It also names the VESC `/dev/vesc`, and stops ModemManager from talking to it as
 
 ### Set it up once
 
-This is done in [VESC Tool](https://vesc-project.com/vesc_tool), with the **wheels off the ground**. The names can differ a little between its versions.
+1. In [VESC Tool](https://vesc-project.com/vesc_tool), update the firmware. PySSARV works with 5.03 and newer.
+2. Run its motor setup with the **wheels off the ground**. It measures the motor and asks for the battery.
+3. Close VESC Tool. Only one program can use the port.
+4. `pyssarv vesc set` stores what else a car needs, and `pyssarv check vesc` says what is left to do.
 
-1. Update the firmware. PySSARV works with 5.03 and newer.
-2. Run the motor setup, which measures the motor and asks for the battery.
-3. Set the values below, and write both the motor and the app settings.
-4. Close VESC Tool. Only one program can use the port.
-
-| Setting | Where | Default | For a car | Why |
+| Setting | In VESC Tool | Default | For a car | Why |
 |---|---|---|---|---|
-| Timeout | App Settings, General | 1000 ms | **150 ms** | For this long, the motor drives on when the computer goes silent |
-| Timeout Brake Current | App Settings, General | 0 A | [See below](#the-timeout-brake-current) | At 0, the car then only rolls out |
-| Enable Servo Output | App Settings, General | False | **True** | Without it there is no steering |
-| APP to Use | App Settings, General | UART | UART or No App | PPM needs the pin that the servo is on |
-| Ramp eRPMs per second | Motor Settings, PID Controllers | 25000 | 50000 | It limits speeding up and braking, to about 5 m/s² at 25000 |
-| Allow Braking | Motor Settings, PID Controllers | True | **True** | Without it, a lower speed only lets the car roll. PySSARV then does not drive at all |
-| Minimum ERPM | Motor Settings, PID Controllers | 900 | 900 | Below it, the motor is let go. The lowest speed in [the settings](#settings) has to be above it |
-| Battery Voltage Cutoff Start, End | Set by the motor setup | 10 V, 8 V | To fit the battery, such as 10.2 V and 9 V for 3 cells | From the first one down the motor gets less current, and none below the second |
+| `timeout` | Timeout | 1000 ms | **150 ms** | For this long, the motor drives on when the computer goes silent |
+| `timeout_brake` | Timeout Brake Current | 0 A | **5 A**, [then measured](#the-timeout-brake-current) | At 0, the car then only rolls out |
+| `servo_output` | Enable Servo Output | off | **on** | Without it there is no steering |
+| `app` | APP to Use | uart | uart or none | The ones with ppm need the pin that the servo is on |
+| `allow_braking` | Allow Braking | on | **on** | Without it, a lower speed only lets the car roll. PySSARV then does not drive at all |
+| `ramp` | Ramp eRPMs per second | 25000 | **40000** | It limits speeding up and braking, to about 5 m/s² at 25000. The car needs at least its `max_braking` × `erpm_per_mps` |
+| `min_erpm` | Minimum ERPM | 900 | | Below it, the motor is let go. The lowest speed in [the settings](#settings) has to be above it |
+| `cut_start`, `cut_end` | Battery Voltage Cutoff Start, End | 10 V, 8 V | 3.4 V and 3 V for each cell | From the first one down the motor gets less current, and none below the second |
 
-`pyssarv check vesc` reads these values and says which ones do not suit a car. It does not change them.
+### Show, save and change its settings
+
+| Command | What it does |
+|---|---|
+| `pyssarv vesc` | Shows the settings above, and what a car needs |
+| `pyssarv vesc set` | Stores what a car needs |
+| `pyssarv vesc set timeout=100 ramp=50000` | Stores these values |
+| `pyssarv vesc set --cells 3` | Fits the voltage limits to a battery with 3 cells |
+| `pyssarv vesc backup first_car` | Saves all settings of the VESC in a file. Without a name, it gets the date |
+| `pyssarv vesc compare first_car` | Shows what differs from a backup. Without a name, from the last one |
+| `pyssarv vesc restore first_car` | Puts a backup back. Without a name, the last one |
+
+```
+  setting         now            new
+  allow_braking   off            on
+  ramp            25000 ERPM/s   40000 ERPM/s
+  timeout         1000 ms        150 ms
+  timeout_brake   0 A            5 A
+
+The VESC restarts after that. Leave the battery and the cable connected.
+Store this in the VESC? [y/N] y
+  saved what it had: config/vesc_backups/2026-01-31_10-15-00.toml
+  stored. It restarts now, which can take 15 s
+Done. The VESC still has these settings after the restart.
+To go back to what it had: pyssarv vesc restore 2026-01-31_10-15-00
+```
+
+- **It asks first,** and saves what the VESC had.
+- **It restarts the VESC and compares,** since only that shows whether the settings were kept.
+- **Not while the motor turns,** since the VESC lets go of it to store.
+- **A backup holds everything,** also what was measured for the motor. It fits only the same firmware version. After an update of the firmware, run the motor setup again.
+- **Everything else stays as it is.** With a firmware whose settings PySSARV does not know, it changes nothing. It knows the releases from 5.03 to 7.00.
 
 ### The timeout brake current
 
@@ -100,7 +129,7 @@ Stopping distance = speed × timeout + speed² / (2 × braking). At 3 m/s:
 | 150 ms | Gentle, 2 m/s² | 0.45 m | 2.25 m | 2.7 m |
 | 150 ms | Firm, 4 m/s² | 0.45 m | 1.1 m | 1.6 m |
 
-How much current that takes depends on the motor, the gears, the tires and the weight. Begin with 5 A, and never leave it at 0. The servo has no timeout: it stays where it was.
+How much current that takes depends on the motor, the gears, the tires and the weight. Begin with 5 A, and never leave it at 0: `pyssarv vesc set timeout_brake=5`. The servo has no timeout: it stays where it was.
 
 ### Motors with and without a sensor
 
@@ -200,8 +229,7 @@ VESC
   ok       battery 11.8 V, board 25 °C, motor 25 °C
   ok       IMU, with its z up
   PROBLEM  when the computer goes silent, it drives on for 1000 ms, then only lets the car roll
-           In VESC Tool, App Settings, General: Timeout 150 ms, Timeout Brake Current 5 A
-  ok       changes speed by up to 5.4 m/s²
+           pyssarv vesc set timeout=150 timeout_brake=5
 
 LiDAR at 192.168.0.10
   PROBLEM  no answer from tcp://192.168.0.10:10940: this computer has no address beside the LiDAR's, 192.168.0.10
@@ -221,6 +249,7 @@ What to look at while they show live:
 ```sh
 pyssarv fake --share                               # on a laptop
 pyssarv check computer --fake 192.168.0.20         # on the car's computer, with the laptop's address
+pyssarv vesc --address tcp://192.168.0.20:10941    # the settings of the pretend VESC
 ```
 
 This way the car's computer has only its own work to do, and the scans come through a real network. Without `--fake`, `check computer` simulates the car as well, which is more work than a real car makes.
@@ -320,12 +349,14 @@ Everything is sent in packets:
 | 4 | What do you measure? | Answer: temperatures, currents, speed, voltage, distance, fault |
 | 65 | What does your IMU measure? | Answer: acceleration and turning along each axis |
 | 14, 17 | What are your motor settings, and your app settings? | Answer: all of them in one block |
+| 13, 16 | Store these motor settings, or app settings | The whole block. Answer: only that it was taken |
 | 6 | Push with this current | mA |
 | 7 | Brake with this current | mA |
 | 8 | Hold this speed | ERPM: turns per minute × pole pairs of the motor |
 | 12 | Turn the servo | 0 to 1000 |
+| 29 | Start again | |
 
-Numbers have their highest byte first. Asking for the values is `02 01 04 40 84 03`. The place of each setting in its block changes with the firmware, and the number at the start of the block tells which layout it has. PySSARV knows those of the releases from 5.03 to 7.00. The same packets work on the UART pins, at 115200 baud. A VESC can also be reached on a CAN bus, or controlled through its PPM and ADC pins like a remote control. PySSARV does not use these.
+Numbers have their highest byte first. Asking for the values is `02 01 04 40 84 03`. The place of each setting in its block changes with the firmware, and the number at the start of the block tells which layout it has. A VESC does not take a block with another number. The same packets work on the UART pins, at 115200 baud. A VESC can also be reached on a CAN bus, or controlled through its PPM and ADC pins like a remote control. PySSARV does not use these.
 
 ### LiDAR
 

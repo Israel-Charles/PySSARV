@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from pyssarv.car.link import Link, LinkError, host_and_port
-from pyssarv.car.vesc import Vesc, board, protocol, settings
+from pyssarv.car.vesc import Vesc, board, protocol
 from pyssarv.core import Inputs
 from pyssarv.messages import DriveCommand
 
@@ -81,38 +81,12 @@ def test_values_are_read_in_their_units():
 def test_the_firmware_and_the_imu_are_read():
     found = protocol.firmware(b"\x00\x06\x0560_MK6\x00" + bytes(15))
     assert str(found) == "VESC 60_MK6 with firmware 6.05"
+    assert found.id == "00" * 12
     sent = b"\x41\x01\xf8" + struct.pack(">6f", 0.5, 0, 1, 0, 0, 90)
     assert protocol.imu(sent) == protocol.RawImu((0.5, 0, 1), (0, 0, 90))
     assert protocol.imu(b"\x41\x01\xf8" + bytes(24)) is None
     with pytest.raises(protocol.ProtocolError):
         protocol.imu(b"\x41\x00\x07" + bytes(24))
-
-
-def test_settings_are_read_and_changed_in_every_layout():
-    new = {
-        protocol.MOTOR_SETTINGS: dict(
-            cut_start=10.2, cut_end=9.0, slowest=500.0, allow_braking=1, ramp=25000.0
-        ),
-        protocol.APP_SETTINGS: dict(timeout=150, timeout_brake=5.0, servo_output=1, app=3),
-    }
-    for (block, signature), layout in settings._LAYOUTS.items():
-        sent = struct.pack(">BI", block, signature) + bytes(range(256)) * 2
-        got = settings.changed(sent, **new[block])
-        assert settings.read(got) == pytest.approx(new[block])
-        size = sum(struct.calcsize(kind) for _, kind in layout.values())
-        assert len(got) == len(sent)
-        assert sum(a != b for a, b in zip(sent, got, strict=True)) <= size
-        with pytest.raises(protocol.ProtocolError, match="cut off"):
-            settings.read(sent[:20])
-
-
-def test_settings_with_an_unknown_layout_are_left_alone():
-    unknown = struct.pack(">BI", protocol.APP_SETTINGS, 1) + bytes(300)
-    assert settings.read(unknown) is None
-    with pytest.raises(protocol.ProtocolError, match="not known"):
-        settings.changed(unknown, timeout=150)
-    with pytest.raises(protocol.ProtocolError):
-        settings.read(b"\x11")
 
 
 # The port

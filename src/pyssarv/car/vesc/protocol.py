@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 FIRMWARE, VALUES, CURRENT, BRAKE, RPM, SERVO, ALIVE, IMU = 0, 4, 6, 7, 8, 12, 30, 65
 MOTOR_SETTINGS, APP_SETTINGS = 14, 17
+STORE = {MOTOR_SETTINGS: 13, APP_SETTINGS: 16}
+RESTART = 29
 OLDEST = (5, 3)  # firmware
 
 _LONGEST = 512  # bytes in one message
@@ -38,6 +40,7 @@ class ProtocolError(ValueError):
 class Firmware:
     version: tuple[int, int]
     hardware: str
+    id: str = ""  # no other VESC has the same
 
     def __str__(self) -> str:
         return f"VESC {self.hardware} with firmware {self.version[0]}.{self.version[1]:02d}"
@@ -151,8 +154,8 @@ def ask(what: int) -> bytes:
 def firmware(message: bytes) -> Firmware:
     if len(message) < 3 or message[0] != FIRMWARE:
         raise ProtocolError("not a firmware version")
-    name = message[3:].partition(b"\0")[0].decode("ascii", "replace")
-    return Firmware((message[1], message[2]), name)
+    name, _, rest = message[3:].partition(b"\0")
+    return Firmware((message[1], message[2]), name.decode("ascii", "replace"), rest[:12].hex())
 
 
 def values(message: bytes) -> Values:

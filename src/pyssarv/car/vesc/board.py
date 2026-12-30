@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Iterable
 
@@ -14,6 +15,10 @@ from pyssarv.car.vesc import protocol, settings
 USB_ID = (0x0483, 0x5740)
 REPLY_S = 0.05
 SETTINGS_S = 0.5  # they are long, and slow on the UART pins
+STORING_S = 10.0  # at most, usually 0.3
+_RESTARTS_S = 5.0  # at most until it goes away, usually 0.2
+_ASK_AGAIN_S = 1.0
+_GONE = 3  # questions without an answer
 
 
 def ports() -> list[str]:
@@ -34,7 +39,10 @@ def find(port: str = "auto") -> str:
 
 
 class Board:
-    """An open connection to a VESC."""
+    """An open connection to a VESC.
+
+    What is sent just before closing can get lost. If it matters, ask something with it.
+    """
 
     def __init__(self, address: str) -> None:
         self._link = Link(address)
@@ -58,6 +66,9 @@ class Board:
     ) -> dict[int, bytes]:
         """Send orders and questions together. Returns the answers that came, by question."""
         self.send(*orders, *map(protocol.ask, what))
+        return self._answers(what, within)
+
+    def _answers(self, what: tuple[int, ...], within: float) -> dict[int, bytes]:
         answers: dict[int, bytes] = {}
         until = time.monotonic() + within
         while len(answers) < len(what) and (left := until - time.monotonic()) > 0:
@@ -71,11 +82,49 @@ class Board:
     def settings(self) -> dict[str, float]:
         """The stored settings that matter to a car. Those that cannot be read are left out."""
         found: dict[str, float] = {}
-        for block in (protocol.MOTOR_SETTINGS, protocol.APP_SETTINGS):
-            answer = self.ask(block, within=SETTINGS_S)
-            if answer:
-                found |= settings.read(answer[block]) or {}
+        for kind in settings.BLOCKS:
+            block = self._block(kind)
+            if block and settings.known(block):
+                found |= settings.read(block)
         return found
+
+    def blocks(self) -> dict[int, bytes]:
+        """All its settings, as it sends them."""
+        found = {}
+        for kind, name in settings.BLOCKS.items():
+            block = self._block(kind) or self._block(kind)
+            if not block:
+                raise LinkError("silent", f"the VESC does not tell its {name} settings")
+            found[kind] = block
+        return found
+
+    def store(self, block: bytes) -> None:
+        """Have it use these settings, and keep them for good. It lets go of the motor for that."""
+        number = protocol.STORE[block[0]]
+        self.send(bytes((number,)) + block[1:])
+        if not self._answers((number,), STORING_S):
+            raise LinkError("silent", "the VESC did not say that it took the settings")
+
+    def restart(self) -> None:
+        """Start the VESC again, and close the connection. A port on USB goes away meanwhile."""
+        until, asked, silent = time.monotonic() + _RESTARTS_S, -math.inf, 0
+        try:
+            while silent < _GONE:
+                now = time.monotonic()
+                if now > until:
+                    raise LinkError("wrong", "it does not restart")
+                if not silent and now - asked > _ASK_AGAIN_S:
+                    self.send(bytes((protocol.RESTART,)))
+                    asked = now
+                silent = 0 if self.ask(protocol.VALUES) else silent + 1
+        except LinkError as error:
+            if error.reason != "lost":
+                raise
+        finally:
+            self.close()
+
+    def _block(self, kind: int) -> bytes | None:
+        return self.ask(kind, within=SETTINGS_S).get(kind)
 
     def close(self) -> None:
         self._link.close()

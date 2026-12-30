@@ -31,6 +31,7 @@ HARDWARE = "PySSARV fake"  # what the VESC says it is
 _QUIET_S = 3.0  # after this, a program that says nothing has gone
 _ROLLING = 0.4  # m/s^2, how fast the car slows down on its own
 _GRAVITY = 9.80665
+_STORED = {number: kind for kind, number in protocol.STORE.items()}
 
 
 @dataclass(frozen=True)
@@ -188,7 +189,7 @@ class FakeVesc(_Device):
         self.settings = {
             protocol.MOTOR_SETTINGS: settings.changed(
                 struct.pack(">BI479x", protocol.MOTOR_SETTINGS, 788332866),
-                cut_start=10.2, cut_end=9.0, slowest=900, allow_braking=1, ramp=50000,
+                cut_start=10.2, cut_end=9.0, min_erpm=900, allow_braking=1, ramp=50000,
             ),
             protocol.APP_SETTINGS: settings.changed(
                 struct.pack(">BI274x", protocol.APP_SETTINGS, 2099347128),
@@ -196,6 +197,10 @@ class FakeVesc(_Device):
                 servo_output=1, app=3,
             ),
         }  # fmt: skip
+        self.forgets = False  # what it is told to store is gone after a restart
+        self.restarts = True  # when it is told to
+        self._stored = dict(self.settings)
+        self._restarts = False
         self.received: dict[int, int] = {}  # how often each kind of message came
 
     @property
@@ -203,9 +208,9 @@ class FakeVesc(_Device):
         return f"tcp://127.0.0.1:{self.port}"
 
     def talk(self, line: socket.socket) -> None:
-        packets, quiet = protocol.Packets(), 0.0
+        packets, quiet, self._restarts = protocol.Packets(), 0.0, False
         line.settimeout(0.1)
-        while self.there() and quiet < _QUIET_S:
+        while self.there() and quiet < _QUIET_S and not self._restarts:
             try:
                 data = line.recv(4096)
             except TimeoutError:
@@ -224,6 +229,10 @@ class FakeVesc(_Device):
             return bytes((what, 6, 6)) + HARDWARE.encode("ascii") + bytes(1 + 12 + 5)
         if what in self.settings:
             return self.settings[what]
+        if what in _STORED:
+            return self._store(bytes((_STORED[what],)) + rest)
+        if what == protocol.RESTART and self.restarts:
+            self.settings, self._restarts = dict(self._stored), True
         if what == protocol.VALUES:
             return self._values()
         if what == protocol.IMU and len(rest) == 2:
@@ -239,6 +248,15 @@ class FakeVesc(_Device):
                 order = Order("push" if what == protocol.CURRENT else "brake", number / 1000)
             self.runtime.publish("order", order)
         return b""
+
+    def _store(self, block: bytes) -> bytes:
+        now = self.settings[block[0]]
+        if len(block) != len(now) or block[:5] != now[:5]:
+            return b""
+        self.settings[block[0]] = block
+        if not self.forgets:
+            self._stored[block[0]] = block
+        return bytes((protocol.STORE[block[0]],))
 
     def _values(self) -> bytes:
         state, turned = self.runtime.read("true_state"), self.runtime.read("turned")

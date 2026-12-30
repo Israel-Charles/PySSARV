@@ -280,14 +280,14 @@ A VESC sends and takes its settings over the same USB connection as its orders, 
 |---|---|---|
 | Read and judge them | `pyssarv check vesc` | Built |
 | Timeout and its brake current | Set at every start, without storing. After a restart, the VESC has its own values again | Round 2 |
-| Back up, compare, restore | All settings of a VESC in one file, beside those of the car | Round 2 |
-| Store what a car needs | Allow Braking, ramp, servo output, battery limits. The page and a command show the old and new values, and ask first | Round 2 |
+| Back up, compare, restore | `pyssarv vesc backup`, `compare`, `restore`. All settings in one file, in the config folder | Built |
+| Store what a car needs | `pyssarv vesc set`. It shows the old and new values, and asks first | Built |
 | Measure the motor | The VESC does it by itself, and stores the result. Wheels off the ground, and only after a question | Round 2 |
 | Update the firmware | Stays with VESC Tool | |
 
 - **Only known bytes are changed,** in layouts whose number is known. Everything else goes back as it came.
 - **Never while driving:** to store, the VESC lets go of the motor for a moment.
-- **Backed up before, read back after,** since the VESC does not say whether storing worked.
+- **Backed up before, compared after a restart,** since the VESC does not say whether storing worked.
 
 ### Hardware in the loop
 

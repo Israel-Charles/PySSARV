@@ -21,6 +21,7 @@ from pyssarv import __version__, compute, demo
 from pyssarv.assist.braking import BRAKING
 from pyssarv.assist.recovery import RECOVERY
 from pyssarv.assist.steering import STEERING
+from pyssarv.car_specs import CarSpecsModule
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.demo.signals import SIGNALS
 from pyssarv.driver import DRIVER
@@ -77,6 +78,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, run, about in (
         ("sim", _sim, "drive a simulated car in the browser"),
         ("check", _check, "find and read the parts of a real car, without moving anything"),
+        ("vesc", _vesc, "show, save and change the settings stored in a VESC"),
         ("fake", _fake, "a pretend VESC and LiDAR, to try the software of a car without one"),
         ("maps", _maps, "list the maps"),
         ("import-map", _import_map, "copy a map from a YAML file or an image"),
@@ -120,6 +122,27 @@ def _check_options(command: argparse.ArgumentParser) -> None:
         "--fake", metavar="ADDRESS", help="drive the car of `pyssarv fake` on another computer"
     )
     command.add_argument("--seconds", type=float, help="how long to show (default: until Ctrl-C)")
+
+
+def _vesc_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "action",
+        nargs="?",
+        choices=["show", "backup", "compare", "restore", "set"],
+        default="show",
+        help="backup: save all settings in a file. compare: with a backup. restore: put a backup"
+        " back. set: store what a car needs, or the values given (default: show)",
+    )
+    command.add_argument(
+        "values",
+        nargs="*",
+        help="for set: such as timeout=150. For the others: the name of the backup (default: a"
+        " new one, or the last one of this VESC)",
+    )
+    command.add_argument(
+        "--cells", type=int, help="with set: fit the voltage limits to a battery with this many"
+    )
+    command.add_argument("--address", help="the VESC's port, in place of the setting")
 
 
 def _fake_options(command: argparse.ArgumentParser) -> None:
@@ -173,6 +196,7 @@ def _map_folder_option(command: argparse.ArgumentParser) -> None:
 _OPTIONS = {
     "sim": _sim_options,
     "check": _check_options,
+    "vesc": _vesc_options,
     "fake": _fake_options,
     "maps": _map_folder_option,
     "import-map": _import_options,
@@ -240,7 +264,7 @@ def _check(args: argparse.Namespace, store: ConfigStore) -> int:
             if what == "computer":
                 computer.check(report, args.fake)
             elif what == "vesc":
-                vesc.check(report, motor)
+                vesc.check(report, motor, store.load("car_specs", CarSpecsModule.Params))
             elif what == "lidar":
                 lidar.check(report, scanner)
             else:
@@ -250,6 +274,42 @@ def _check(args: argparse.Namespace, store: ConfigStore) -> int:
     count = report.problems
     print(f"\n{count or 'No'} problem{'' if count == 1 else 's'} found.")
     return 1 if count else 0
+
+
+def _vesc(args: argparse.Namespace, store: ConfigStore) -> int:
+    from pyssarv.car.check.vesc import todo
+    from pyssarv.car.link import LinkError
+    from pyssarv.car.vesc import Vesc
+    from pyssarv.car.vesc.console import Console
+    from pyssarv.car.vesc.protocol import ProtocolError
+
+    if args.cells is not None and (args.action != "set" or not 2 <= args.cells <= 24):
+        raise ConfigError("--cells is for pyssarv vesc set, from 2 to 24")
+    if args.action != "set" and len(args.values) > (args.action != "show"):
+        raise ConfigError(f"pyssarv vesc {args.action} does not take {' '.join(args.values)}")
+    motor = store.load("vesc", Vesc.Params)
+    if args.address:
+        motor = motor.changed({"port": args.address})
+    car = store.load("car_specs", CarSpecsModule.Params)
+    try:
+        console = Console(motor, car, store.folder / "vesc_backups")
+    except LinkError as error:
+        raise ConfigError("\n  ".join((str(error), *todo(error.reason)))) from None
+    name = args.values[0] if args.values else ""
+    try:
+        if args.action == "backup":
+            return console.back_up(name)
+        if args.action == "compare":
+            return console.compare(name)
+        if args.action == "restore":
+            return console.restore(name)
+        if args.action == "set":
+            return console.set(args.values, args.cells)
+        return console.show()
+    except (LinkError, ProtocolError) as error:
+        raise ConfigError(str(error)) from None
+    finally:
+        console.close()
 
 
 def _fake(args: argparse.Namespace, store: ConfigStore) -> None:

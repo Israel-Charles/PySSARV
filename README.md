@@ -68,6 +68,7 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 | Command, on `main` only | What it does |
 |---|---|
 | `pyssarv check` | Finds and reads the parts of a car, and says what to do about each problem. Nothing moves |
+| `pyssarv vesc` | Shows the settings stored in a VESC. `set` stores what a car needs, `backup`, `compare` and `restore` keep them in files |
 | `pyssarv fake` | A pretend VESC and LiDAR with a simulated car behind them, to try the software of a car without one |
 
 ```sh

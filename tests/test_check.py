@@ -67,14 +67,15 @@ def test_a_vesc_with_a_fault(run, car):
 @pytest.mark.parametrize(
     "block, wrong, said",
     [
-        (17, {"timeout": 1000}, "In VESC Tool, App Settings, General: Timeout 150 ms\n"),
+        (17, {"timeout": 1000}, "pyssarv vesc set timeout=150\n"),
         (17, {"timeout": 0}, "it drives on for ever"),
         (17, {"timeout_brake": 0}, "then only lets the car roll"),
         (17, {"servo_output": 0}, "the servo output is off"),
         (17, {"app": 1}, "the servo pin is used as an input"),
         (14, {"allow_braking": 0}, "Allow Braking is off"),
-        (14, {"slowest": 1200}, "lets go of the motor below 1200 ERPM, 0.26 m/s"),
-        (14, {"cut_end": 12.0}, "below 12.0 V the motor gets no current"),
+        (14, {"ramp": 25000}, "the speed by only 5.4 m/s²"),
+        (14, {"min_erpm": 1200}, "lets go of the motor below 1200 ERPM, 0.26 m/s"),
+        (14, {"cut_end": 12.0}, "below 12 V the motor gets no current"),
     ],
 )
 def test_settings_that_do_not_suit_a_car(run, car, monkeypatch, block, wrong, said):

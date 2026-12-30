@@ -12,21 +12,18 @@ import numpy as np
 from pyssarv.car import vesc
 from pyssarv.car.check import Report
 from pyssarv.car.link import LinkError
-from pyssarv.car.vesc import protocol
+from pyssarv.car.vesc import protocol, settings
 from pyssarv.car.vesc.board import USB_ID, Board, find
-from pyssarv.car.vesc.settings import PPM_APPS
+from pyssarv.car_specs import CarSpecs
 
 _ASKED = 100
 _SLOW_MS = 10.0
 _USB = Path("/sys/bus/usb/devices")
 _AXES = "xyz"
 _SENSOR = (-40.0, 200.0)  # °C, a motor beyond this has no sensor
-_LONGEST_TIMEOUT = 250  # ms
-_GENERAL = "In VESC Tool, App Settings, General:"
-_SPEED = "In VESC Tool, Motor Settings, PID Controllers:"
 
 
-def check(report: Report, params: vesc.Vesc.Params) -> None:
+def check(report: Report, params: vesc.Vesc.Params, car: CarSpecs) -> None:
     report.title("VESC")
     try:
         port = find(params.port)
@@ -36,7 +33,7 @@ def check(report: Report, params: vesc.Vesc.Params) -> None:
         return
     try:
         report.good(f"{board.firmware}, on {port}")
-        _measure(report, board, params)
+        _measure(report, board, params, car)
         if report.live:
             _watch(report, board, params)
     except (LinkError, protocol.ProtocolError) as error:
@@ -45,7 +42,7 @@ def check(report: Report, params: vesc.Vesc.Params) -> None:
         board.close()
 
 
-def _measure(report: Report, board: Board, params: vesc.Vesc.Params) -> None:
+def _measure(report: Report, board: Board, params: vesc.Vesc.Params, car: CarSpecs) -> None:
     took, values, imu = [], None, None
     for _ in range(_ASKED):
         began = time.perf_counter()
@@ -80,7 +77,7 @@ def _measure(report: Report, board: Board, params: vesc.Vesc.Params) -> None:
     if values.switched_off:
         report.note("its kill switch is pressed")
     _check_imu(report, imu, params)
-    _check_settings(report, board.settings(), values.battery_voltage, params)
+    _check_settings(report, board.settings(), values.battery_voltage, params, car)
 
 
 def _motor_temperature(values: protocol.Values) -> str:
@@ -90,13 +87,19 @@ def _motor_temperature(values: protocol.Values) -> str:
 
 
 def _check_settings(
-    report: Report, found: dict[str, float], battery: float, params: vesc.Vesc.Params
+    report: Report,
+    found: dict[str, float],
+    battery: float,
+    params: vesc.Vesc.Params,
+    car: CarSpecs,
 ) -> None:
-    """Whether the settings stored in the VESC are fit for a car."""
+    """Whether the settings stored in the VESC suit a car."""
+    fastest = params.erpm_per_mps * max(car.max_acceleration, car.max_braking)
+    better = settings.for_a_car(found, fastest)
     if "timeout" in found:
-        _check_timeout(report, found)
+        _check_app_settings(report, found, better)
     if "cut_end" in found:
-        _check_motor_settings(report, found, battery, params)
+        _check_motor_settings(report, found, better, battery, params)
     if not {"timeout", "cut_end"} <= found.keys():
         report.note(
             "not all of its settings can be read with this firmware",
@@ -104,50 +107,63 @@ def _check_settings(
         )
 
 
-def _check_timeout(report: Report, found: dict[str, float]) -> None:
+def _check_app_settings(report: Report, found: dict[str, float], better: dict[str, float]) -> None:
     timeout, brake = found["timeout"], found["timeout_brake"]
-    todo = []
-    if not 0 < timeout <= _LONGEST_TIMEOUT:
-        todo.append("Timeout 150 ms")
-    if brake <= 0:
-        todo.append("Timeout Brake Current 5 A")
     then = f"brakes with {brake:g} A" if brake > 0 else "only lets the car roll"
     text = f"when the computer goes silent, it drives on for {timeout:.0f} ms, then {then}"
     if not timeout:
         text = "when the computer goes silent, it drives on for ever"
-    if todo:
-        report.problem(text, f"{_GENERAL} {', '.join(todo)}")
+    if better.keys() & {"timeout", "timeout_brake"}:
+        report.problem(text, _change(better, "timeout", "timeout_brake"))
     else:
         report.good(text)
-    if not found["servo_output"]:
+    if "servo_output" in better:
         report.problem("the servo output is off, so it cannot steer",
-                       f"{_GENERAL} Enable Servo Output")  # fmt: skip
-    elif found["app"] in PPM_APPS:
+                       _change(better, "servo_output"))  # fmt: skip
+    if "app" in better:
         report.problem("the servo pin is used as an input, so it cannot steer",
-                       f"{_GENERAL} APP to Use, UART or No App")  # fmt: skip
+                       _change(better, "app"))  # fmt: skip
 
 
 def _check_motor_settings(
-    report: Report, found: dict[str, float], battery: float, params: vesc.Vesc.Params
+    report: Report,
+    found: dict[str, float],
+    better: dict[str, float],
+    battery: float,
+    params: vesc.Vesc.Params,
 ) -> None:
-    if not found["allow_braking"]:
+    if "allow_braking" in better:
         report.problem("Allow Braking is off, so a lower speed only lets the car roll",
-                       f"{_SPEED} Allow Braking")  # fmt: skip
-    slowest = params.slowest * params.erpm_per_mps
-    if slowest < found["slowest"]:
-        needed = found["slowest"] / params.erpm_per_mps
+                       _change(better, "allow_braking"))  # fmt: skip
+    if params.slowest * params.erpm_per_mps < found["min_erpm"]:
+        needed = found["min_erpm"] / params.erpm_per_mps
         report.problem(
-            f"it lets go of the motor below {found['slowest']:.0f} ERPM, {needed:.2f} m/s",
+            f"it lets go of the motor below {found['min_erpm']:.0f} ERPM, {needed:.2f} m/s",
             f"Set slowest in config/vesc.toml to more than that, now it is {params.slowest:g}.",
         )
-    report.good(f"changes speed by up to {found['ramp'] / params.erpm_per_mps:.1f} m/s²")
+    if "ramp" in better:
+        report.problem(
+            f"it changes the speed by only {found['ramp'] / params.erpm_per_mps:.1f} m/s², less"
+            " than config/car_specs.toml says the car can",
+            _change(better, "ramp"),
+        )
     start, end = found["cut_start"], found["cut_end"]
-    todo = ("Charge it. If it is charged, run the battery setup of VESC Tool with its number"
-            " of cells.")  # fmt: skip
     if battery <= end:
-        report.problem(f"below {end:.1f} V the motor gets no current", todo)
+        report.problem(
+            f"below {end:g} V the motor gets no current",
+            "Charge the battery. If it is full, tell the VESC how many cells it has, such as 3:",
+            "pyssarv vesc set --cells 3",
+        )
     elif battery < start:
-        report.note(f"below {start:.1f} V the motor gets less current, below {end:.1f} V none")
+        report.note(f"below {start:g} V the motor gets less current, below {end:g} V none")
+
+
+def _change(better: dict[str, float], *names: str) -> str:
+    """What to type for these settings."""
+    values = (
+        f"{name}={settings.SETTINGS[name].typed(better[name])}" for name in names if name in better
+    )
+    return f"pyssarv vesc set {' '.join(values)}"
 
 
 def _check_imu(report: Report, imu: protocol.RawImu | None, params: vesc.Vesc.Params) -> None:
