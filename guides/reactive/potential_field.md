@@ -249,7 +249,7 @@ The real code: [potential_field.py](../../src/pyssarv/driver/potential_field.py)
 
 It drives smoothly and stays away from everything. That also makes it the slowest of the three: the walls push it toward the middle, while a fast line touches the inside of each bend.
 
-**ICRA 2025** is too hard for it. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, it did not finish a lap from any of 6 places.
+**ICRA 2025** is too hard for it. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, it did not finish a lap from any of 6 places, in either direction.
 
 ## Where it fails
 

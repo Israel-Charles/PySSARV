@@ -4,7 +4,7 @@ Each assist prevents one kind of trouble. Together, they take a driver who never
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../figures/a_lap.dark.svg">
-  <img alt="The map ICRA 2025 with the way of one lap in 80 seconds. Steering helps for 39 seconds, mostly in the bends. Braking helps for 41 seconds, in the tight bends. The car backs up for 7 seconds in total, in the first hairpin and at four other tight corners." src="../figures/a_lap.light.svg">
+  <img alt="The map ICRA 2025 with the way of one lap in 77 seconds. Steering helps for 38 seconds, mostly in the bends. Braking helps for 39 seconds, in the tight bends. The car backs up for 8 seconds in total, in four hairpins one after the other, and in the last one, where it touches a wall twice." src="../figures/a_lap.light.svg">
 </picture>
 
 *The driver only holds the throttle, and asks for 3 m/s. The dots are the walls, as the LiDAR saw them.*
@@ -51,7 +51,7 @@ Steering changes the wheels, and braking the speed, so these two never argue. **
 <details>
 <summary>Then what is the order good for?</summary>
 
-It decides when two assists want to change the same thing. These three rarely do: recovery sets the speed and the wheels, but it only acts when the car stands. So the lap above also works with the order turned around. It took 85 s instead of 80 s, and still touched nothing.
+It decides when two assists want to change the same thing. These three rarely do: recovery sets the speed and the wheels, but it only acts when the car stands. So the lap above also works with the order turned around. It took 77 s as well, and touched a wall as often.
 
 It becomes important with an assist of your own, or with two that steer.
 
@@ -63,21 +63,21 @@ The same lap with each combination. The driver holds the throttle at 3 m/s, neve
 
 | Switched on | How far around | Contacts | What happens |
 |---|---|---|---|
-| Nothing | 5 m | 1 | Hits the wall in the first hairpin, and stays there |
-| Steering | 5 m | 1 | Too fast for the hairpin, so the same |
-| Braking | 5 m | **0** | Stops before the wall, and stays there |
-| Steering, braking | 5 m | **0** | Slow enough now, but steers into the pocket beside the hairpin, and stays there |
-| Recovery | Whole lap, 81 s | 37 | Hits a wall, backs up, hits the next one |
-| Steering, recovery | Whole lap, **56 s** | 20 | The fastest one, and rough |
-| Braking, recovery | 78 m | **0** | Never touches a wall, but stops at each one |
-| **All three** | Whole lap, 80 s | **0** | |
+| Nothing | 38 m | 9 | Slides along the walls of the wide bends, and stays at the end of a straight |
+| Steering | 41 m | 4 | Gets through the wide bends, but is too fast for the first hairpin, and stays there |
+| Braking | 7 m | **0** | Stops before the first wall, and stays there |
+| Steering, braking | 40 m | **0** | Slow enough now, but steers into the pocket beside the hairpin, and stays there |
+| Recovery | Whole lap, 78 s | 43 | Hits a wall, backs up, hits the next one |
+| Steering, recovery | Whole lap, **56 s** | 17 | The fastest one, and rough |
+| Braking, recovery | 50 to 90 m | **0** | Never touches a wall, but stops at each one |
+| **All three** | Whole lap, 77 s | 2 | Both while it backs up in the last hairpin, at 0.7 m/s |
 
 - **Recovery** is what gets the car out of the hairpin.
-- **Braking** is what makes the contacts go away.
+- **Braking** is what makes nearly all contacts go away.
 - **Steering** is what makes it quick.
 
 > [!NOTE]
-> This was no lucky lap. From 6 other places and at 3 other speeds, from 2 to 5 m/s, the car also got around each time, and touched a wall 0 to 3 times. But once, it turned around while it backed up, and drove the whole lap the other way. The assists know walls. They do not know where the track goes.
+> This was no lucky lap. From other places, at 2 to 5 m/s, and in both directions, the car also got around each time, and touched a wall 0 to 3 times. But once, it turned around while it backed up, and drove the whole lap the other way. The assists know walls. They do not know where the track goes.
 
 ## Other drivers
 
@@ -167,21 +167,21 @@ Almost, and the difference is worth a look:
 | **Looks ahead** | About one second | As far as needed |
 | **Knows** | The walls around it | Where the track goes, or where it wants to be |
 | **If it does nothing** | The driver drives on | The car stands |
-| **One lap of ICRA 2025** | 80 s | Whatever you make of it |
+| **One lap of ICRA 2025** | 77 s | Whatever you make of it |
 
 The assists do not become useless when a program drives. They work the same way for it, and catch its mistakes, as they catch yours. The [first page](../README.md#from-manual-to-autonomous) shows who does what at each stage.
 
 ## Questions
 
 <details>
-<summary>Steering alone and braking alone both fail in the first hairpin, for different reasons. Which ones?</summary>
+<summary>Steering alone and braking alone both get stuck, for different reasons. Which ones?</summary>
 
-With steering alone, the car is too fast: at 3 m/s the tightest circle is 1.5 m, and the hairpin is tighter. With braking alone, it is slow enough, but nobody turns the wheels.
+With steering alone, the car is too fast: at 3 m/s the tightest circle is 1.5 m, and the hairpin is tighter. With braking alone, it is slow enough, but nobody turns the wheels. So it stands before the first wall.
 
 </details>
 
 <details>
-<summary>Then why do steering and braking together fail there too?</summary>
+<summary>Then why do steering and braking together fail in the hairpin too?</summary>
 
 The hairpin has a pocket beside it. Straight on looks like a way out for a long time, so the driver is left alone, and when the car is in the pocket, no angle leads out of it anymore. The car stops, and has to back up.
 
@@ -190,7 +190,7 @@ The hairpin has a pocket beside it. Straight on looks like a way out for a long 
 <details>
 <summary>Why does steering with recovery get around faster than all three?</summary>
 
-It never slows down before a bend. It brushes along the walls instead, 20 times in one lap. Braking prevents that, and takes 24 seconds for it.
+It never slows down before a bend. It brushes along the walls instead, 17 times in one lap. Braking prevents most of that, and takes 21 seconds for it.
 
 </details>
 

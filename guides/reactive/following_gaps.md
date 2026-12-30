@@ -334,7 +334,7 @@ The real code: [follow_gap.py](../../src/pyssarv/driver/follow_gap.py), [dispari
 
 The `disparity_extender` is the fastest, because the farthest place is usually on the inside of the next bend. It cuts corners by itself, as far as the car fits.
 
-**ICRA 2025** was made to be too hard for reactive drivers, and none of these finishes a lap alone. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, the `disparity_extender` with a `view` of 90° finished 12 of 12, from 6 places at 3 and 4 m/s, in 50 to 71 s and without a contact. With 180°, or with the other two, the car often turns around on the way.
+**ICRA 2025** was made to be too hard for reactive drivers, and none of these finishes a lap alone. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) on, the `disparity_extender` with a `view` of 90° finished 24 of 24, from 6 places in both directions at 3 and 4 m/s, in 45 to 75 s and without a contact. With 180°, or with the other two, the car often turns around or gets stuck on the way.
 
 ## Where it fails
 

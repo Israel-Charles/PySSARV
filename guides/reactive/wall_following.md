@@ -202,7 +202,7 @@ Start the simulator with `pyssarv sim`. On the **Map** tab, press **Generate** f
 | 7 | Set `distance` back to 0.5, choose the method `follow wall pid`, and press <kbd>R</kbd> | Now there are only two beams. It still gets around, but the wheels are more restless |
 | 8 | Under **Tune**, `driver`, set `kp` to 5 | The wheels swing from side to side, and so does the car |
 | 9 | Set `kp` to 0.2 | It steers too little, and runs into the wall in the first tight bend |
-| 10 | Set `kp` to 1. Choose `follow wall` and `middle`. On the **Map** tab, load ICRA_2025 ([where to get it](../../README.md#install)) | After about 30 seconds, it drives into a pocket beside a hairpin, and gets stuck. Press <kbd>X</kbd> for [recovery](../safety/recovery.md): it backs out, and goes on |
+| 10 | Set `kp` to 1. Choose `follow wall` and `middle`. On the **Map** tab, load ICRA_2025 ([where to get it](../../README.md#install)) | After about 25 seconds, it drives into a pocket beside a hairpin, and gets stuck. Press <kbd>X</kbd> for [recovery](../safety/recovery.md): it backs out, and goes on |
 
 ## Fine-tuning
 
@@ -415,13 +415,13 @@ The real code: [follow_wall_pid.py](../../src/pyssarv/driver/follow_wall_pid.py)
 | Deep doorways in the followed wall, 0.9 to 1.2 m wide | Passes them | Turns into them |
 | A box of 30 cm on the track, in many places | 59 of 60 passed | 38 of 45 passed |
 
-**ICRA 2025** was made to be too hard for reactive drivers. On its own, `follow_wall` does not finish a lap: it gets stuck in a pocket beside a hairpin. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) switched on, it gets around. These are laps from 6 places on the track, with each of the four sides:
+**ICRA 2025** was made to be too hard for reactive drivers. On its own, `follow_wall` does not finish a lap: it gets stuck in a pocket beside a hairpin. With [recovery](../safety/recovery.md) and [emergency braking](../safety/emergency_braking.md) switched on, it gets around. These are laps from up to 6 places on the track, in both directions, with each of the four sides:
 
 | `speed` | Laps finished | Contacts | Time for a lap |
 |---|---|---|---|
-| 2 m/s | 24 of 24 | 0 | 52 to 59 s |
-| 3 m/s | 24 of 24 | 0 | 37 to 42 s |
-| 4 m/s | 24 of 24 | 0 | 32 to 36 s |
+| 2 m/s | 40 of 40 | 0 | 52 to 62 s |
+| 3 m/s | 40 of 40 | 0 | 37 to 42 s |
+| 4 m/s | 40 of 40 | 0 | 32 to 37 s |
 
 > [!NOTE]
 > The assists do not know who drives. They were made for a person who makes mistakes, and they work the same for a program.

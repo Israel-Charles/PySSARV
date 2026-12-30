@@ -122,17 +122,17 @@ If the driver went straight before the crash, `opposite` has no side to choose, 
 
 ## Try it
 
-Start the simulator with `pyssarv sim`. These steps need the map ICRA_2025, whose first bend is a hairpin. If the simulator does not open with it, load it on the **Map** tab. If it is not in the list there, [the README](../../README.md#install) says where to get it. The assists are on the **Drive** tab.
+Start the simulator with `pyssarv sim`. On the **Map** tab, set `seed` to 7 and press **Generate**: on this track, a car that goes straight gets stuck in the first bend. The assists are on the **Drive** tab.
 
 | # | Do this | Look for |
 |---|---|---|
-| 1 | Hold <kbd>W</kbd> and do not steer. Keep holding it after the crash | The car hits the wall after about 3 seconds, and stays there |
+| 1 | Hold <kbd>W</kbd> and do not steer. Keep holding it after the crash | The car hits the wall after about 2 seconds, slides along it into the bend, and stays there |
 | 2 | At *Recovery*, press **Show**, and hold <kbd>W</kbd> again | A blue lane behind the car shows how it would back up, and a line which way it would face |
-| 3 | Press <kbd>X</kbd> to switch it on, and hold <kbd>W</kbd> | It backs up, turns, and drives on. It does so again after each crash. In 20 seconds it gets about 40 m far, instead of 7 |
+| 3 | Press <kbd>X</kbd> to switch it on, and hold <kbd>W</kbd> | It backs up, turns, and drives on. It does so again after each crash. In 20 seconds it gets about 35 m far, instead of 9 |
 | 4 | Hold <kbd>W</kbd> until it backs up, and then let go | It stops helping at once |
 | 5 | Under **Tune**, `recovery`, set `turn` to `back`. Press <kbd>R</kbd> and hold <kbd>W</kbd> | It goes back the way it came. You still do not steer, so you hit the same wall, again and again |
-| 6 | Set `turn` to `straight`. Press <kbd>R</kbd>, hold <kbd>W</kbd>, and add <kbd>A</kbd> after about 2 seconds, just before the wall | It backs up without turning, and keeps the direction it had at the wall. Do the same with `back` to see the turn being undone |
-| 7 | Set `turn` to `gap` again, and `distance` to 0.2. Press <kbd>R</kbd> and hold <kbd>W</kbd> | Each time it only turns by 16°, and that is not enough to get out of the hairpin |
+| 6 | Set `turn` to `straight`. Press <kbd>R</kbd>, hold <kbd>W</kbd>, and add <kbd>A</kbd> after about a second, before the wall | It backs up without turning, and keeps the direction it had at the wall. Do the same with `back` to see the turn being undone |
+| 7 | Set `turn` to `gap` again, and `distance` to 0.2. Press <kbd>R</kbd> and hold <kbd>W</kbd> | Each time it only turns by 16°, so it needs many tries for one bend. In 20 seconds it gets about 15 m far |
 | 8 | Set `distance` back to 0.6, and the strength to 50 | It says *backing up*, but the car keeps pushing against the wall. [Why?](#strength-all-or-nothing) |
 | 9 | Strength back to 100. Press <kbd>B</kbd> to add braking, <kbd>R</kbd>, and hold <kbd>W</kbd> | The car stops before each wall, waits a moment, backs up and drives on. It never touches one |
 

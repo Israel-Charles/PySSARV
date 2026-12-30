@@ -372,7 +372,7 @@ Contacts with a wall in 10 drives of 10 s each, without any braking. The last co
 | Situation | Why |
 |---|---|
 | **Too fast for the bend** | The tires decide, not the wheels. It takes the best angle there is, and that is not enough |
-| **A hairpin with a pocket beside it** | `walls` looks for a free way, not for the track. In the first hairpin of ICRA 2025, straight on leads into a wide corner that looks like a way out until it is too late |
+| **A hairpin with a pocket beside it** | `walls` looks for a free way, not for the track. In the first hairpin of ICRA 2025, straight on leads into a corner that looks like a way out until it is too late |
 | **Something on the line** | `line` knows the map, not what stands on the track |
 | **Sliding tires** | The car does not follow the circle it was expected to follow |
 | **A car that stands at a wall** | Steering needs a rolling car. Only backing up helps, and that is what [recovery](recovery.md) does |
