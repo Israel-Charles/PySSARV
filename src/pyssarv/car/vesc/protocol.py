@@ -10,6 +10,7 @@ from binascii import crc_hqx
 from dataclasses import dataclass
 
 FIRMWARE, VALUES, CURRENT, BRAKE, RPM, SERVO, ALIVE, IMU = 0, 4, 6, 7, 8, 12, 30, 65
+MOTOR_SETTINGS, APP_SETTINGS = 14, 17
 OLDEST = (5, 3)  # firmware
 
 _LONGEST = 512  # bytes in one message
@@ -143,7 +144,7 @@ def servo(position: float) -> bytes:
 
 
 def ask(what: int) -> bytes:
-    """Ask for the FIRMWARE, the VALUES or the IMU."""
+    """Ask for the FIRMWARE, the VALUES, the IMU or the settings."""
     return struct.pack(">BH", IMU, _IMU_FIELDS) if what == IMU else bytes((what,))
 
 

@@ -8,11 +8,12 @@ from collections.abc import Iterable
 import serialx
 
 from pyssarv.car.link import Link, LinkError
-from pyssarv.car.vesc import protocol
+from pyssarv.car.vesc import protocol, settings
 
 # What a VESC calls itself on USB. Other boards with the same chip can use it too.
 USB_ID = (0x0483, 0x5740)
 REPLY_S = 0.05
+SETTINGS_S = 0.5  # they are long, and slow on the UART pins
 
 
 def ports() -> list[str]:
@@ -52,11 +53,13 @@ class Board:
     def send(self, *messages: bytes) -> None:
         self._link.write(b"".join(map(protocol.packet, messages)))
 
-    def ask(self, *what: int, orders: Iterable[bytes] = ()) -> dict[int, bytes]:
+    def ask(
+        self, *what: int, orders: Iterable[bytes] = (), within: float = REPLY_S
+    ) -> dict[int, bytes]:
         """Send orders and questions together. Returns the answers that came, by question."""
         self.send(*orders, *map(protocol.ask, what))
         answers: dict[int, bytes] = {}
-        until = time.monotonic() + REPLY_S
+        until = time.monotonic() + within
         while len(answers) < len(what) and (left := until - time.monotonic()) > 0:
             for message in self._packets.feed(self._link.read(left)):
                 if message[0] in what:
@@ -64,6 +67,15 @@ class Board:
         if len(answers) < len(what):
             self._packets.clear()
         return answers
+
+    def settings(self) -> dict[str, float]:
+        """The stored settings that matter to a car. Those that cannot be read are left out."""
+        found: dict[str, float] = {}
+        for block in (protocol.MOTOR_SETTINGS, protocol.APP_SETTINGS):
+            answer = self.ask(block, within=SETTINGS_S)
+            if answer:
+                found |= settings.read(answer[block]) or {}
+        return found
 
     def close(self) -> None:
         self._link.close()

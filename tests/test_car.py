@@ -132,5 +132,7 @@ def test_reading_alone_never_moves_it():
         with car:
             wait_for(lambda: car.read("odometry") and car.read("scan"))
             time.sleep(0.5)
-        assert set(fake.vesc.received) == {protocol.FIRMWARE, protocol.VALUES, protocol.IMU}
+        questions = {protocol.FIRMWARE, protocol.VALUES, protocol.IMU}
+        questions |= {protocol.MOTOR_SETTINGS, protocol.APP_SETTINGS}
+        assert set(fake.vesc.received) == questions
         assert fake.state.speed == 0

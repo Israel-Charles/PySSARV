@@ -35,6 +35,7 @@ class Vesc(Module):
 
     It sends nothing before the first command. When commands stop coming, and when it is closed,
     it brakes. If the connection breaks, the VESC's own timeout has to stop the car.
+    A VESC that is not allowed to brake gets no orders, since it could not slow the car down.
     """
 
     inputs: ClassVar = {"command": DriveCommand, "car_specs": CarSpecs}
@@ -121,6 +122,7 @@ class Vesc(Module):
         self._measured = 0.0
         self._steering = 0.0  # where the front wheels should be by now
         self._moved = False  # it has been told to do something since it was connected
+        self._can_brake = True
 
     def params_changed(self, old: Any) -> None:
         if self.params.port != old.port:
@@ -132,6 +134,7 @@ class Vesc(Module):
                 if now < self._retry_at:
                     return None
                 self._board = Board(find(self.params.port))
+                self._can_brake = bool(self._board.settings().get("allow_braking", True))
                 self._heard_at = self._last = now
             answers = self._board.ask(
                 protocol.VALUES, protocol.IMU, orders=self._orders(inputs, now)
@@ -165,7 +168,7 @@ class Vesc(Module):
         elapsed = min(now - self._last, _LONGEST_STEP_S)
         self._last = now
         command = inputs["command"]
-        if command is None:
+        if command is None or not self._can_brake:
             return ()
         if inputs.age("command") > STALE_S:
             command = DriveCommand(0.0, 0.0)
@@ -220,6 +223,8 @@ class Vesc(Module):
                 out["imu"] = imu
             elif raw:
                 problem = problem or "imu_forward and imu_up are along the same axis"
+        if not self._can_brake:
+            problem = f"Allow Braking is off, so it does not drive{problem and f', and {problem}'}"
         return {**out, "vesc": Device(True, str(board.firmware), problem)}
 
     def _stop(self, board: Board) -> None:

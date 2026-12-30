@@ -79,10 +79,11 @@ This is done in [VESC Tool](https://vesc-project.com/vesc_tool), with the **whee
 | Enable Servo Output | App Settings, General | False | **True** | Without it there is no steering |
 | APP to Use | App Settings, General | UART | UART or No App | PPM needs the pin that the servo is on |
 | Ramp eRPMs per second | Motor Settings, PID Controllers | 25000 | 50000 | It limits speeding up and braking, to about 5 m/s² at 25000 |
-| Allow Braking | Motor Settings, PID Controllers | True | True | Without it, a lower speed only lets the car roll |
+| Allow Braking | Motor Settings, PID Controllers | True | **True** | Without it, a lower speed only lets the car roll. PySSARV then does not drive at all |
 | Minimum ERPM | Motor Settings, PID Controllers | 900 | 900 | Below it, the motor is let go. The lowest speed in [the settings](#settings) has to be above it |
+| Battery Voltage Cutoff Start, End | Set by the motor setup | 10 V, 8 V | To fit the battery, such as 10.2 V and 9 V for 3 cells | From the first one down the motor gets less current, and none below the second |
 
-PySSARV cannot see or change these values.
+`pyssarv check vesc` reads these values and says which ones do not suit a car. It does not change them.
 
 ### The timeout brake current
 
@@ -186,7 +187,7 @@ Each layout is a small file in [src/pyssarv/car/gamepad](../src/pyssarv/car/game
 |---|---|
 | `pyssarv check` | Everything below, one after the other |
 | `pyssarv check computer` | Drives a simulated car for 10 s through a pretend VESC and LiDAR, to see whether this computer keeps up |
-| `pyssarv check vesc` | Finds the VESC and reads it, then shows live what it measures |
+| `pyssarv check vesc` | Finds the VESC, reads it and its settings, then shows live what it measures |
 | `pyssarv check lidar` | Connects to the LiDAR, then draws live what it sees |
 | `pyssarv check gamepad` | Finds the gamepad, then shows live what is pressed |
 
@@ -198,6 +199,9 @@ VESC
   ok       answers in 1.1 ms
   ok       battery 11.8 V, board 25 °C, motor 25 °C
   ok       IMU, with its z up
+  PROBLEM  when the computer goes silent, it drives on for 1000 ms, then only lets the car roll
+           In VESC Tool, App Settings, General: Timeout 150 ms, Timeout Brake Current 5 A
+  ok       changes speed by up to 5.4 m/s²
 
 LiDAR at 192.168.0.10
   PROBLEM  no answer from tcp://192.168.0.10:10940: this computer has no address beside the LiDAR's, 192.168.0.10
@@ -292,7 +296,7 @@ with FakeCar(generate(), lidar_port=0, vesc_port=0) as fake:
 | `ODOMETRY`, with `sensored` | `telemetry`, `imu`, `car_specs` | `odometry`, `pose` |
 
 - `hokuyo` and `vesc` tell whether the device answers, what it is, and what is wrong. Each module keeps trying to connect, once a second.
-- `Vesc` sends nothing to the motor until something writes `command`. **From then on, real wheels turn.** It brakes when commands are older than 0.25 s, and when it is closed.
+- `Vesc` sends nothing to the motor until something writes `command`. **From then on, real wheels turn.** It brakes when commands are older than 0.25 s, and when it is closed. With Allow Braking off in the VESC, it only reads.
 - `Hokuyo` writes no scan while the LiDAR is gone, covered or blind.
 - `sensored` measures what the IMU is off by whenever the car stands, and takes it off.
 
@@ -315,12 +319,13 @@ Everything is sent in packets:
 | 0 | What are you? | Answer: firmware version, name of the board |
 | 4 | What do you measure? | Answer: temperatures, currents, speed, voltage, distance, fault |
 | 65 | What does your IMU measure? | Answer: acceleration and turning along each axis |
+| 14, 17 | What are your motor settings, and your app settings? | Answer: all of them in one block |
 | 6 | Push with this current | mA |
 | 7 | Brake with this current | mA |
 | 8 | Hold this speed | ERPM: turns per minute × pole pairs of the motor |
 | 12 | Turn the servo | 0 to 1000 |
 
-Numbers have their highest byte first. Asking for the values is `02 01 04 40 84 03`. The same packets work on the UART pins, at 115200 baud. A VESC can also be reached on a CAN bus, or controlled through its PPM and ADC pins like a remote control. PySSARV does not use these.
+Numbers have their highest byte first. Asking for the values is `02 01 04 40 84 03`. The place of each setting in its block changes with the firmware, and the number at the start of the block tells which layout it has. PySSARV knows those of the releases from 5.03 to 7.00. The same packets work on the UART pins, at 115200 baud. A VESC can also be reached on a CAN bus, or controlled through its PPM and ADC pins like a remote control. PySSARV does not use these.
 
 ### LiDAR
 

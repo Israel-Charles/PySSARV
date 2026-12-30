@@ -7,6 +7,7 @@ What each version adds. All of them stay available under [releases](https://gith
 The first part of the real car: finding and reading its parts. Nothing moves.
 
 - **`pyssarv check`** finds and reads the VESC, the LiDAR and the gamepad, shows live what they measure, and says what to type or do about each problem
+- **Settings of the VESC** are read too, and `pyssarv check vesc` names those that do not suit a car, such as a timeout that is too long
 - **VESC** over USB, with firmware 5.03 and newer. **Hokuyo UST-10LX** over the network. A LiDAR that is covered or sees nothing counts as gone
 - **Gamepads** on the car's own computer, on Linux: Logitech F710, Xbox One, PlayStation 4, and others that follow the standard of Linux
 - **`pyssarv fake`** is a simulated car behind a pretend VESC and LiDAR, on the same computer or on another one
@@ -14,7 +15,7 @@ The first part of the real car: finding and reading its parts. Nothing moves.
 - A page about the [real car](https://github.com/Israel-Charles/pyssarv/blob/main/docs/car.md), with the settings that a VESC needs, and the network of the LiDAR on each system
 - Modules can let go of ports and connections, with `close`
 
-**Known limits:** tried with the pretend devices only, not with real ones yet.
+**Known limits:** a real VESC was tried, without a motor. The LiDAR and the gamepads were only tried with pretend ones.
 
 ## 0.3.0
 

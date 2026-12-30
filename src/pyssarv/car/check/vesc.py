@@ -14,11 +14,16 @@ from pyssarv.car.check import Report
 from pyssarv.car.link import LinkError
 from pyssarv.car.vesc import protocol
 from pyssarv.car.vesc.board import USB_ID, Board, find
+from pyssarv.car.vesc.settings import PPM_APPS
 
 _ASKED = 100
 _SLOW_MS = 10.0
 _USB = Path("/sys/bus/usb/devices")
 _AXES = "xyz"
+_SENSOR = (-40.0, 200.0)  # °C, a motor beyond this has no sensor
+_LONGEST_TIMEOUT = 250  # ms
+_GENERAL = "In VESC Tool, App Settings, General:"
+_SPEED = "In VESC Tool, Motor Settings, PID Controllers:"
 
 
 def check(report: Report, params: vesc.Vesc.Params) -> None:
@@ -65,7 +70,7 @@ def _measure(report: Report, board: Board, params: vesc.Vesc.Params) -> None:
         report.good(typical)
     report.good(
         f"battery {values.battery_voltage:.1f} V, board {values.board_temperature:.0f} °C,"
-        f" motor {values.motor_temperature:.0f} °C"
+        f" motor {_motor_temperature(values)}"
     )
     if values.fault:
         report.problem(
@@ -75,10 +80,74 @@ def _measure(report: Report, board: Board, params: vesc.Vesc.Params) -> None:
     if values.switched_off:
         report.note("its kill switch is pressed")
     _check_imu(report, imu, params)
-    report.note(
-        "its timeout, timeout brake current and servo output can only be seen in VESC Tool",
-        "docs/car.md has the values that a car needs.",
-    )
+    _check_settings(report, board.settings(), values.battery_voltage, params)
+
+
+def _motor_temperature(values: protocol.Values) -> str:
+    coldest, hottest = _SENSOR
+    known = coldest < values.motor_temperature < hottest
+    return f"{values.motor_temperature:.0f} °C" if known else "without a temperature sensor"
+
+
+def _check_settings(
+    report: Report, found: dict[str, float], battery: float, params: vesc.Vesc.Params
+) -> None:
+    """Whether the settings stored in the VESC are fit for a car."""
+    if "timeout" in found:
+        _check_timeout(report, found)
+    if "cut_end" in found:
+        _check_motor_settings(report, found, battery, params)
+    if not {"timeout", "cut_end"} <= found.keys():
+        report.note(
+            "not all of its settings can be read with this firmware",
+            "docs/car.md has the values that a car needs.",
+        )
+
+
+def _check_timeout(report: Report, found: dict[str, float]) -> None:
+    timeout, brake = found["timeout"], found["timeout_brake"]
+    todo = []
+    if not 0 < timeout <= _LONGEST_TIMEOUT:
+        todo.append("Timeout 150 ms")
+    if brake <= 0:
+        todo.append("Timeout Brake Current 5 A")
+    then = f"brakes with {brake:g} A" if brake > 0 else "only lets the car roll"
+    text = f"when the computer goes silent, it drives on for {timeout:.0f} ms, then {then}"
+    if not timeout:
+        text = "when the computer goes silent, it drives on for ever"
+    if todo:
+        report.problem(text, f"{_GENERAL} {', '.join(todo)}")
+    else:
+        report.good(text)
+    if not found["servo_output"]:
+        report.problem("the servo output is off, so it cannot steer",
+                       f"{_GENERAL} Enable Servo Output")  # fmt: skip
+    elif found["app"] in PPM_APPS:
+        report.problem("the servo pin is used as an input, so it cannot steer",
+                       f"{_GENERAL} APP to Use, UART or No App")  # fmt: skip
+
+
+def _check_motor_settings(
+    report: Report, found: dict[str, float], battery: float, params: vesc.Vesc.Params
+) -> None:
+    if not found["allow_braking"]:
+        report.problem("Allow Braking is off, so a lower speed only lets the car roll",
+                       f"{_SPEED} Allow Braking")  # fmt: skip
+    slowest = params.slowest * params.erpm_per_mps
+    if slowest < found["slowest"]:
+        needed = found["slowest"] / params.erpm_per_mps
+        report.problem(
+            f"it lets go of the motor below {found['slowest']:.0f} ERPM, {needed:.2f} m/s",
+            f"Set slowest in config/vesc.toml to more than that, now it is {params.slowest:g}.",
+        )
+    report.good(f"changes speed by up to {found['ramp'] / params.erpm_per_mps:.1f} m/s²")
+    start, end = found["cut_start"], found["cut_end"]
+    todo = ("Charge it. If it is charged, run the battery setup of VESC Tool with its number"
+            " of cells.")  # fmt: skip
+    if battery <= end:
+        report.problem(f"below {end:.1f} V the motor gets no current", todo)
+    elif battery < start:
+        report.note(f"below {start:.1f} V the motor gets less current, below {end:.1f} V none")
 
 
 def _check_imu(report: Report, imu: protocol.RawImu | None, params: vesc.Vesc.Params) -> None:

@@ -18,7 +18,7 @@ import numpy as np
 
 from pyssarv.car.hokuyo import scip
 from pyssarv.car.hokuyo.scanner import PORT as LIDAR_PORT
-from pyssarv.car.vesc import Vesc, protocol
+from pyssarv.car.vesc import Vesc, protocol, settings
 from pyssarv.car_specs import CarSpecs, CarSpecsModule
 from pyssarv.core import Inputs, Module, ModuleParams, Runtime, param, rate
 from pyssarv.maps import Track
@@ -185,6 +185,17 @@ class FakeVesc(_Device):
         super().__init__(runtime, host, port)
         self.calibration = calibration
         self.fault = 0
+        self.settings = {
+            protocol.MOTOR_SETTINGS: settings.changed(
+                struct.pack(">BI479x", protocol.MOTOR_SETTINGS, 788332866),
+                cut_start=10.2, cut_end=9.0, slowest=900, allow_braking=1, ramp=50000,
+            ),
+            protocol.APP_SETTINGS: settings.changed(
+                struct.pack(">BI274x", protocol.APP_SETTINGS, 2099347128),
+                timeout=1000 * Motor.Params().timeout, timeout_brake=Motor.Params().timeout_brake,
+                servo_output=1, app=3,
+            ),
+        }  # fmt: skip
         self.received: dict[int, int] = {}  # how often each kind of message came
 
     @property
@@ -211,6 +222,8 @@ class FakeVesc(_Device):
         self.received[what] = self.received.get(what, 0) + 1
         if what == protocol.FIRMWARE:
             return bytes((what, 6, 6)) + HARDWARE.encode("ascii") + bytes(1 + 12 + 5)
+        if what in self.settings:
+            return self.settings[what]
         if what == protocol.VALUES:
             return self._values()
         if what == protocol.IMU and len(rest) == 2:

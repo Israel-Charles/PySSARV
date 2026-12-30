@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from pyssarv.car.link import Link, LinkError, host_and_port
-from pyssarv.car.vesc import Vesc, board, protocol
+from pyssarv.car.vesc import Vesc, board, protocol, settings
 from pyssarv.core import Inputs
 from pyssarv.messages import DriveCommand
 
@@ -88,6 +88,33 @@ def test_the_firmware_and_the_imu_are_read():
         protocol.imu(b"\x41\x00\x07" + bytes(24))
 
 
+def test_settings_are_read_and_changed_in_every_layout():
+    new = {
+        protocol.MOTOR_SETTINGS: dict(
+            cut_start=10.2, cut_end=9.0, slowest=500.0, allow_braking=1, ramp=25000.0
+        ),
+        protocol.APP_SETTINGS: dict(timeout=150, timeout_brake=5.0, servo_output=1, app=3),
+    }
+    for (block, signature), layout in settings._LAYOUTS.items():
+        sent = struct.pack(">BI", block, signature) + bytes(range(256)) * 2
+        got = settings.changed(sent, **new[block])
+        assert settings.read(got) == pytest.approx(new[block])
+        size = sum(struct.calcsize(kind) for _, kind in layout.values())
+        assert len(got) == len(sent)
+        assert sum(a != b for a, b in zip(sent, got, strict=True)) <= size
+        with pytest.raises(protocol.ProtocolError, match="cut off"):
+            settings.read(sent[:20])
+
+
+def test_settings_with_an_unknown_layout_are_left_alone():
+    unknown = struct.pack(">BI", protocol.APP_SETTINGS, 1) + bytes(300)
+    assert settings.read(unknown) is None
+    with pytest.raises(protocol.ProtocolError, match="not known"):
+        settings.changed(unknown, timeout=150)
+    with pytest.raises(protocol.ProtocolError):
+        settings.read(b"\x11")
+
+
 # The port
 
 
@@ -157,9 +184,13 @@ class Pretend:
     """Stands in for the connection. The motor turns at once as it is told."""
 
     firmware = protocol.Firmware((6, 6), "test")
+    can_brake = 1
 
     def __init__(self):
         self.orders, self.erpm, self.closed, self.quiet = [], 0.0, False, False
+
+    def settings(self):
+        return {"allow_braking": self.can_brake}
 
     def ask(self, *what, orders=()):
         self.send(*orders)
@@ -216,6 +247,15 @@ def test_nothing_is_sent_before_the_first_command(vesc):
     vesc.close()
     assert vesc.made[0].orders == []
     assert vesc.made[0].closed
+
+
+def test_a_vesc_that_may_not_brake_is_not_driven(vesc, monkeypatch):
+    monkeypatch.setattr(Pretend, "can_brake", 0)
+    told = [vesc.step(told_to(1.0, 0.0), i / 100) for i in range(20)]
+    vesc.close()
+    assert vesc.made[0].orders == []
+    assert told[-1]["telemetry"].battery_voltage == 11.8
+    assert told[-1]["vesc"].problem == "Allow Braking is off, so it does not drive"
 
 
 def test_the_speed_follows_within_the_limits_of_the_car(vesc):
