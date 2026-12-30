@@ -1,0 +1,15 @@
+# Where Linux has a driver for it, it follows the standard. This is for when it has none.
+name = "PlayStation 4 without its driver"
+ids = ["054c:05c4", "054c:09cc", "054c:0ba0"]
+needs = [0x132]
+
+[axes]
+steering = 0x00  # left stick
+forward = 0x04  # R2
+back = 0x03  # L2
+
+[buttons]
+by_hand = 0x134  # L1
+driver = 0x135  # R1
+stop = 0x132  # circle
+start = 0x139  # options

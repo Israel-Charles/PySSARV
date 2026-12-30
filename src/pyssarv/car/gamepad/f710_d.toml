@@ -1,0 +1,13 @@
+# With the switch on X, it is read like an Xbox gamepad.
+name = "Logitech F710 with its switch on D"
+ids = ["046d:c219"]
+
+[axes]
+steering = 0x00  # left stick
+throttle = 0x05  # right stick, since the triggers are only on or off
+
+[buttons]
+by_hand = 0x134  # LB
+driver = 0x135  # RB
+stop = 0x132  # B
+start = 0x139

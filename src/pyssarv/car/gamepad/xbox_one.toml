@@ -1,0 +1,13 @@
+name = "Xbox One on a cable"
+ids = ["045e:02d1", "045e:02dd", "045e:02ea"]
+
+[axes]
+steering = 0x00  # left stick
+forward = 0x05  # right trigger
+back = 0x02  # left trigger
+
+[buttons]
+by_hand = 0x136  # LB
+driver = 0x137  # RB
+stop = 0x131  # B
+start = 0x13b  # menu

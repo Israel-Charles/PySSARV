@@ -1,0 +1,13 @@
+name = "Xbox One on Bluetooth"
+ids = ["045e:02fd"]
+
+[axes]
+steering = 0x00  # left stick
+forward = 0x09  # right trigger
+back = 0x0a  # left trigger
+
+[buttons]
+by_hand = 0x136  # LB
+driver = 0x137  # RB
+stop = 0x131  # B
+start = 0x13b  # menu

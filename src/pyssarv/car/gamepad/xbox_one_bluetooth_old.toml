@@ -1,0 +1,14 @@
+name = "Xbox One on Bluetooth, with its first firmware"
+ids = ["045e:02e0"]
+needs = [0x132]
+
+[axes]
+steering = 0x00  # left stick
+forward = 0x05  # right trigger
+back = 0x02  # left trigger
+
+[buttons]
+by_hand = 0x134  # LB
+driver = 0x135  # RB
+stop = 0x131  # B
+start = 0x137  # menu
