@@ -178,11 +178,12 @@ class Vesc(Module):
     def _motor(self, asked: float, car: CarSpecs, elapsed: float) -> bytes:
         """Move toward the asked speed as fast as the car may, and brake to a stop at the end."""
         p = self.params
-        asked = _clip(asked, min(p.top_speed, car.max_speed))
+        fastest = min(p.top_speed, car.max_speed)
+        asked = _clip(asked, fastest)
         if abs(asked) < p.slowest:
             asked = 0.0 if abs(asked) < p.slowest / 2 else _signed(p.slowest, asked)
         if not self._speed and asked * self._measured > 0:
-            self._speed = self._measured  # it still rolls that way
+            self._speed = _clip(self._measured, fastest)  # it still rolls that way
         faster = asked * self._speed >= 0 and abs(asked) > abs(self._speed)
         limit = car.max_acceleration if faster else car.max_braking
         self._speed += _clip(asked - self._speed, limit * elapsed)

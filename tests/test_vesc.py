@@ -228,6 +228,14 @@ def test_the_speed_follows_within_the_limits_of_the_car(vesc):
     assert told[5] == pytest.approx(3.0 - 6 * 0.08, abs=0.01)
 
 
+def test_a_car_that_rolls_is_taken_over_at_its_speed(vesc):
+    drive(vesc, 0.1)
+    for rolls, starts_at in ((2.0, 2.0), (5.0, 3.0)):
+        vesc._speed, vesc.made[0].erpm = 0.0, rolls * ERPM
+        vesc.step(told_to(), 0.2)
+        assert drive(vesc, 0.02, 3.0, 0.0, start=0.2)[0] == pytest.approx(starts_at, abs=0.06)
+
+
 def test_it_stands_still_before_it_changes_direction(vesc):
     drive(vesc, 1.0, 1.0, 0.0)
     told = drive(vesc, 1.0, -1.0, 0.0, start=1.0)

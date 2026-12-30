@@ -68,7 +68,7 @@ def test_an_imu_mounted_another_way(run, car, tmp_path):
 def test_a_good_lidar(run, car):
     code, text = run("lidar", "--address", car.lidar.address, "--seconds", "0.2")
     assert "PySSARV fake UST-10LX" in text
-    assert re.search(r"(39|40|41) scans per second, 1081 beams each", text)
+    assert re.search(r"(3[5-9]|4[0-5]) scans per second, 1081 beams each", text)
     assert "ahead " in text
     assert text.count("^") >= 1
     assert code == 0

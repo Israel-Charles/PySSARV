@@ -50,8 +50,6 @@ On Windows, the first line is `powershell -c "irm https://astral.sh/uv/install.p
 | Ubuntu 20.04 | 3.8, too old | JetPack 5 |
 | Ubuntu 18.04 | 3.6, too old | JetPack 4 |
 
-The first `pyssarv check` takes longer, since numba compiles the heavy math then. Do it before the car has to be ready.
-
 ### Permission on Linux
 
 Linux keeps serial ports and gamepads from normal users. One file changes that for the VESC and for gamepads:
