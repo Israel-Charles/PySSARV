@@ -112,6 +112,7 @@ ruff check . && ruff format .
 - https://en.wikipedia.org/wiki/Maze-solving_algorithm#Hand-on-wall_rule
 - https://iroboteducation.github.io/create3_docs/api/wall-follow/
 - https://github.com/vedderb/bldc
+- https://github.com/vedderb/vesc_tool
 - https://f1tenth.readthedocs.io/en/main/getting_started/firmware/firmware_vesc.html
 - https://www.ai.uni-bremen.de/wiki/_media/software/ust-10lx_specification.pdf
 - https://www.ai.uni-bremen.de/wiki/_media/software/ust-10lx_20lx_scip_specifications_c-42-04076.pdf

@@ -272,6 +272,23 @@ Only two modules know that they are in a simulator: `physics` and `lidar`. On th
 | 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | |
 | 3 | Assists and drivers on the car, ready for a competition | Slow laps, then faster | |
 
+### The settings of a VESC
+
+A VESC sends and takes its settings over the same USB connection as its orders, so most of what is set in VESC Tool can be set from here. Reading, changing, storing and restoring them was tried on a real one with firmware 6.06.
+
+| What | How | State |
+|---|---|---|
+| Read and judge them | `pyssarv check vesc` | Built |
+| Timeout and its brake current | Set at every start, without storing. After a restart, the VESC has its own values again | Round 2 |
+| Back up, compare, restore | All settings of a VESC in one file, beside those of the car | Round 2 |
+| Store what a car needs | Allow Braking, ramp, servo output, battery limits. The page and a command show the old and new values, and ask first | Round 2 |
+| Measure the motor | The VESC does it by itself, and stores the result. Wheels off the ground, and only after a question | Round 2 |
+| Update the firmware | Stays with VESC Tool | |
+
+- **Only known bytes are changed,** in layouts whose number is known. Everything else goes back as it came.
+- **Never while driving:** to store, the VESC lets go of the motor for a moment.
+- **Backed up before, read back after,** since the VESC does not say whether storing worked.
+
 ### Hardware in the loop
 
 The same program runs with any mix of real and simulated parts, so problems show up before the car is on the floor.
@@ -293,7 +310,7 @@ Starting the program never moves the car. One setting, `go`, decides what does. 
 | **`start`** | From one press until Stop | Its start button | The page's Start button, or Enter in the terminal |
 
 - With `start`, something that can stop the car has to stay connected: the page, a gamepad or the terminal. If the last one is lost for a second, the car stops.
-- The VESC's own timeout stops the car when the computer goes silent.
+- The VESC's own timeout stops the car when the computer goes silent. The car does not go with [settings](#the-settings-of-a-vesc) that would let it roll on.
 
 ## Odometry with a VESC
 
