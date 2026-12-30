@@ -183,6 +183,7 @@ def test_nothing_is_plugged_in_or_the_lidar_is_silent():
 
 def test_other_systems_get_their_own_commands():
     assert "networksetup -setmanual" in told(system="darwin", own="10.0.0.2")[1]
+    assert "ifconfig en6 alias 192.168.0.15 " in told(system="darwin", own="10.0.0.2")[1]
     assert "New-NetIPAddress" in told(system="win32")[1]
     assert network.look("127.0.0.1").own == "127.0.0.1"
 

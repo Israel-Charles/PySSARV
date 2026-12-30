@@ -85,6 +85,9 @@ def _add_address(n: Network, alone: bool = False) -> tuple[str, ...]:
         return (
             "networksetup -listallnetworkservices",
             f'sudo networksetup -setmanual "NAME OF THE WIRED ONE" {ours} 255.255.255.0',
+            "Or, to keep the address it has, add one until the next restart. The name, such as en6,"
+            " is in networksetup -listallhardwareports:",
+            f"sudo ifconfig en6 alias {ours} 255.255.255.0",
         )
     if n.system == "win32":
         return (
