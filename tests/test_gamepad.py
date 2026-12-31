@@ -40,6 +40,21 @@ def test_the_layout_fits_the_gamepad(id, buttons, name):
     assert layout_for(id, buttons, AXES).name == name
 
 
+@pytest.mark.parametrize(
+    ("axes", "read_from"),
+    [
+        ({0, 1, 2, 3, 4, 5, 16, 17}, {"forward": 5, "back": 2}),
+        ({0, 1, 2, 5, 9, 10, 16, 17}, {"forward": 9, "back": 10}),  # an 8BitDo on Bluetooth
+        ({0, 1, 2, 5, 16, 17}, {"throttle": 5}),  # one with triggers that are only buttons
+        ({0, 1, 3, 4, 16, 17}, {"throttle": 4}),
+    ],
+)
+def test_the_triggers_are_found_where_they_are(axes, read_from):
+    layout = layout_for("2dc8:6101", UNNAMED, axes)
+    assert layout.axes == {"steering": 0, **read_from}
+    assert layout.buttons == STANDARD.buttons
+
+
 def test_a_gamepad_that_nobody_knows_has_no_layout():
     assert layout_for("1234:5678", {0x130, 0x131}, AXES) is None
     assert layout_for("1234:5678", XBOX, {0, 1}) is None

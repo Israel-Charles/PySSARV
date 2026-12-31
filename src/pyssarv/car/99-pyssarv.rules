@@ -7,3 +7,6 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", MODE="0666"
 
 # Gamepads
 SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", MODE="0666"
+
+# 8BitDo gamepads in X-input mode. The driver of older kernels works with them, but has to be told.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2dc8", ATTR{idProduct}=="3106|3109|310a|310b|6001", RUN+="/sbin/modprobe xpad", RUN+="/bin/sh -c 'grep -qi 2dc8.$attr{idProduct} /sys/bus/usb/drivers/xpad/new_id || echo 2dc8 $attr{idProduct} > /sys/bus/usb/drivers/xpad/new_id'"

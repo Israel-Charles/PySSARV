@@ -43,7 +43,7 @@ def run(tmp_path, capsys):
 def test_a_good_vesc(run, car):
     code, text = run("vesc", "--address", car.vesc.address, "--seconds", "0.2")
     assert "VESC PySSARV fake with firmware 6.06" in text
-    assert "battery 11.8 V" in text
+    assert "battery 11.8 V, about 68% of 3 cells" in text
     assert "IMU, with its z up" in text
     assert "it drives on for 150 ms, then brakes with 10 A" in text
     assert "distance +0.00 m" in text
@@ -243,6 +243,16 @@ def test_the_rules_are_where_the_advice_says():
     text = file.read_text()
     assert 'ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740"' in text
     assert "ID_MM_DEVICE_IGNORE" in text
+    assert all(line.count('"') % 2 == 0 for line in text.splitlines())
+
+
+def test_a_gamepad_without_a_driver_comes_with_what_to_do():
+    from pyssarv.car.check.gamepad import _no_driver
+
+    assert "F710" in " ".join(_no_driver({(0x0483, 0x5740)}))
+    told = " ".join(_no_driver({(0x2DC8, 0x3106)}))
+    assert "2dc8:3106" in told
+    assert "99-pyssarv.rules" in told
 
 
 # The pictures

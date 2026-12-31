@@ -1,7 +1,8 @@
 """A gamepad plugged into the car's own computer.
 
 Each `.toml` file in this folder says what the sticks and buttons of a gamepad are called. A
-gamepad without a file is read as Linux says that all of them should be.
+gamepad without a file is read as Linux says that all of them should be. The triggers can be in
+two places then, and if they are only buttons, the right stick is the throttle.
 """
 
 from __future__ import annotations
@@ -9,12 +10,15 @@ from __future__ import annotations
 import math
 import tomllib
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.resources import files
 
 # Numbers of the Linux input system
 SOUTH = 0x130  # the lowest of the four buttons on the right
 STICK = 0x00
+_RIGHT_X, _RIGHT_Y = 0x03, 0x04
+_Z, _RZ = 0x02, 0x05  # the triggers, or the right stick of a gamepad that has none of the above
+_GAS, _BRAKE = 0x09, 0x0A  # the triggers of many gamepads on Bluetooth
 BUTTONS = ("by_hand", "driver", "stop", "start")
 _REST = 0.08  # share of a stick's way around its middle that counts as let go
 
@@ -50,6 +54,9 @@ class Pressed:
     start: bool
 
 
+NOTHING = Pressed(0.0, 0.0, by_hand=False, driver=False, stop=False, start=False)
+
+
 @dataclass(frozen=True)
 class Layout:
     """Which numbers the sticks and buttons of a gamepad have."""
@@ -81,7 +88,7 @@ class Layout:
 
 STANDARD = Layout(
     "standard",
-    axes={"steering": STICK, "forward": 0x05, "back": 0x02},
+    axes={"steering": STICK, "forward": _RZ, "back": _Z},
     buttons={"by_hand": 0x136, "driver": 0x137, "stop": 0x131, "start": 0x13B},
 )
 
@@ -99,8 +106,23 @@ def layout_for(id: str, buttons: Collection[int], axes: Collection[int]) -> Layo
     for one in layouts():
         if id in one.ids and set(one.needs) <= set(buttons):
             return one
-    fits = set(STANDARD.buttons.values()) <= set(buttons)
-    return STANDARD if fits and set(STANDARD.axes.values()) <= set(axes) else None
+    if not {STICK} <= set(axes) or not set(STANDARD.buttons.values()) <= set(buttons):
+        return None
+    return _standard(set(axes))
+
+
+def _standard(axes: set[int]) -> Layout | None:
+    """The standard, with the triggers where a gamepad with these axes has them."""
+    if {_GAS, _BRAKE} <= axes:
+        return replace(STANDARD, axes={"steering": STICK, "forward": _GAS, "back": _BRAKE})
+    right_stick = {_RIGHT_X, _RIGHT_Y} <= axes
+    if right_stick and {_Z, _RZ} <= axes:
+        return STANDARD
+    if right_stick or {_Z, _RZ} <= axes:
+        throttle = _RIGHT_Y if right_stick else _RZ
+        name = "standard, with the right stick as throttle"
+        return replace(STANDARD, name=name, axes={"steering": STICK, "throttle": throttle})
+    return None
 
 
 def _layout(text: Mapping) -> Layout:

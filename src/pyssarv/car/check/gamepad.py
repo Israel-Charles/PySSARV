@@ -5,10 +5,12 @@ from __future__ import annotations
 import sys
 
 from pyssarv.car.check import Report
-from pyssarv.car.check.vesc import rules
+from pyssarv.car.check.vesc import on_usb, rules
 from pyssarv.car.gamepad import BUTTONS, Pressed
 from pyssarv.car.gamepad.linux import Found, Pad, gamepads
 from pyssarv.car.link import LinkError
+
+_8BITDO = 0x2DC8  # the vendor on USB
 
 
 def check(report: Report) -> None:
@@ -18,11 +20,7 @@ def check(report: Report) -> None:
         return
     found = gamepads()
     if not found:
-        report.note(
-            "none found. The car can also be driven from the page",
-            "If one is plugged in, Linux may have no driver for it. A Logitech F710 works with its"
-            " switch on D.",
-        )
+        report.note("none found. The car can also be driven from the page", *_no_driver(on_usb()))
     for one in found:
         _check_one(report, one)
     if report.live and found and found[0].layout:
@@ -30,6 +28,22 @@ def check(report: Report) -> None:
             _watch(report, found[0])
         except LinkError as error:
             report.problem(str(error))
+
+
+def _no_driver(usb: set[tuple[int, int]]) -> tuple[str, ...]:
+    """What to do about a gamepad that is plugged in, but that Linux does not show as one."""
+    ids = [f"{vendor:04x}:{product:04x}" for vendor, product in sorted(usb) if vendor == _8BITDO]
+    if ids:
+        return (
+            f"An 8BitDo is on USB ({', '.join(ids)}). Switch the gamepad itself on. If it is on,",
+            "Linux has no driver for it. This gives it one, then plug it in again:",
+            *rules(),
+            "If that does not help, start the gamepad in its D-input or Android mode.",
+        )
+    return (
+        "If one is plugged in, Linux may have no driver for it. A Logitech F710 works with its"
+        " switch on D.",
+    )
 
 
 def _check_one(report: Report, found: Found) -> None:
