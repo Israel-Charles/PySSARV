@@ -269,7 +269,7 @@ Only two modules know that they are in a simulator: `physics` and `lidar`. On th
 | Round | Result | Does the car move? | State |
 |---|---|---|---|
 | 1 | The VESC, LiDAR and gamepad are found, read and [checked](car.md) | No | Built |
-| 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | [Virtual laps](car.md#on-a-stand) are built |
+| 2 | Calibration, virtual laps with the real wheels turning, then driving by hand. One command starts a whole setup | On a stand, then slowly on the floor | [Virtual laps](car.md#on-a-stand) and [driving while a button is held](car.md#drive-the-car) are built, by hand and with a driver |
 | 3 | Assists and drivers on the car, ready for a competition | Slow laps, then faster | |
 
 ### The settings of a VESC
@@ -298,11 +298,11 @@ The same program runs with any mix of real and simulated parts, so problems show
 | Fake | Simulated, here or on a laptop | Simulated | Whether the car's computer keeps up, and what happens when a device fails | Built |
 | Stand | **Real, wheels off the ground** | Simulated | Directions, speed control, real delays, heat. The driver laps a virtual track while the real wheels turn and steer | [Built](car.md#on-a-stand) |
 | Dry | Read only | **Real** | What the driver would do, while the car is pushed around | [For a car that stands still](car.md#the-lidar-on-the-page), without its VESC |
-| Floor | Real | Real | Driving | |
+| Car | Real | Real | On a stand: what the driver and the assists do with what the car sees. On the floor: driving | [Built](car.md#drive-the-car) |
 
 ### What lets the car move
 
-Starting the program never moves the car. One setting, `go`, decides what does. It works with and without a gamepad.
+Starting the program never moves the car. One setting, `go`, decides what does. It works with and without a gamepad. `hold` is [built](car.md#drive-the-car).
 
 | `go` | The car moves | With a gamepad | Without |
 |---|---|---|---|
@@ -311,6 +311,7 @@ Starting the program never moves the car. One setting, `go`, decides what does. 
 
 - With `start`, something that can stop the car has to stay connected: the page, a gamepad or the terminal. If the last one is lost for a second, the car stops.
 - The VESC's own timeout stops the car when the computer goes silent. The car does not go with [settings](#the-settings-of-a-vesc) that would let it roll on.
+- **A gamepad that comes back counts only after everything on it was let go.** The same after a stop.
 
 ## Odometry with a VESC
 

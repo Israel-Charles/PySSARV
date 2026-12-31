@@ -1,8 +1,8 @@
 # Real car
 
-How to connect a VESC, a Hokuyo UST-10LX and a gamepad, check that they work, and turn the wheels of a car on a stand. Only [`pyssarv sim --stand`](#on-a-stand) moves anything. PySSARV does not drive a car on the floor yet.
+How to connect a VESC, a Hokuyo UST-10LX and a gamepad, check that they work, and drive the car: on a stand first, then on the floor. Only [`pyssarv sim --stand`](#on-a-stand) and [`pyssarv car`](#drive-the-car) move anything.
 
-**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [The LiDAR on the page](#the-lidar-on-the-page) · [On a stand](#on-a-stand) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
+**Contents:** [Overview](#overview) · [Install](#install) · [The VESC](#the-vesc) · [The LiDAR](#the-lidar) · [Gamepads](#gamepads) · [Checks](#checks) · [The LiDAR on the page](#the-lidar-on-the-page) · [On a stand](#on-a-stand) · [Drive the car](#drive-the-car) · [From a laptop](#from-a-laptop) · [Without a car](#without-a-car) · [Settings](#settings) · [Use it from Python](#use-it-from-python) · [What they say to each other](#what-they-say-to-each-other)
 
 ---
 
@@ -40,7 +40,7 @@ source .venv/bin/activate
 pyssarv check
 ```
 
-On Windows, the first line is `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`, and the one before the last is `.venv\Scripts\activate`. Open a new terminal after installing uv.
+If `git` or `curl` is missing on Ubuntu: `sudo apt install -y git curl`. On Windows, the first line is `powershell -c "irm https://astral.sh/uv/install.ps1 | iex"`, and the one before the last is `.venv\Scripts\activate`. Open a new terminal after installing uv.
 
 | System | Its own Python | On a Jetson with |
 |---|---|---|
@@ -59,7 +59,7 @@ sudo cp src/pyssarv/car/99-pyssarv.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-It also names the VESC `/dev/vesc`, and stops ModemManager from talking to it as if it were a modem.
+Then plug them in again. The file also names the VESC `/dev/vesc`, stops ModemManager from talking to it as if it were a modem, and gives 8BitDo gamepads in X-input mode a driver on kernels that do not know them.
 
 ## The VESC
 
@@ -76,10 +76,12 @@ It also names the VESC `/dev/vesc`, and stops ModemManager from talking to it as
 | `timeout_brake` | Timeout Brake Current | 0 A | **5 A**, [then measured](#the-timeout-brake-current) | At 0, the car then only rolls out |
 | `servo_output` | Enable Servo Output | off | **on** | Without it there is no steering |
 | `app` | APP to Use | uart | uart or none | The ones with ppm need the pin that the servo is on |
-| `allow_braking` | Allow Braking | on | **on** | Without it, a lower speed only lets the car roll. PySSARV then does not drive at all |
+| `allow_braking` | Allow Braking | on | **on** | Without it, a lower speed only lets the car roll |
 | `ramp` | Ramp eRPMs per second | 25000 | **40000** | It limits speeding up and braking, to about 5 m/s² at 25000. The car needs at least its `max_braking` × `erpm_per_mps` |
 | `min_erpm` | Minimum ERPM | 900 | | Below it, the motor is let go. The lowest speed in [the settings](#settings) has to be above it |
 | `cut_start`, `cut_end` | Battery Voltage Cutoff Start, End | 10 V, 8 V | 3.4 V and 3 V for each cell | From the first one down the motor gets less current, and none below the second |
+
+PySSARV reads them each time it connects. With a timeout above 250 ms, no brake current, no servo output, one of the ppm apps, or Allow Braking off, it does not drive, and says what to change.
 
 ### Show, save and change its settings
 
@@ -212,7 +214,8 @@ On Linux, PySSARV reads a gamepad that is plugged into the car's computer by its
 | Logitech F710 | Its switch on **D** works on more systems. Then the right stick is the throttle, since its triggers are only on or off |
 | Xbox One | On a cable, or Bluetooth |
 | PlayStation 4 | On a cable, or Bluetooth |
-| Others, such as 8BitDo | Work if Linux names their buttons in its [standard way](https://docs.kernel.org/input/gamepad.html) |
+| 8BitDo Ultimate 2C, and most others of 8BitDo | On Bluetooth, or its receiver in D-input mode: works by itself. In X-input mode, older kernels such as those of Ubuntu 20.04 need the [file for Linux](#permission-on-linux). Models without analog triggers have the throttle on the right stick |
+| Others | Work if Linux names their buttons in its [standard way](https://docs.kernel.org/input/gamepad.html) |
 
 Each layout is a small file in [src/pyssarv/car/gamepad](../src/pyssarv/car/gamepad/__init__.py), and a new file adds a gamepad. `pyssarv check gamepad` shows its id and the numbers of its buttons.
 
@@ -232,7 +235,7 @@ Nothing moves, and each problem comes with what to type or do. `--address` tries
 VESC
   ok       VESC 60_MK6 with firmware 6.05, on /dev/ttyACM0
   ok       answers in 1.1 ms
-  ok       battery 11.8 V, board 25 °C, motor 25 °C
+  ok       battery 11.8 V, about 68% of 3 cells, board 25 °C, motor 25 °C
   ok       IMU, with its z up
   PROBLEM  when the computer goes silent, it drives on for 1000 ms, then only lets the car roll
            pyssarv vesc set timeout=150 timeout_brake=5
@@ -268,7 +271,7 @@ The page then shows what the real LiDAR sees, 40 times a second. The car stands 
 
 - **When the LiDAR is gone,** the page says so and shows nothing old. It goes on by itself when the LiDAR is back.
 - **One program at a time:** the LiDAR does not answer `pyssarv check lidar` while the page uses it.
-- **Beside the stand:** `pyssarv sim --stand` has a simulated LiDAR, so both can run at once. Give one of them another port, such as `--port 8001`.
+- **With the wheels turning:** [`pyssarv car`](#drive-the-car).
 - **Another address:** `pyssarv sim --lidar 192.168.0.11`. This also shows the LiDAR of `pyssarv fake`, with `--lidar 127.0.0.1`.
 - **On a map:** with `--map` the car stands on it. **Place car** puts it where it really is, to compare the walls.
 
@@ -301,6 +304,78 @@ The wheels are held at first, and the VESC gets no orders. **Once you press Rele
 - **If the VESC drops out,** the wheels stop by its own timeout. When it is back, driving goes on unless the wheels are held.
 - **It cannot show** grip, stopping distance, or how far the wheels really steer. In the air, they also speed up faster than on the floor.
 
+## Drive the car
+
+```sh
+pyssarv car
+```
+
+Everything is real: the motor, the steering and the LiDAR. It does the same on a stand and on the floor, so what was tried on the stand is what drives later. On the page, the car stays in the middle and the room moves around it.
+
+**The car moves only while somebody holds a button.** Let go, and it stops, whatever the driver and the assists want. It starts stopped, and Stop always wins.
+
+| | On the gamepad of the car | On the page |
+|---|---|---|
+| Release the car | Start | **Release** |
+| Drive by hand | **Hold the left bumper.** Right trigger forward, left trigger back, left stick steers | Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> |
+| Let the driver drive, once it is on | **Hold the right bumper** | Hold <kbd>H</kbd> |
+| Switch the driver on, and off | | <kbd>G</kbd> |
+| Stop, until it is released again | B or Circle | <kbd>Space</kbd> |
+
+- **By hand goes first,** and the gamepad of the car before the page. A gamepad connected to the laptop works on the page, with the same buttons.
+- **Hold again after a stop:** a bumper that was down while the car was released does not count until it was let go.
+- **Speed:** 1 m/s forward and 0.5 m/s back by hand, under Tune, `control`. Nothing goes past `top_speed` of `vesc`, which is 1 m/s at first.
+
+### Try it without moving anything
+
+`pyssarv car --fake` is the same with a pretend VESC and LiDAR. The gamepad is real, so this shows whether each button does what the table says. Its settings are kept apart, in `config/fake/`.
+
+### On the stand first
+
+All wheels off the ground, and `pyssarv check` without a problem. If the steering was not [set yet](#on-a-stand), do that first. Use a piece of cardboard, not your hands.
+
+| Try | Should happen |
+|---|---|
+| Release, then nothing | The wheels stand still, and the front ones point straight ahead |
+| Hold the left bumper and press the right trigger, then **let go of the bumper only** | The wheels turn, and stop |
+| The same, then B. Then <kbd>Space</kbd> on the page | They stop, and stay stopped until released |
+| Hold the left bumper with the trigger pressed, and **switch the gamepad off or take its battery out** | They stop. If not, do not rely on this gamepad alone |
+| <kbd>B</kbd> for braking assistance, drive forward by hand, and hold cardboard in front | They stop before it |
+| <kbd>G</kbd>, hold the right bumper, and bring cardboard closer from one side | The front wheels steer away from it |
+| The same, then cover the LiDAR, or pull out its cable | They stop. By hand, the car still drives without its LiDAR |
+| Drive forward by hand, and pull out the USB cable of the VESC | They stop by the VESC's own timeout |
+| Hold <kbd>W</kbd> on the page, and switch off the Wi-Fi of the laptop | They stop |
+
+- **The room does not move when the wheels turn,** so a driver goes on steering at the same wall. Follow-the-gap and the others can still be judged by where they steer.
+- **Leave recovery off here.** It remembers what is behind the car from the way it came, which is wrong while the car stays where it is.
+
+### Then on the floor
+
+1. **Room:** soft walls, such as cardboard boxes, and nobody in the way.
+2. **The size of the car:** compare it with Tune, `car_specs`. The drivers and assists keep that much room.
+3. **By hand,** slowly. Then steer fully to one side and drive a circle. The wheel angle is atan(wheelbase / radius), with the radius to the middle of the rear axle. Enter it as `angle_left` or `angle_right`.
+4. **Braking assistance on,** straight toward a box. Raise its `margin` if it stops too late.
+5. **A driver:** <kbd>G</kbd>, then hold the right bumper. One person holds the gamepad, and another watches the page.
+6. Raise the speed in small steps: `speed` of the driver, and `top_speed` of `vesc`. Measure the [stopping distance](#the-timeout-brake-current) again each time.
+
+## From a laptop
+
+The computer of the car needs no screen. Its page comes to the laptop through SSH, which is encrypted and needs no key:
+
+```sh
+ssh -L 8000:localhost:8000 me@car          # on the laptop, with your user name and the car's address
+cd pyssarv && source .venv/bin/activate    # from here on, on the car
+pyssarv car
+```
+
+Then open <http://localhost:8000> on the laptop. If something else uses port 8000 there, take another one: `-L 8001:localhost:8000`, and open port 8001. In a session without `-L`, PySSARV prints the command that adds it.
+
+- **When the connection is lost,** the keys on the page count as let go after 0.25 s. The gamepad of the car goes on working until the session ends. PySSARV then brakes and ends too.
+- **To keep it running without the laptop,** start it inside [tmux](https://github.com/tmux/tmux/wiki): `tmux new -A -s car`. The same command brings it back later.
+- **For several people,** `pyssarv car --share` shows links with a key, one to watch and one to control. They are not encrypted.
+- **Settings from another computer,** typed there in its `pyssarv` folder: `ssh me@car mkdir -p pyssarv/config`, then `scp config/vesc.toml me@car:pyssarv/config/`.
+- **One program at a time** can use the VESC and the LiDAR. Stop a ROS stack on the car before.
+
 ## Without a car
 
 `pyssarv fake` is a simulated car that can only be reached through a pretend VESC and LiDAR. They speak like the real ones, so the software of the car can be tried before the car is built.
@@ -330,6 +405,7 @@ The files are in `config/`, in the folder you start PySSARV from. A file needs o
 | `slowest` | 0.2 m/s | Lowest speed at which the motor runs smoothly |
 | `top_speed` | 1 m/s | It never drives faster than this |
 | `brake_current` | 5 A | Stops the car at the end, and keeps it still |
+| `cells` | 0 | How many the battery has. 0 works it out from the voltage. Needed for its charge in percent |
 
 With values from an F1TENTH car's `vesc.yaml`:
 
@@ -340,6 +416,16 @@ With values from an F1TENTH car's `vesc.yaml`:
 | `servo_left`, `servo_right` | `servo_min`, `servo_max`, if `steering_angle_to_servo_gain` is negative |
 | `angle_left` | (offset − `servo_min`) / gain, without the sign |
 | `angle_right` | (`servo_max` − offset) / gain, without the sign |
+
+**The battery in percent** is judged by the voltage of a lithium polymer battery. It is an estimate: between a quarter and three quarters full, the voltage hardly changes. While the motor works, the voltage dips, and the percentage follows only slowly.
+
+**`config/car_control.toml`**
+
+| Setting | Default | |
+|---|---|---|
+| `forward_speed`, `reverse_speed` | 1 m/s, 0.5 m/s | At full throttle by hand |
+| `keyboard_steering` | 0.7 | Share of the full angle that a key asks for |
+| `gamepad_curve` | 1.5 | Above 1, the stick is gentler near its middle |
 
 **`config/hokuyo.toml`**
 

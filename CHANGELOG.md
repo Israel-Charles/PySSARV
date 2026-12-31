@@ -4,18 +4,23 @@ What each version adds. All of them stay available under [releases](https://gith
 
 ## 0.4.0, not released yet
 
-The first part of the real car: finding and reading its parts, and turning its wheels on a stand.
+The first part of the real car: finding and reading its parts, and driving it slowly while somebody holds a button.
 
+- **`pyssarv car`** drives with the real motor, steering and LiDAR, on a stand and on the floor. It moves only while a bumper of the gamepad or a key on the page is held: one to drive by hand, one for the driver. `--fake` tries this without moving anything
+- **Without a screen on the car:** started over SSH, it prints the command that brings the page to the laptop. When the session is lost, the car brakes
 - **`pyssarv check`** finds and reads the VESC, the LiDAR and the gamepad, shows live what they measure, and says what to type or do about each problem
 - **`pyssarv vesc`** shows the settings stored in a VESC and says which do not suit a car. `set` stores better ones, and `backup`, `compare` and `restore` keep all of them in files. It asks first, and restarts the VESC to see that they were kept
 - **`pyssarv sim --lidar`** shows on the page what a real LiDAR sees, with its distances in numbers, and what the driver would do there. The motor is left alone
 - **`pyssarv sim --stand`** drives a simulated track with the real motor and steering of a car whose wheels are off the ground. They are held until you press Release
 - **VESC** over USB, with firmware 5.03 and newer. **Hokuyo UST-10LX** over the network. A LiDAR that is covered or sees nothing counts as gone
-- **Gamepads** on the car's own computer, on Linux: Logitech F710, Xbox One, PlayStation 4, and others that follow the standard of Linux
+- **Gamepads** on the car's own computer, on Linux: Logitech F710, Xbox One, PlayStation 4, 8BitDo, and others that follow the standard of Linux
+- **The battery in percent** beside its voltage, on the page and in `pyssarv check vesc`
+- **A VESC with settings that do not suit a car** is not driven, and the page says what to change
 - **`pyssarv fake`** is a simulated car behind a pretend VESC and LiDAR, on the same computer or on another one
 - **Odometry** from the motor's speed and the IMU, or the steering where there is none
 - A page about the [real car](https://github.com/Israel-Charles/pyssarv/blob/main/docs/car.md), with the settings that a VESC needs, and the network of the LiDAR on each system
 - Modules can let go of ports and connections, with `close`
+- `kill` and a lost terminal end PySSARV as Ctrl-C does, so that real wheels brake first
 - On Windows, modules that wait their turn leave the processors free
 
 **Known limits:** real VESCs and a real LiDAR were read, and one VESC had its settings changed. Turning wheels and the gamepads were only tried with pretend ones.

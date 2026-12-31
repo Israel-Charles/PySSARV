@@ -63,12 +63,13 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 
 ## Develop
 
-`main` holds the newest work, which may not be released yet. Now that is the [real car](docs/car.md): finding and checking its VESC, its Hokuyo LiDAR and a gamepad, seeing through the LiDAR on the page, and turning its wheels on a stand.
+`main` holds the newest work, which may not be released yet. Now that is the [real car](docs/car.md): finding and checking its VESC, its Hokuyo LiDAR and a gamepad, seeing through the LiDAR on the page, and driving it on a stand and on the floor, from a laptop.
 
 | Command, on `main` only | What it does |
 |---|---|
 | `pyssarv check` | Finds and reads the parts of a car, and says what to do about each problem. Nothing moves |
 | `pyssarv vesc` | Shows the settings stored in a VESC. `set` stores what a car needs, `backup`, `compare` and `restore` keep them in files |
+| `pyssarv car` | Drives a real car, while somebody holds a button. `--fake` tries the same without moving anything |
 | `pyssarv sim --lidar` | Shows on the page what a real LiDAR sees, and what the driver would do. Nothing moves |
 | `pyssarv sim --stand` | Turns the wheels of a real car on a stand, while it drives on a simulated track |
 | `pyssarv fake` | A pretend VESC and LiDAR with a simulated car behind them, to try the software of a car without one |
@@ -89,7 +90,7 @@ ruff check . && ruff format .
   - **Safety:** [emergency braking](guides/safety/emergency_braking.md), [steering assistance](guides/safety/steering_assist.md), [recovery after a crash](guides/safety/recovery.md), and [all of them together](guides/safety/all_together.md)
   - **Reactive driving:** [following a wall](guides/reactive/wall_following.md), [following gaps](guides/reactive/following_gaps.md), and the [potential field](guides/reactive/potential_field.md)
 - [Simulator](docs/simulator.md): the page, drivers, assists, maps, physics models, and access from other devices
-- [Real car](docs/car.md): connecting a VESC, a Hokuyo LiDAR and a gamepad, and checking them
+- [Real car](docs/car.md): connecting a VESC, a Hokuyo LiDAR and a gamepad, checking them, and driving
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part
 - [Releasing](docs/releasing.md): how a version is made
