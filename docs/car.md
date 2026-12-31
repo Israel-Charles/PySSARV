@@ -321,9 +321,12 @@ Everything is real: the motor, the steering and the LiDAR. It does the same on a
 | Let the driver drive, once it is on | **Hold the right bumper** | Hold <kbd>H</kbd> |
 | Switch the driver on, and off | | <kbd>G</kbd> |
 | Stop, until it is released again | B or Circle | <kbd>Space</kbd> |
+| [Record](recording.md), and end it | Y or Triangle | <kbd>Y</kbd> |
+| Mark a moment in the recording | X or Square | <kbd>M</kbd> |
 
 - **By hand goes first,** and the gamepad of the car before the page. A gamepad connected to the laptop works on the page, with the same buttons.
 - **Hold again after a stop:** a bumper that was down while the car was released does not count until it was let go.
+- **Recording** is off until you start it. **Save last 2 min** on the page keeps what just happened all the same.
 - **Speed:** 1 m/s forward and 0.5 m/s back by hand, under Tune, `control`. Nothing goes past `top_speed` of `vesc`, which is 1 m/s at first.
 
 ### Try it without moving anything
@@ -374,6 +377,7 @@ Then open <http://localhost:8000> on the laptop. If something else uses port 800
 - **To keep it running without the laptop,** start it inside [tmux](https://github.com/tmux/tmux/wiki): `tmux new -A -s car`. The same command brings it back later.
 - **For several people,** `pyssarv car --share` shows links with a key, one to watch and one to control. They are not encrypted.
 - **Settings from another computer,** typed there in its `pyssarv` folder: `ssh me@car mkdir -p pyssarv/config`, then `scp config/vesc.toml me@car:pyssarv/config/`.
+- **[Recordings](recording.md#from-the-car-to-a-laptop) from the car,** typed on the laptop in its `pyssarv` folder: `scp "me@car:pyssarv/recordings/*.mcap" recordings/`.
 - **One program at a time** can use the VESC and the LiDAR. Stop a ROS stack on the car before.
 
 ## Without a car

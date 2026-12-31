@@ -2,7 +2,7 @@
 
 How modules are written, connected, tuned and swapped. The examples run in order, as one script.
 
-**Contents:** [Overview](#overview) · [Write a module](#write-a-module) · [Run it](#run-it) · [Tune it live](#tune-it-live) · [Swap it live](#swap-it-live) · [Control time](#control-time) · [Save settings](#save-settings) · [Add an entry from a file](#add-an-entry-from-a-file) · [Speed up a calculation](#speed-up-a-calculation) · [When something goes wrong](#when-something-goes-wrong)
+**Contents:** [Overview](#overview) · [Write a module](#write-a-module) · [Run it](#run-it) · [Tune it live](#tune-it-live) · [Swap it live](#swap-it-live) · [Control time](#control-time) · [Watch every step](#watch-every-step) · [Save settings](#save-settings) · [Add an entry from a file](#add-an-entry-from-a-file) · [Speed up a calculation](#speed-up-a-calculation) · [When something goes wrong](#when-something-goes-wrong)
 
 ---
 
@@ -121,7 +121,7 @@ There are two ways to run the same modules:
 | Speed | As fast as possible | Real time |
 | Threads | None | One per module |
 | Repeatable | Yes, exactly | No |
-| Use for | Tests, benchmarks | Driving |
+| Use for | Tests, benchmarks | Driving. A [recording](recording.md) of it can be repeated exactly |
 
 ```python
 runtime.advance(5.0)
@@ -177,6 +177,38 @@ with runtime:
 ```
 
 `runtime.publish("throttle", 1.0)` writes a topic from outside the modules, if no module writes it. Key presses reach the simulator this way.
+
+## Watch every step
+
+A watcher is told what each module reads and writes, how long that took, and when something is tuned or fails. The [recorder](recording.md) is one.
+
+```python
+from pyssarv.core import Watcher
+
+
+class Slowest(Watcher):
+    """Remembers the longest step of all."""
+
+    slot, took = "", 0.0
+
+    def stepped(self, step):
+        if step.took > self.took:
+            self.slot, self.took = step.slot, step.took
+
+
+slowest = Slowest()
+runtime.watch(slowest)
+runtime.advance(1.0)
+runtime.unwatch(slowest)
+```
+
+It is called in the thread of the module, between two steps, so it has to be quick. One that raises an error is not called again.
+
+A run can be repeated from a recording if each module keeps to this:
+
+- **It depends on nothing but** its inputs, `now`, its parameters and what it remembers. For chance, it keeps a NumPy generator in `self`.
+- **What it remembers can be stored:** numbers, text, lists, dicts, sets, NumPy arrays and generators, and objects of its own package. Anything else, such as a thread or a file, begins fresh.
+- **If it reads or moves something real,** it sets `outside = True`. A repeat then leaves it out, and plays back what it wrote.
 
 ## Save settings
 

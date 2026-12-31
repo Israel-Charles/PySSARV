@@ -42,12 +42,13 @@ Each box is a [module](core.md), and each arrow is a topic.
 
 | Part | What it does |
 |---|---|
-| Top bar | Freeze time or change its speed, see who is in control, stop the car, and choose [what to show](#views) |
+| Top bar | Freeze time or change its speed, [record](recording.md), see who is in control, stop the car, and choose [what to show](#views) |
 | Map | Drag to move, scroll or pinch to zoom, twist or drag with Shift to turn. **Place car** puts the car where you press, facing where you drag |
 | Timing | How often each module runs, and how well it keeps up |
 | Drive | [The driver](#drivers), [assists](#assists), keys, gamepad, and the pages that are open |
 | Map tab | Load or generate a track, go back to the start or move it, show or hide layers |
 | Tune | Every parameter of every module, the physics model, and the method of the driver and the assists. Changes apply at once |
+| Record | Name, note and options of a [recording](recording.md), and what to leave out |
 | Topics | What the modules send each other, and how often |
 
 - Point at a column heading, a parameter name or a button to see what it means.
@@ -55,6 +56,7 @@ Each box is a [module](core.md), and each arrow is a topic.
 - **− and +** beside a number take it from its lowest to its highest value in about 20 steps, or more if that makes them round. Hold one to go on. The arrow keys do the same in the field, the slider goes in finer steps, and any value in between can be typed. Rates and seeds change by 1.
 - **Stop** brakes the car and holds it until you press Release. Holding it still is a good time to change settings.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
+- **Record** keeps the run in a file, and **Save last 2 min** what just happened. **Runs** opens the page to [watch and repeat](recording.md#the-runs-page) them.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
 - The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
 
@@ -167,6 +169,8 @@ Late and Step cover the last 5 seconds, Rate and Load the last 2. The strip on t
 | Right and left trigger | Forward and reverse |
 | Left stick | Steer |
 | B or Circle | Stop and hold |
+| Y or Triangle | [Record](recording.md), and end it |
+| X or Square | Mark this moment in the recording |
 
 Press any button to wake the gamepad, since browsers hide it until then. The Drive tab shows its name when it is ready.
 
@@ -183,6 +187,7 @@ Press any button to wake the gamepad, since browsers hide it until then. The Dri
 | | Control key | Watch key |
 |---|---|---|
 | See everything | Yes | Yes |
+| Watch [recorded runs](recording.md#the-runs-page) | Yes | Yes |
 | Stop the car | Yes | No |
 | Take control, drive, tune, change maps | Yes | No |
 
@@ -268,7 +273,7 @@ scan = sim.runtime.read("scan").value
 print(scan.ranges.size)  # 1081
 ```
 
-The same steps with the same seeds give exactly the same result.
+The same steps with the same seeds give exactly the same result. To keep a run and look at it later, [record it](recording.md#use-it-from-python).
 
 ### Drive with your own algorithm
 

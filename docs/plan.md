@@ -2,7 +2,7 @@
 
 PySSARV is a standalone Python racing stack for small-scale autonomous cars, used from the browser. It is also a platform for learning how these algorithms work and for benchmarking them. It is built one feature at a time, in simulation first, and then on the real car.
 
-**Contents:** [Principles](#principles) · [From manual to autonomous](#from-manual-to-autonomous) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Real car](#real-car) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
+**Contents:** [Principles](#principles) · [From manual to autonomous](#from-manual-to-autonomous) · [Pluggable families](#pluggable-families) · [Live tuning and switching](#live-tuning-and-switching) · [Recording and analysis](#recording-and-analysis) · [Benchmarks](#benchmarks) · [Options per part](#options-per-part) · [Choices that may change](#choices-that-may-change-with-performance) · [Map format](#map-format) · [Real car](#real-car) · [Odometry with a VESC](#odometry-with-a-vesc) · [Rates](#rates) · [Access from other devices](#access-from-other-devices) · [Safety rules](#safety-rules) · [Known issues](#known-issues) · [Build order](#build-order) · [Releases](#releases)
 
 ---
 
@@ -120,6 +120,19 @@ Everything here works from the page while the simulation or car keeps running.
 - Only the selected driver runs, to save CPU. Others can run in the background to compare what they would have done.
 - A driver that crashes stops the car and shows its error on the page. The rest keeps running.
 
+## Recording and analysis
+
+A run is kept in one file, to be watched, repeated exactly, compared with others, and tried again from any moment. [Recording](recording.md) explains what is built. It is made in three rounds:
+
+| Round | What | State |
+|---|---|---|
+| 1 | Record in the simulator and on the car, with everything on at first and a switch for each kind of data. A page to watch the runs. Repeat one and compare every value | Built |
+| 2 | Compare up to 6 runs: a table, charts along the lap or over time, all cars on one map, and an export as CSV | Next |
+| 3 | From any moment of a run, try another driver or other values. In the simulator the car takes its new path. For a real car it shows what would have been asked for, and where that leads in the next second | |
+
+- **Why only the next second** for a real car: on another path, its LiDAR would have seen something else, and that was not recorded.
+- **Everything is recorded unless switched off,** so that a question that comes up later can still be answered.
+
 ## Benchmarks
 
 A benchmark runs a set of drivers over a set of tracks, physics models and seeds, without the page and faster than real time when the machine allows.
@@ -158,7 +171,7 @@ Results are saved with the settings, seed, package version and machine used, so 
 | Python | 3.11+ | Built-in TOML reader, and precise sleep timers on Windows | **3.12+:** tracks the newest NumPy and SciPy, drops older setups |
 | Speed | NumPy and SciPy, with numba through a `fast` extra | Installs anywhere, and the slow loops can still be compiled | **Cython or Rust:** fastest, but needs a compiler or prebuilt wheels per platform |
 | Config | TOML files with pydantic parameter models, saved with `tomlkit` | Limits and descriptions become page controls, and comments survive saving | **YAML:** familiar from ROS, looser typing. **Plain dataclasses:** no dependency, but validation is written by hand |
-| Recording | MCAP files, replayed on the same page | Also opens in Foxglove | **NPZ:** simple, but poor for mixed-rate streams. **Custom format:** more code, no outside tools |
+| Recording | [MCAP files](recording.md#the-file), with a writer and reader of our own | Other tools can read the numbers in them. The official package needs `lz4`, which has nothing ready to install for Python 3.15 | **NPZ:** simple, but poor for mixed-rate streams. **Custom format:** more code, no outside tools |
 | Releases | One package on GitHub. A tag builds and tests it and prepares a draft, which a person publishes | No account or secret needed, and nothing goes public unseen | **PyPI:** a shorter install command, needs an account, and an uploaded file can never be replaced. **A maintained branch per release:** old versions keep getting fixes, each copied and tested by hand. **Separate packages:** install single features, but their versions must be kept working together |
 
 ### Browser
@@ -384,7 +397,7 @@ A layout file for the gamepad, as [on the car](car.md#gamepads), would solve it:
 
 ## Build order
 
-Each phase ends with something to run and see, plus tests. Phases 0 to 3 are built, and phase 4 has begun.
+Each phase ends with something to run and see, plus tests. Phases 0 to 3 are built, and phases 4 and 5 have begun.
 
 | # | Phase | Done when |
 |---|---|---|
@@ -393,7 +406,7 @@ Each phase ends with something to run and see, plus tests. Phases 0 to 3 are bui
 | 2 | Driver assistance | Each assist is tuned, switched, and combined with the others and with any driver. Driving straight at a wall ends in a stop before it. The steering assist keeps the car off the walls, or near a line. A crashed car backs out and drives on. A guide explains each assist |
 | 3 | Reactive driving | Drivers use the same input as an algorithm in Python. Follow-the-gap laps a track unaided, then hands over to the disparity extender mid-lap. Parameters tune live, and the keyboard overrides. A tutorial shows how to write a driver |
 | 4 | Real car | Its parts are found and read. Checks with the wheels off the ground pass, and the wheels lap a virtual track. Then the car drives laps by itself, started with one command |
-| 5 | Recording, lap timing, benchmarks | A run is recorded and replayed. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
+| 5 | Recording, analysis, benchmarks | A run is recorded, watched, repeated exactly and compared with others. It is tried again from a moment with other settings. Two drivers are benchmarked on the same tracks and seeds, and repeating the run gives the same laps. The two are also watched side by side, live and at another speed |
 | 6 | Race line and following | A line is planned and followed on the true pose, with lap time shown |
 | 7 | Odometry and localization | The same laps run on the estimated pose with both odometry presets, with the error reported |
 | 8 | Mapping | A map built from a recorded lap is saved and raced on |
@@ -413,8 +426,8 @@ Each group of phases ends with a release, so that people can use what is there w
 | **0.1.0** | 0, 1 | The simulator |
 | **0.2.0** | 2 | Emergency braking, steering help, recovery after a crash |
 | **0.3.0** | 3 | Drivers that need no map: following walls and gaps, and a potential field |
-| 0.4.0 | 4 | The real car |
-| Benchmarks | 5 | Recording, lap times, comparisons |
+| 0.4.0 | 4, and the first part of 5 | The real car, and recording and comparing runs |
+| Benchmarks | 5 | Benchmarks over many tracks and seeds, and several cars side by side |
 | Race line | 6 | Planning a line and following it |
 | Position and mapping | 7, 8 | Odometry, localization, building maps |
 | Racing others | 9 | Opponents, detection, overtaking |

@@ -4,7 +4,21 @@ What each version adds. All of them stay available under [releases](https://gith
 
 ## 0.4.0, not released yet
 
-The first part of the real car: finding and reading its parts, and driving it slowly while somebody holds a button.
+The first part of the real car: finding and reading its parts, and driving it slowly while somebody holds a button. And recording, in the simulator and on the car.
+
+### Recording
+
+- **Record** on the page, with Y on the keyboard or gamepad, or with `--record`: one file per run, with every scan, command, setting and drawing
+- **Save last 2 min** keeps what just happened, though nothing was being recorded. Two minutes take about 30 MB of memory. How long can be changed, and it can be switched off
+- **Marks** note a moment, to find it again
+- **What to leave out:** each kind of data has a switch, and the page shows how much space it takes. Everything is on at first
+- **The Runs page** lists the recordings and plays them at any speed, with all the views of the driving page. `pyssarv runs` opens it without a car
+- **Repeat exactly** runs a recording again and compares every value
+- **In Python,** `Recording(file).table("true_state")` gives NumPy columns
+- A page about [recording](https://github.com/Israel-Charles/pyssarv/blob/main/docs/recording.md)
+- The simulated LiDAR reports whole millimeters, as a real one does. Paths with the same seed differ slightly from 0.3.0
+
+### The real car
 
 - **`pyssarv car`** drives with the real motor, steering and LiDAR, on a stand and on the floor. It moves only while a bumper of the gamepad or a key on the page is held: one to drive by hand, one for the driver. `--fake` tries this without moving anything
 - **Without a screen on the car:** started over SSH, it prints the command that brings the page to the laptop. When the session is lost, the car brakes
@@ -19,11 +33,11 @@ The first part of the real car: finding and reading its parts, and driving it sl
 - **`pyssarv fake`** is a simulated car behind a pretend VESC and LiDAR, on the same computer or on another one
 - **Odometry** from the motor's speed and the IMU, or the steering where there is none
 - A page about the [real car](https://github.com/Israel-Charles/pyssarv/blob/main/docs/car.md), with the settings that a VESC needs, and the network of the LiDAR on each system
-- Modules can let go of ports and connections, with `close`
+- Modules can let go of ports and connections, with `close`, and a `Watcher` is told what each of them does
 - `kill` and a lost terminal end PySSARV as Ctrl-C does, so that real wheels brake first
 - On Windows, modules that wait their turn leave the processors free
 
-**Known limits:** real VESCs and a real LiDAR were read, and one VESC had its settings changed. Turning wheels and the gamepads were only tried with pretend ones.
+**Known limits:** real VESCs and a real LiDAR were read, and one VESC had its settings changed. Turning wheels, the gamepads and recording on a car were only tried with pretend ones.
 
 ## 0.3.0
 
