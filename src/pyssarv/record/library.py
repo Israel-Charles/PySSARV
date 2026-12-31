@@ -7,10 +7,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from pyssarv.record.file import ENDING
 from pyssarv.record.info import METADATA, RecordError, RunInfo
 from pyssarv.record.mcap import McapError, amend, read_index
 
-ENDING = ".mcap"
 _STILL_WRITTEN_S = 10.0  # since the last change of a file without an end
 
 

@@ -101,7 +101,7 @@ class Runtime:
     def __init__(self, store: ConfigStore | None = None) -> None:
         self.bus = Bus()
         self.slots: dict[str, Slot[Module]] = {}
-        self._store = store
+        self.store = store
         self._runners: dict[str, _Runner] = {}
         self._watchers = _Watchers()
         self._stop = threading.Event()
@@ -161,7 +161,7 @@ class Runtime:
         def accept(module: Module) -> None:
             self._connect(name, module)
 
-        slot: Slot[Module] = Slot(name, family, entry, self._store, accept)
+        slot: Slot[Module] = Slot(name, family, entry, self.store, accept)
         runner = _Runner(slot, self.bus, self.now, self._watchers)
         self.slots[name] = slot
         self._runners[name] = runner

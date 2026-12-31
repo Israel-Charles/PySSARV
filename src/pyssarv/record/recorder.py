@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import math
-import re
 import shutil
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,10 +26,10 @@ from pyssarv.core import (
     Watcher,
     param,
 )
-from pyssarv.messages import CarState
 from pyssarv.record import plain
-from pyssarv.record.info import BY_HAND, METADATA, RecordError, RunInfo, about_here
-from pyssarv.record.mcap import Channel, Chunk, Writer
+from pyssarv.record.file import FLUSH_S, Meter, RunFile, Tally, memory_of, new_path
+from pyssarv.record.info import RecordError, RunInfo, about_here
+from pyssarv.record.mcap import Chunk, Writer
 from pyssarv.record.stream import (
     DRAWN_AGAIN,
     GROUPS,
@@ -45,7 +42,6 @@ from pyssarv.record.stream import (
 
 log = logging.getLogger(__name__)
 
-_FLUSH_S = 1.0  # how much a power cut can lose
 _BURST_S = 0.0003  # how long it packs before it lets the modules go on
 _REST_S = 0.002
 _IDLE_S = 0.02
@@ -78,54 +74,12 @@ class Options(Component):
 
 
 @dataclass
-class _Tally:
-    """What the list of runs shows about a run, or about a part of it."""
-
-    laps: int = 0
-    contacts: int = 0
-    distance: float = 0.0
-    top_speed: float = 0.0
-    marks: int = 0
-    drove: dict[str, float] = field(default_factory=dict)  # how long, by driver
-
-    def tell(self, info: RunInfo) -> None:
-        """Add this to what is known about a run."""
-        info.laps += self.laps
-        info.contacts += self.contacts
-        info.distance += self.distance
-        info.top_speed = max(info.top_speed, self.top_speed)
-        info.marks += self.marks
-
-
-@dataclass
 class _Segment:
     began: float
     left_out: frozenset[str]
     unrepeatable: str  # why, if so
     chunks: list[Chunk] = field(default_factory=list)
-    tally: _Tally = field(default_factory=_Tally)
-
-
-@dataclass
-class _File:
-    writer: Writer
-    info: RunInfo
-    tally: _Tally = field(default_factory=_Tally)
-    crashed_at: float = math.inf
-    channels: int = 0
-
-    def also(self, left_out: frozenset[str], unrepeatable: str) -> None:
-        """Another part follows, with other things left out. One that can be repeated is enough."""
-        self.info.left_out = sorted({*self.info.left_out, *left_out})
-        if not unrepeatable:
-            self.info.unrepeatable = ""
-
-    def sum_up(self, end: float, done: bool = False) -> None:
-        """Write what is known about the run by now."""
-        info = dataclasses.replace(self.info, end=max(end, self.info.start))
-        self.tally.tell(info)
-        info.driver = _longest(self.tally.drove) or info.driver
-        self.writer.add_metadata(METADATA, info.texts(done))
+    tally: Tally = field(default_factory=Tally)
 
 
 class Recorder(Watcher):
@@ -155,15 +109,13 @@ class Recorder(Watcher):
         self._wanted: set[str] = set()  # modules that are to say what they remember
         self._stream: Stream | None = None
         self._past: deque[_Segment] = deque()
-        self._file: _File | None = None
+        self._file: RunFile | None = None
         self._awake = False
         self._thread: threading.Thread | None = None
         self._flushed_at = (0.0, 0.0)
         self._pressed: Pressed | None = None
         self._buttons: deque[str] = deque()
-        self._last_state: tuple[float, CarState] | None = None
-        self._last_control: tuple[float, str] | None = None  # who drove
-        self._driver = ""
+        self._meter = Meter()
 
     # What a person or a program can do
 
@@ -247,20 +199,20 @@ class Recorder(Watcher):
             if not segments:
                 raise RecordError("nothing has happened yet")
             channels = list(self._stream.channels.values())
-            drove: dict[str, float] = {}
+            whole = Tally()
             for one in segments:
-                _add(drove, one.tally.drove)
-            file = self._open(name, note, _longest(drove))
+                whole.add(one.tally)
+            file = self._open(name, note, whole.longest)
+            file.tally = whole
             file.info.unrepeatable = segments[0].unrepeatable
             for one in segments:
-                one.tally.tell(file.info)
                 file.also(one.left_out, one.unrepeatable)
             file.info.start = segments[0].began
             file.info.end = max(self._stream.now, file.info.start)
             chunks = [chunk for one in segments for chunk in one.chunks]
         try:
             file.sum_up(file.info.end)
-            _write(file, channels, chunks)
+            file.write(channels, chunks)
             file.sum_up(file.info.end, done=True)
             file.writer.close()
         except OSError as error:
@@ -345,7 +297,7 @@ class Recorder(Watcher):
             if step.slot in self._wanted:
                 self._wanted.discard(step.slot)
                 try:
-                    memory = _memory_of(step)
+                    memory = memory_of(step)
                 except Exception:  # this module will be played back in a repeat
                     log.exception("'%s' cannot say what it remembers", step.slot)
             self._queue.append((step, memory))
@@ -413,7 +365,7 @@ class Recorder(Watcher):
             if isinstance(event, Change):
                 stream.change(event)
                 if event.slot == "driver":
-                    self._driver = event.entry
+                    self._meter.driver = event.entry
             elif isinstance(event[0], Step):
                 step, memory = event
                 stream.step(step, memory)
@@ -444,11 +396,11 @@ class Recorder(Watcher):
                     self.start()
             except (RecordError, OSError) as error:
                 self.problem = str(error)
-        if self._stream is not None and time.monotonic() - self._flushed_at[1] > 2 * _FLUSH_S:
+        if self._stream is not None and time.monotonic() - self._flushed_at[1] > 2 * FLUSH_S:
             self._flush()  # time is frozen or slow
 
     def _flush_in_time(self, now: float) -> None:
-        if now - self._flushed_at[0] < _FLUSH_S:
+        if now - self._flushed_at[0] < FLUSH_S:
             return
         self._flush()
         if self._stream is None:
@@ -495,7 +447,7 @@ class Recorder(Watcher):
             self._past[-1].chunks.append(chunk)
         if self._file:
             try:
-                _write(self._file, list(self._stream.channels.values()), [chunk])
+                self._file.write(list(self._stream.channels.values()), [chunk])
             except OSError as error:
                 self._give_up(f"it cannot be written: {error}")
 
@@ -512,9 +464,8 @@ class Recorder(Watcher):
         self._stream = Stream(self._emit, settings, trusted=_trusted(self._runtime))
         self._stream.leave_out = split_names(self.params.leave_out)
         self._stream.now = self._runtime.now
-        self._last_state = self._last_control = None
         driver = self._runtime.slots.get("driver")
-        self._driver = driver.entry if driver else ""
+        self._meter = Meter(driver.entry if driver else "")
         self._begin_segment()
         self._runtime.watch(self)
 
@@ -541,7 +492,7 @@ class Recorder(Watcher):
         if not keep:
             self._past.clear()
 
-    def _open(self, name: str, note: str, driver: str = "") -> _File:
+    def _open(self, name: str, note: str, driver: str = "") -> RunFile:
         """A new file with what is known at the start."""
         self._check_space()
         about = self._about()
@@ -555,21 +506,12 @@ class Recorder(Watcher):
             **about_here(),
             **about,
         )
-        when = datetime.now().astimezone()
-        info.recorded = when.isoformat(timespec="seconds")
-        driver = "" if info.driver == BY_HAND else info.driver  # another one may drive later
-        parts = (f"{when:%Y-%m-%d_%H-%M-%S}", info.map, driver, info.name)
-        title = "_".join(re.sub(r"[^A-Za-z0-9_]+", "-", part).strip("-") for part in parts if part)
+        path = new_path(self.folder, info)
         try:
-            self.folder.mkdir(parents=True, exist_ok=True)
-            for number in range(1, 100):
-                path = self.folder / (title + (f"_{number}" if number > 1 else "") + ".mcap")
-                if not path.exists():
-                    break
             writer = Writer(path, f"pyssarv {info.version}")
         except OSError as error:
             raise RecordError(f"it cannot be written: {error}") from None
-        return _File(writer, info)
+        return RunFile(writer, info)
 
     def _finish(self) -> None:
         file, self._file = self._file, None
@@ -601,34 +543,23 @@ class Recorder(Watcher):
             else:
                 raise RecordError(problem)
 
-    def _tallies(self) -> list[_Tally]:
+    def _tallies(self) -> list[Tally]:
         """Those that count now."""
         found = [self._past[-1].tally] if self._past else []
         return [*found, self._file.tally] if self._file else found
 
     def _count(self, step: Step) -> None:
         """Add up what the list of runs shows, and end the recording if it is time."""
-        control = step.wrote.get("control")
-        if control is not None:
-            last, self._last_control = self._last_control, (control.time, control.value.source)
-            if last and last[1] != "none":
-                who = {"driver": self._driver, "program": "program"}.get(last[1], BY_HAND)
-                for tally in self._tallies():
-                    _add(tally.drove, {who: max(0.0, control.time - last[0])})
+        more = self._meter.read(step)
+        if more is None:
+            return
+        for tally in self._tallies():
+            tally.add(more)
         state = step.wrote.get("true_state")
         if state is None:
             return
-        last, self._last_state = self._last_state, (state.time, state.value)
-        if last:
-            before, now = last[1], state.value
-            speed, touched = abs(now.speed), max(0, now.contacts - before.contacts)
-            for tally in self._tallies():
-                tally.distance += speed * max(0.0, state.time - last[0])
-                tally.top_speed = max(tally.top_speed, speed)
-                tally.laps += max(0, now.laps - before.laps)
-                tally.contacts += touched
-            if touched and self._file:
-                self._file.crashed_at = min(self._file.crashed_at, state.time)
+        if more.contacts and self._file:
+            self._file.crashed_at = min(self._file.crashed_at, state.time)
         self._end_in_time(state.time)
 
     def _end_in_time(self, now: float) -> None:
@@ -650,33 +581,6 @@ class Recorder(Watcher):
         for button in ("record", "mark"):
             if getattr(pressed, button) and not getattr(before, button):
                 self._buttons.append(button)
-
-
-def _write(file: _File, channels: list[Channel], chunks: list[Chunk]) -> None:
-    for channel in channels[file.channels :]:
-        file.writer.add_channel(channel)
-    file.channels = len(channels)
-    for chunk in chunks:
-        file.writer.add_chunk(chunk)
-
-
-def _add(drove: dict[str, float], more: dict[str, float]) -> None:
-    for who, seconds in more.items():
-        drove[who] = drove.get(who, 0.0) + seconds
-
-
-def _longest(drove: dict[str, float]) -> str:
-    return max(drove, key=drove.__getitem__, default="")
-
-
-def _memory_of(step: Step) -> bytes:
-    inputs = {
-        id(stamped.value): (topic, stamped.count)
-        for topic, stamped in step.read.items()
-        if stamped and not isinstance(stamped.value, (bool, int, float, str))
-    }
-    trusted = plain.OURS | {type(step.module).__module__.partition(".")[0]}
-    return plain.dump_memory(step.module, inputs, trusted)
 
 
 def _trusted(runtime: Runtime) -> frozenset[str]:

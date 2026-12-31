@@ -64,7 +64,7 @@ class _Missing(RecordError):
 
 
 @dataclass
-class _Live:
+class Live:
     """A module that runs again."""
 
     module: Module
@@ -88,10 +88,11 @@ class Repeat:
         self._trusted = frozenset(trusted) | plain.OURS
         self._settings: dict[str, dict[str, Any]] = {}
         self._never: set[str] = set()  # modules that cannot run again at all
-        self._live: dict[str, _Live] = {}
+        self._live: dict[str, Live] = {}
         self._values: dict[tuple[str, int], Stamped] = {}  # read from the file or made now
         self._stored: Mapping[tuple[str, int], tuple[str, bytes]] = {}
         self._times: dict[tuple[str, int], float] = {}
+        self._memory: Mapping[str, tuple[int, bytes]] = {}
 
     def run(self, progress: Callable[[float], None] = lambda share: None) -> Result:
         """Do it all, and compare every value with the recording."""
@@ -125,45 +126,50 @@ class Repeat:
             if note not in self.result.notes:
                 self.result.notes.append(note)
             return
-        self._stored = segment.values
-        self._times |= segment.times
-        steps: list[tuple[int, str, dict[str, Any], int]] = [
-            (order, slot, log, row)
-            for slot, log in segment.steps
-            for row, order in enumerate(log["order"].tolist())
-        ]
-        changes = [(one["order"], one["slot"], one, -1) for one in segment.events
-                   if one["kind"] == "change"]  # fmt: skip
-        everything = sorted(steps + changes, key=lambda one: one[0])
-        for order, slot, what, row in everything:
+        self._take(segment)
+        for order, slot, what, row in in_order(segment):
             if row < 0:
                 self._change(slot, what)
-                continue
-            now = float(what["now"][row])
-            wrote = {
-                name: count
-                for name, count in zip(what["outputs"], what["wrote"][row].tolist(), strict=True)
-                if count
-            }
-            for name, count in wrote.items():
-                self._times[name, count] = now
-            read = dict(zip(what["inputs"], what["read"][row].tolist(), strict=True))
-            live = self._live.get(slot)
-            if live:
-                self._step(slot, live, now, read, wrote)
-            elif slot in segment.memory and segment.memory[slot][0] == order & 0xFFFFFFFF:
-                self._revive(slot, segment.memory[slot][1], read)
+            else:
+                self._do(order, slot, *self._told(what, row))
         for slot, _ in segment.steps:
             if slot not in self._live and slot not in self.result.played_back:
                 self.result.played_back[slot] = "what it remembered was not recorded"
-        if steps:
+        if segment.steps:
             self.result.driven += float(max(log["now"][-1] for _, log in segment.steps)) - float(
                 min(log["now"][0] for _, log in segment.steps)
             )
         self._forget()
 
+    def _take(self, segment: Segment) -> None:
+        """Read from this segment from now on."""
+        self._stored, self._memory = segment.values, segment.memory
+        self._times |= segment.times
+
+    def _told(self, log: dict[str, Any], row: int) -> tuple[float, dict[str, int], dict[str, int]]:
+        """When a step was, and the counts of what it read and wrote."""
+        now = float(log["now"][row])
+        read = dict(zip(log["inputs"], log["read"][row].tolist(), strict=True))
+        wrote = {
+            name: count
+            for name, count in zip(log["outputs"], log["wrote"][row].tolist(), strict=True)
+            if count
+        }
+        for name, count in wrote.items():
+            self._times[name, count] = now
+        return now, read, wrote
+
+    def _do(
+        self, order: int, slot: str, now: float, read: dict[str, int], wrote: dict[str, int]
+    ) -> None:
+        live = self._live.get(slot)
+        if live:
+            self._step(slot, live, now, read, wrote)
+        elif slot in self._memory and self._memory[slot][0] == order & 0xFFFFFFFF:
+            self._revive(slot, self._memory[slot][1], read)
+
     def _step(
-        self, slot: str, live: _Live, now: float, read: dict[str, int], wrote: dict[str, int]
+        self, slot: str, live: Live, now: float, read: dict[str, int], wrote: dict[str, int]
     ) -> None:
         try:
             given = {name: self._find(name, count) for name, count in read.items()}
@@ -234,11 +240,11 @@ class Repeat:
         if left:
             self.result.notes.append(f"{slot} starts without its {', '.join(left)}")
         vars(module).update(found)
-        self._live[slot] = _Live(module, {name: count for name, count in read.items() if count})
+        self._live[slot] = Live(module, {name: count for name, count in read.items() if count})
 
     def _build(self, slot: str) -> Module:
         setting = self._settings[slot]
-        kind = self._class_of(setting)
+        kind = class_of(setting, self._families, self._trusted)
         if kind.outside:  # whatever the file says
             raise RecordError("it uses something real")
         known = {
@@ -252,18 +258,6 @@ class Repeat:
             return kind(kind.Params.checked(known))
         except ParamError as error:
             raise RecordError(str(error)) from None
-
-    def _class_of(self, setting: Mapping[str, Any]) -> type[Module]:
-        family = self._families.get(setting["family"])
-        try:
-            if family:
-                return family.get(setting["entry"])
-            kind = plain.find_class(setting["class"], self._trusted)
-        except (UnknownEntry, plain.PlainError) as error:
-            raise RecordError(str(error)) from None
-        if not issubclass(kind, Module):
-            raise RecordError(f"{setting['class']} is not a module")
-        return kind
 
     def _change(self, slot: str, change: dict[str, Any]) -> None:
         self._settings = self._settings | {slot: change}
@@ -281,7 +275,7 @@ class Repeat:
             return
         if change["handed_over"]:
             module.take_over(live.module.hand_over())
-        self._live[slot] = _Live(module, {})
+        self._live[slot] = Live(module, {})
 
     def _never_runs(self, slot: str, why: str) -> None:
         self._never.add(slot)
@@ -296,6 +290,37 @@ class Repeat:
         for kept in (self._values, self._times):
             for topic, count in [key for key in kept if key[1] < latest.get(key[0], 0) - _KEPT]:
                 del kept[topic, count]
+
+
+def class_of(
+    setting: Mapping[str, Any],
+    families: Mapping[str, Family],
+    trusted: Collection[str] = plain.OURS,
+) -> type[Module]:
+    """The class of a recorded module, from its family or by its name."""
+    family = families.get(setting["family"])
+    try:
+        if family:
+            return family.get(setting["entry"])
+        kind = plain.find_class(setting["class"], trusted)
+    except (UnknownEntry, plain.PlainError) as error:
+        raise RecordError(str(error)) from None
+    if not issubclass(kind, Module):
+        raise RecordError(f"{setting['class']} is not a module")
+    return kind
+
+
+def in_order(segment: Segment) -> list[tuple[int, str, dict[str, Any], int]]:
+    """All that happened: its number, the module, and a log with the row, or a change with -1."""
+    steps = [
+        (order, slot, log, row)
+        for slot, log in segment.steps
+        for row, order in enumerate(log["order"].tolist())
+    ]
+    changes = [
+        (one["order"], one["slot"], one, -1) for one in segment.events if one["kind"] == "change"
+    ]
+    return sorted(steps + changes, key=lambda one: one[0])
 
 
 def use_same_backend(info: RunInfo) -> None:

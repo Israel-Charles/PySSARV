@@ -155,12 +155,26 @@ class Stream:
             self.waiting.clear()  # too slow or not running, and must not keep the rest waiting
 
     def change(self, change: Change) -> None:
-        self.now = max(self.now, change.now)
         setting = describe(change.module, change.entry, self._settings.get(change.slot, {}))
-        self._settings[change.slot] = setting
+        self.use(
+            change.slot, setting, change.order, change.now, change.replaced, change.handed_over
+        )
+
+    def use(
+        self,
+        slot: str,
+        setting: dict[str, Any],
+        order: int,
+        now: float,
+        replaced: bool,
+        handed_over: bool,
+    ) -> None:
+        """A module has other settings for its steps from `order` on."""
+        self.now = max(self.now, now)
+        self._settings[slot] = setting
         self.event(
-            "change", change.now, slot=change.slot, order=change.order, replaced=change.replaced,
-            handed_over=change.handed_over, **setting,
+            "change", now, slot=slot, order=order, replaced=replaced, handed_over=handed_over,
+            **setting,
         )  # fmt: skip
 
     def event(self, kind: str, now: float, **details: Any) -> None:
