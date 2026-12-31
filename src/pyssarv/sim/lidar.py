@@ -17,7 +17,10 @@ _RED_M = 0.3  # hits closer than this all look the same
 
 
 class Lidar(Module):
-    """Measures the distance to the walls all around. The defaults match a Hokuyo UTM-30LX."""
+    """Measures the distance to the walls all around. The defaults match a Hokuyo UTM-30LX.
+
+    Like a real one, it reports whole millimeters.
+    """
 
     inputs: ClassVar = {"car_specs": CarSpecs, "true_state": CarState, "track": Track}
     outputs: ClassVar = {"scan": Scan, "draw_lidar": Drawing}
@@ -62,8 +65,9 @@ class Lidar(Module):
         ranges = cast(track, at, angles, p.max_range)
         hit = ranges < p.max_range
         if p.noise:
-            noisy = ranges + p.noise * self._random.standard_normal(p.beams)
-            ranges = np.where(hit, np.clip(noisy, 0.0, p.max_range), ranges)
+            ranges = ranges + p.noise * self._random.standard_normal(p.beams)
+        whole = np.round(1000 * np.clip(ranges, 0.0, p.max_range)) / 1000
+        ranges = np.where(hit, whole, p.max_range)
         ranges.setflags(write=False)
         dots = np.stack([np.cos(angles[hit]), np.sin(angles[hit])], axis=1) * ranges[hit, None]
         colors = Scale("LiDAR distance", ranges[hit], _RED_M, p.color_far, "m", log=True)
