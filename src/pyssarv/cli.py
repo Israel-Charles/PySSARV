@@ -82,7 +82,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, run, about in (
         ("sim", _sim, "drive a simulated car in the browser"),
         ("car", _car, "drive a real car, on a stand or on the floor"),
-        ("runs", _runs, "watch recordings in the browser, list them, or repeat one"),
+        ("runs", _runs, "watch recordings in the browser, list them, repeat one, or try one again"),
         ("check", _check, "find and read the parts of a real car, without moving anything"),
         ("vesc", _vesc, "show, save and change the settings stored in a VESC"),
         ("fake", _fake, "a pretend VESC and LiDAR, to try the software of a car without one"),
@@ -146,11 +146,41 @@ def _recordings_option(command: argparse.ArgumentParser) -> None:
 
 def _runs_options(command: argparse.ArgumentParser) -> None:
     command.add_argument(
-        "action", nargs="?", choices=["show", "list", "repeat"], default="show",
+        "action", nargs="?", choices=["show", "list", "repeat", "try"], default="show",
         help="show: open the page (default). list: print what there is. repeat: run one again, and"
-        " say whether every value comes out the same",
+        " say whether every value comes out the same. try: run it again from a moment on with other"
+        " settings, as a new recording",
     )  # fmt: skip
-    command.add_argument("name", nargs="?", help="for repeat: a file, or the name of a run")
+    command.add_argument("name", nargs="?", help="for repeat and try: a file, or the name of a run")
+    trying = command.add_argument_group("options for try")
+    trying.add_argument(
+        "--from", type=float, default=0.0, metavar="SECONDS", dest="moment",
+        help="where it begins to be different. 0 is the start of the recording (default)",
+    )  # fmt: skip
+    trying.add_argument(
+        "--switch",
+        action="append",
+        default=[],
+        metavar="MODULE=ENTRY",
+        help="use another one, such as driver=follow_gap. Can be repeated",
+    )
+    trying.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="MODULE.SETTING=VALUE",
+        dest="settings_again",
+        help="such as driver.speed=3. Can be repeated",
+    )
+    trying.add_argument(
+        "--alone", action="store_true",
+        help="leave out what people did after that, and let the driver drive",
+    )  # fmt: skip
+    trying.add_argument(
+        "--for", type=float, metavar="SECONDS", dest="lasts",
+        help="how long. Otherwise it ends where the recording ends",
+    )  # fmt: skip
+    trying.add_argument("--laps", type=int, default=0, help="until so many laps are finished")
     _recordings_option(command)
     _page_options(command)
 
@@ -431,7 +461,7 @@ def _runs(args: argparse.Namespace, store: ConfigStore) -> int:
     from pyssarv.record.library import Library
 
     library = Library(args.recordings)
-    if args.name and args.action != "repeat":
+    if args.name and args.action not in ("repeat", "try"):
         raise ConfigError(f"pyssarv runs {args.action} does not take a name")
     if args.action == "list":
         return _list_runs(library)
@@ -439,11 +469,15 @@ def _runs(args: argparse.Namespace, store: ConfigStore) -> int:
         if not args.name:
             raise ConfigError("which one? For example: pyssarv runs repeat NAME")
         return _repeat_run(library.find(args.name), args.backend)
+    if args.action == "try":
+        if not args.name:
+            raise ConfigError("which one? For example: pyssarv runs try NAME --from 12.5")
+        return _try_run(library.find(args.name), library.folder, args)
     from pyssarv.web.runs import Runs
     from pyssarv.web.serving import Door
 
     def make(access: Access, name: str) -> Starlette:
-        return Runs(library, Door(access), name).app
+        return Runs(library, Door(access), name, config=store.folder).app
 
     what = f"{_count(len(library.runs()), 'recording')} in {library.folder}"
     _serve_page(args, make, contextlib.nullcontext(), what)
@@ -469,6 +503,8 @@ def _list_runs(library: Library) -> int:
             facts.append("cut off")
         print(f"{run.file}  {info.name}".rstrip())
         print(f"    {', '.join(fact for fact in facts if fact)}")
+        if info.origin:
+            print(f"    tried again from {info.tried_from:.1f} s of {info.origin}")
         for line in info.note.splitlines():
             print(f"    {line}")
     return 0
@@ -492,6 +528,53 @@ def _repeat_run(path: Path, backend: str | None) -> int:
         return 0
     print(f"{result.different} of {result.values} values differ. The first: {result.first}")
     return 1
+
+
+def _try_run(path: Path, folder: Path, args: argparse.Namespace) -> int:
+    from pyssarv.record.again import Other, try_again
+    from pyssarv.record.measure import compare
+    from pyssarv.record.recording import Recording
+    from pyssarv.record.repeat import use_same_backend
+
+    entries: dict[str, str] = {}
+    settings: dict[str, dict[str, str]] = {}
+    for text in args.switch:
+        slot, equals, entry = text.partition("=")
+        if not (slot and equals and entry):
+            raise ConfigError(f"--switch {text}: it has to be like driver=follow_gap")
+        entries[slot] = entry
+    for text in args.settings_again:
+        where, equals, value = text.partition("=")
+        slot, dot, name = where.partition(".")
+        if not (slot and dot and name and equals):
+            raise ConfigError(f"--set {text}: it has to be like driver.speed=3")
+        settings.setdefault(slot, {})[name] = value
+    others = {
+        slot: Other(entries.get(slot, ""), settings.get(slot, {}))
+        for slot in dict.fromkeys((*entries, *settings))
+    }
+    with Recording(path) as before:
+        if not args.backend:
+            use_same_backend(before.info)
+        tried = try_again(
+            path, args.moment, others, args.alone, args.lasts, args.laps, folder=folder
+        )
+        with Recording(tried.path) as now:
+            compared = compare(before, now)
+    print(f"{path.name}, from {tried.since:.2f} s on, in {tried.took:.1f} s")
+    for text in tried.changes or ["nothing changed"]:
+        print(f"  {text}")
+    for note in tried.notes:
+        print(f"  {note}")
+    if compared.rows:
+        print(f"\n  In the same {compared.seconds:.1f} s{'then':>21}{'now':>9}")
+    for row in compared.rows:
+        name = f"{row.name}, {row.unit}" if row.unit else row.name
+        print(f"  {name:<34}{row.before:>9.{row.digits}f}{row.now:>9.{row.digits}f}")
+    for when, text in compared.moments:
+        print(f"  {when:7.2f} s  {text}")
+    print(f"\nRecorded {tried.path}")
+    return 0
 
 
 def _count(number: int, what: str) -> str:

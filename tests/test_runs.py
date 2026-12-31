@@ -420,7 +420,7 @@ def test_who_may_only_watch_changes_nothing(visit, folder):
     assert page.wait("setup")["role"] == "watch"
     file = page.wait("runs")["runs"][0]["file"]
     assert page.get("open", file=file)["seconds"] > 3
-    for action in ("delete", "repeat", "cancel_repeat"):
+    for action in ("delete", "repeat", "try_again", "cancel_repeat"):
         assert "only allows watching" in page.ask(action, file=file)
     assert "only allows watching" in page.ask("describe", file=file, name="mine")
     assert len(list(folder.iterdir())) == 2

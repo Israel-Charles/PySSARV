@@ -70,7 +70,11 @@ class Page:
         self.sim = sim
         self.door = Door(access)
         self.name = name
-        self.runs = Runs(Library(sim.recorder.folder), self.door, name, driving=True)
+        store = sim.runtime.store
+        self.runs = Runs(
+            Library(sim.recorder.folder), self.door, name, driving=True,
+            config=store.folder if store else None,
+        )  # fmt: skip
         self._period = 1.0 / hz
         self._ids = itertools.count(1)
         self._visitors: list[Visitor] = []

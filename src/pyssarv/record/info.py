@@ -8,7 +8,7 @@ import json
 import os
 import platform
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -46,6 +46,10 @@ class RunInfo:
     marks: int = 0
     left_out: list[str] = field(default_factory=list)
     unrepeatable: str = ""  # why, if so
+    origin: str = ""  # the file of the run that this one tried again
+    tried_from: float = 0.0  # where in that run it began, s
+    changes: list[str] = field(default_factory=list)  # what was different, in words
+    alone: bool = False  # what people did in that run was left out
     version: str = ""
     commit: str = ""
     system: str = ""
@@ -75,6 +79,35 @@ class RunInfo:
                     raise ValueError(f"{one.name} is {value!r}")
             setattr(info, one.name, value)
         return info
+
+
+def in_words(
+    slot: str,
+    before: tuple[str, Mapping[str, Any]],
+    after: tuple[str, Mapping[str, Any]],
+    named: Iterable[str] = (),
+) -> str:
+    """What changed in a module, given by its entry and its settings.
+
+    With another entry, all settings are new, and so only those that are `named` are told.
+    """
+    (old_entry, old), (entry, params) = before, after
+    if entry != old_entry:
+        told = [f"{name.replace('_', ' ')} {value_text(params[name])}" for name in named]
+        what = [entry.replace("_", " "), *told]
+    else:
+        what = [
+            f"{name.replace('_', ' ')} {value_text(old.get(name))} \u2192 {value_text(value)}"
+            for name, value in params.items()
+            if old.get(name) != value
+        ]
+    return f"{slot.replace('_', ' ')}: {', '.join(what) or 'restarted'}"
+
+
+def value_text(value: Any) -> str:
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    return f"{value:g}" if isinstance(value, float) else str(value)
 
 
 def about_here() -> dict[str, str]:

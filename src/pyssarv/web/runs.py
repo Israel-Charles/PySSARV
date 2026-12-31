@@ -7,7 +7,9 @@ import contextlib
 import dataclasses
 import json
 import logging
+import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from starlette.applications import Starlette
@@ -16,10 +18,11 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from pyssarv import __version__
+from pyssarv.record.again import UNFINISHED
 from pyssarv.record.info import RecordError
 from pyssarv.record.library import Library, Run
 from pyssarv.record.worker import Worker
-from pyssarv.web.replay import open_run, read_part, repeat_run
+from pyssarv.web.replay import open_run, read_choices, read_part, repeat_run, try_run
 from pyssarv.web.serving import Door, NotAllowed, make_app
 from pyssarv.web.wire import pack
 
@@ -47,10 +50,18 @@ class _Reader:
 class Runs:
     """Shows the recordings of a folder.
 
-    Everyone who may come in can look at them. To name, delete or repeat one takes the control key.
+    Everyone who may come in can look at them. To name, delete, repeat or try one again takes the
+    control key. `config` is the folder with saved settings.
     """
 
-    def __init__(self, library: Library, door: Door, name: str, driving: bool = False) -> None:
+    def __init__(
+        self,
+        library: Library,
+        door: Door,
+        name: str,
+        driving: bool = False,
+        config: Path | None = None,
+    ) -> None:
         self.library = library
         self.route = WebSocketRoute("/runs-link", self._link)
         self._door = door
@@ -58,7 +69,12 @@ class Runs:
         self._driving = driving  # whether the page of a car is served beside it
         self._readers: list[_Reader] = []
         self._reading, self._repeating = Worker(), Worker()
-        self._open = {"open": self._open_run, "part": self._read_part}
+        self._config = str(config) if config else None
+        self._open = {
+            "open": self._open_run,
+            "part": self._read_part,
+            "choices": self._read_choices,
+        }
         self._changes: dict[str, Callable[..., Any]] = {
             "describe": library.describe,
             "delete": library.delete,
@@ -152,14 +168,19 @@ class Runs:
             raise NotAllowed("this key only allows watching")
         if action == "repeat":
             return await self._repeat(reader, **details)
+        if action == "try_again":
+            return await self._try_again(reader, **details)
         if action == "cancel_repeat":
             return self._repeating.cancel()
         if action not in self._changes:
             raise RecordError(f"unknown action '{action}'")
         await asyncio.to_thread(self._changes[action], **details)
+        self._tell_everyone()
+        return None
+
+    def _tell_everyone(self) -> None:
         for one in self._readers:
             one.changed.set()
-        return None
 
     async def _open_run(self, file: str) -> bytes:
         path = self.library.path(str(file))
@@ -169,19 +190,50 @@ class Runs:
         path = self.library.path(str(file))
         return await asyncio.to_thread(self._reading.run, read_part, str(path), max(0, int(number)))
 
+    async def _read_choices(self, file: str) -> dict[str, Any]:
+        path = self.library.path(str(file))
+        return await asyncio.to_thread(self._reading.run, read_choices, str(path), self._config)
+
     async def _repeat(self, reader: _Reader, file: str) -> dict[str, Any]:
+        return await self._work(reader, file, repeat_run)
+
+    async def _try_again(
+        self,
+        reader: _Reader,
+        file: str,
+        at: float,
+        others: dict[str, dict[str, Any]],
+        alone: bool = False,
+        seconds: float | None = None,
+        laps: int = 0,
+        name: str = "",
+    ) -> dict[str, Any]:
+        unfinished = self.library.folder / f"{uuid.uuid4().hex}{UNFINISHED}"
+        seconds = None if seconds is None else float(seconds)
+        details = float(at), others, bool(alone), seconds, int(laps), str(name), str(unfinished)
+        try:
+            return await self._work(reader, file, try_run, *details)
+        finally:
+            with contextlib.suppress(OSError):
+                unfinished.unlink(missing_ok=True)  # it is there if this was cancelled
+            self._tell_everyone()
+
+    async def _work(
+        self, reader: _Reader, file: str, what: Callable[..., Any], *details: Any
+    ) -> dict[str, Any]:
+        """Do something that takes a while, and tell this page how far it is."""
         path = self.library.path(str(file))
         if self._repeating.busy:
-            raise RecordError("another run is being repeated")
+            raise RecordError("another run is being repeated or tried again")
         loop = asyncio.get_running_loop()
 
         def progress(share: float) -> None:
             message = {"type": "progress", "file": file, "share": share}
             asyncio.run_coroutine_threadsafe(_try_to_send(reader, message), loop)
 
-        work = asyncio.to_thread(self._repeating.run, repeat_run, str(path), progress=progress)
+        run = self._repeating.run
         try:
-            return await work
+            return await asyncio.to_thread(run, what, str(path), *details, progress=progress)
         except asyncio.CancelledError:  # the page was closed
             self._repeating.cancel()
             raise
