@@ -10,10 +10,8 @@ import numpy as np
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
 from pyssarv.maps import Track
-from pyssarv.messages import CarState, Drawing, Pose, Scale, Scan, Shape
+from pyssarv.messages import CarState, Drawing, Pose, Scan, Shape, distance_colors
 from pyssarv.sim.raycast import cast, cast_cells
-
-_RED_M = 0.3  # hits closer than this all look the same
 
 
 class Lidar(Module):
@@ -70,7 +68,7 @@ class Lidar(Module):
         ranges = np.where(hit, whole, p.max_range)
         ranges.setflags(write=False)
         dots = np.stack([np.cos(angles[hit]), np.sin(angles[hit])], axis=1) * ranges[hit, None]
-        colors = Scale("LiDAR distance", ranges[hit], _RED_M, p.color_far, "m", log=True)
+        colors = distance_colors(ranges[hit], p.color_far)
         return {
             "scan": Scan(ranges, -view / 2, step, p.max_range),
             "draw_lidar": Drawing((Shape("dots", dots + np.array([at.x, at.y]), colors, 4.0),)),

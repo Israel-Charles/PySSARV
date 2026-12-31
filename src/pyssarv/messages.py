@@ -165,6 +165,11 @@ class Scale:
     log: bool = False  # the same change of color for each doubling, rather than for each step
 
 
+def distance_colors(ranges: np.ndarray, far: float) -> Scale:
+    """Colors for LiDAR hits: red for near ones. Closer than 0.3 m, they all look the same."""
+    return Scale("LiDAR distance", ranges, 0.3, far, "m", log=True)
+
+
 @dataclass(frozen=True, eq=False)
 class Shape:
     """Something to draw on the map. `size` is in pixels, and an area has none."""

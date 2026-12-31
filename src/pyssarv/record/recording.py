@@ -30,6 +30,7 @@ class Segment:
     """10 s of a recording, with all that a repeat needs."""
 
     settings: dict[str, dict[str, Any]] = field(default_factory=dict)  # at its start, by slot
+    left_out: list[str] = field(default_factory=list)  # topics and groups
     events: list[dict[str, Any]] = field(default_factory=list)
     steps: list[tuple[str, dict[str, Any]]] = field(default_factory=list)  # slot, and its log
     memory: dict[str, tuple[int, bytes]] = field(default_factory=dict)  # after which step
@@ -82,13 +83,37 @@ class Recording:
         self, topic: str, since: float = -math.inf, until: float = math.inf
     ) -> Iterator[Value]:
         """What was written to a topic, in order."""
-        last = 0
-        for message in self._messages({topic}, since, until):
-            time = message.time / 1e9
-            if since <= time <= until and message.count > last:
-                last = message.count
-                encoding, data = message.channel.encoding, bytes(message.data)
-                yield Value(time, message.count, self._load(encoding, data))
+        for _, value in self.all_values({topic}, since, until):
+            yield value
+
+    def all_values(
+        self, topics: Collection[str], since: float = -math.inf, until: float = math.inf
+    ) -> Iterator[tuple[str, Value]]:
+        """What was written to some topics, each of them in order."""
+        last: dict[str, int] = {}
+        for message in self._messages(topics, since, until):
+            topic, time = message.channel.topic, message.time / 1e9
+            if since <= time <= until and message.count > last.get(topic, 0):
+                last[topic] = message.count
+                yield topic, self._value(message)
+
+    def latest(self, topics: Collection[str], now: float) -> dict[str, Value]:
+        """The value that each topic had at some time, for those that had one."""
+        found: dict[str, Message] = {}
+        ids = {id_: one.topic for id_, one in self._index.channels.items() if one.topic in topics}
+        for place in reversed(self._index.chunks):
+            wanted = {ids[id_] for id_ in ids.keys() & place.channels.keys()} - found.keys()
+            if not wanted or place.start / 1e9 > now:
+                continue
+            for message in self._chunk(place, ids.keys()):
+                if message.channel.topic in wanted and message.time / 1e9 <= now:
+                    found[message.channel.topic] = message
+        return {topic: self._value(message) for topic, message in found.items()}
+
+    def count(self, topic: str) -> int:
+        """How many values a topic has. Those at the start of a segment can count twice."""
+        channels = self._index.channels.items()
+        return sum(self._index.counts[id_] for id_, one in channels if one.topic == topic)
 
     def table(
         self, topic: str, since: float = -math.inf, until: float = math.inf
@@ -97,18 +122,20 @@ class Recording:
 
         Parts of a part have names such as `pose.x`. It works for topics without arrays.
         """
-        found = {}
-        for message in self._messages({topic}, since, until):
+        return self.tables({topic}, since, until)[topic]
+
+    def tables(
+        self, topics: Collection[str], since: float = -math.inf, until: float = math.inf
+    ) -> dict[str, dict[str, np.ndarray]]:
+        """Several topics as columns. This takes hardly longer than one."""
+        found: dict[str, dict[int, tuple[int, bytes]]] = {topic: {} for topic in topics}
+        for message in self._messages(topics, since, until):
+            topic = message.channel.topic
             if message.channel.encoding != plain.JSON:
                 raise RecordError(f"'{topic}' holds arrays. Use values('{topic}')")
             if since <= message.time / 1e9 <= until:
-                found.setdefault(message.count, (message.time, bytes(message.data)))
-        rows = [found[count] for count in sorted(found)]
-        times = {"time": np.array([time for time, _ in rows], dtype=float) / 1e9}
-        try:
-            return times | _columns(json.loads(b"[%s]" % b",".join(data for _, data in rows)))
-        except (ValueError, TypeError, LookupError, AttributeError) as error:
-            raise RecordError(f"{self.path}: '{topic}' is damaged ({error})") from None
+                found[topic].setdefault(message.count, (message.time, bytes(message.data)))
+        return {topic: self._table(topic, rows) for topic, rows in found.items()}
 
     def events(self) -> list[dict[str, Any]]:
         """Marks, changes of settings, and failures, in order. Each has a `kind` and a `now`."""
@@ -120,9 +147,14 @@ class Recording:
             return json.loads(bytes(message.data))["slots"]
         return {}
 
-    def steps(self) -> Iterator[tuple[str, dict[str, Any]]]:
-        """When each module stepped, how long that took, and what it read and wrote, by slot."""
-        for message in self._messages({STEPS}):
+    def steps(
+        self, since: float = -math.inf, until: float = math.inf
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """When each module stepped, how long that took, and what it read and wrote, by slot.
+
+        They come in parts of about a second. With limits, all parts that overlap are included.
+        """
+        for message in self._messages({STEPS}, since, until):
             log = self._load(message.channel.encoding, bytes(message.data))
             for slot, parts in log["slots"].items():
                 for part in parts:
@@ -134,7 +166,8 @@ class Recording:
             for message in self._chunk(place):
                 topic, data = message.channel.topic, bytes(message.data)
                 if topic == SETTINGS:
-                    found.settings = json.loads(data)["slots"]
+                    start = json.loads(data)
+                    found.settings, found.left_out = start["slots"], start.get("left_out", [])
                 elif topic == EVENTS:
                     found.events.append(json.loads(data))
                 elif topic == STEPS:
@@ -147,6 +180,18 @@ class Recording:
                 else:
                     found.values[topic, message.count] = message.channel.encoding, data
         return found
+
+    def _table(self, topic: str, found: dict[int, tuple[int, bytes]]) -> dict[str, np.ndarray]:
+        rows = [found[count] for count in sorted(found)]
+        times = {"time": np.array([time for time, _ in rows], dtype=float) / 1e9}
+        try:
+            return times | _columns(json.loads(b"[%s]" % b",".join(data for _, data in rows)))
+        except (ValueError, TypeError, LookupError, AttributeError) as error:
+            raise RecordError(f"{self.path}: '{topic}' is damaged ({error})") from None
+
+    def _value(self, message: Message) -> Value:
+        value = self._load(message.channel.encoding, bytes(message.data))
+        return Value(message.time / 1e9, message.count, value)
 
     def _load(self, encoding: str, data: bytes) -> Any:
         try:
@@ -162,9 +207,7 @@ class Recording:
             if wanted & place.channels.keys() and place.end / 1e9 >= since:
                 if place.start / 1e9 > until:
                     continue
-                for message in self._chunk(place):
-                    if message.channel.id in wanted:
-                        yield message
+                yield from self._chunk(place, wanted)
 
     def _times(self, place: Place, channel: int) -> list[int]:
         try:
@@ -172,9 +215,9 @@ class Recording:
         except (McapError, OSError) as error:
             raise RecordError(f"{self.path}: {error}") from None
 
-    def _chunk(self, place: Place) -> Iterator[Message]:
+    def _chunk(self, place: Place, wanted: Collection[int] | None = None) -> Iterator[Message]:
         try:
-            yield from read_chunk(self._file, place, self._index.channels)
+            yield from read_chunk(self._file, place, self._index.channels, wanted)
         except (McapError, OSError) as error:
             raise RecordError(f"{self.path}: {error}") from None
 

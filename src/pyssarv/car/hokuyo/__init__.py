@@ -13,10 +13,9 @@ from pyssarv.car.hokuyo.scip import Shape as Beams
 from pyssarv.car.link import LinkError
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param
-from pyssarv.messages import Device, Drawing, Scale, Scan, Shape
+from pyssarv.messages import Device, Drawing, Scan, Shape, distance_colors
 
 _RETRY_S = 1.0
-_RED_M = 0.3  # hits closer than this all look the same
 
 
 class Hokuyo(Module):
@@ -116,6 +115,6 @@ class Hokuyo(Module):
         hit = scan.ranges < scan.max_range
         angles, ranges = scan.angles[hit], scan.ranges[hit]
         dots = np.stack([np.cos(angles), np.sin(angles)], axis=1) * ranges[:, None]
-        colors = Scale("LiDAR distance", ranges, _RED_M, self.params.color_far, "m", log=True)
+        colors = distance_colors(ranges, self.params.color_far)
         shape = Shape("dots", dots + np.array([car.lidar_forward, 0.0]), colors, 4.0)
         return Drawing((shape,), from_car=True)

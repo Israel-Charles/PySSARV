@@ -169,6 +169,30 @@ def test_with_something_left_out(tmp_path, left_out):
         assert_identical(repeat(path, segment))
 
 
+def test_a_part_that_cannot_be_repeated_is_skipped(tmp_path):
+    sim = make(tmp_path, driver={}, brake_assist={})
+    path = sim.recorder.start()
+    sim.runtime.advance(3.0)
+    sim.recorder.tune(leave_out="repeating")
+    sim.runtime.advance(3.0)
+    sim.runtime.slots["driver"].tune(speed=2.5)
+    sim.runtime.advance(1.0)
+    sim.recorder.tune(leave_out="")
+    sim.runtime.advance(3.0)
+    sim.recorder.stop()
+    with Recording(path) as recording:
+        assert recording.info.unrepeatable == ""
+        assert recording.info.left_out == ["repeating"]
+        assert sum(len(log["now"]) for slot, log in recording.steps() if slot == "driver") < 260
+    result = repeat(path)
+    assert result.identical, str(result.first)
+    assert not result.played_back
+    assert result.driven == pytest.approx(6.0, abs=0.2)
+    assert result.notes == [
+        "a part was skipped, since what each module read and remembered was left out"
+    ]
+
+
 def test_a_run_that_could_not_be_repeated_says_so(tmp_path):
     sim = make(tmp_path, driver={})
     sim.recorder.tune(leave_out="repeating")
@@ -339,6 +363,27 @@ def test_a_car_with_all_that_it_measured(car, tmp_path, monkeypatch):  # noqa: F
         result = repeat(path, segment)
         assert_identical(result, "car_gamepad", "hokuyo", "vesc")
     assert result.values > 100
+
+
+def test_a_car_is_repeated_where_its_scans_are_recorded(car, tmp_path):  # noqa: F811
+    def drive_for(seconds):
+        end = car.runtime.now + seconds
+        wait_for(lambda: car.runtime.now > end)
+
+    car.recorder.folder = tmp_path
+    path = car.recorder.start()
+    release(car)
+    drive_for(1.5)
+    car.recorder.tune(leave_out="scan")
+    drive_for(1.5)
+    car.recorder.tune(leave_out="")
+    drive_for(1.5)
+    car.recorder.stop()
+    with Recording(path) as recording:
+        assert (recording.info.left_out, recording.info.unrepeatable) == (["scan"], "")
+    result = repeat(path)
+    assert result.identical, str(result.first)
+    assert "'scan' was not recorded all the time" in result.played_back["brake_assist"]
 
 
 def test_a_car_without_its_scans_cannot_be_repeated(car, tmp_path):  # noqa: F811

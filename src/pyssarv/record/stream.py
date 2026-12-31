@@ -47,6 +47,7 @@ _TYPES = {Drawing: "drawings", Scan: "lidar"} | dict.fromkeys(
 )
 _ALWAYS = (Track, CarSpecs)
 _CATCH_UP_S = 1.0
+_STILL_S = 1.0  # a value that is older than this is written again at the start of a segment
 _RATES_S = 10  # over which the sizes are taken
 
 
@@ -118,12 +119,23 @@ class Stream:
         """Bytes that wait for a chunk."""
         return self._small.size + self._big.size
 
-    def begin(self, now: float, waiting: Collection[str]) -> None:
-        """Begin a segment. `waiting` are the modules that will say what they remember."""
+    def begin(
+        self, now: float, waiting: Collection[str], latest: Mapping[str, Stamped] = {}
+    ) -> None:
+        """Begin a segment. `waiting` are the modules that will say what they remember.
+
+        `latest` is what the topics hold. What is written rarely, such as a drawing that does not
+        change, is stored again, so that each segment has it.
+        """
         self.flush(now)
         self.began, self.waiting = now, set(waiting)
         self._stored, self._outside = {}, []
-        self._write_json(SETTINGS, now, {"now": now, "slots": self._settings})
+        start = {"now": now, "slots": self._settings, "left_out": sorted(self.leave_out)}
+        self._write_json(SETTINGS, now, start)
+        for topic, stamped in latest.items():
+            if stamped.time < now - _STILL_S:
+                self._keep(topic, stamped)
+        self._stored = {}  # a step that reads one of them says so
 
     def step(self, step: Step, memory: bytes | None) -> None:
         self.now = step.now
@@ -172,13 +184,14 @@ class Stream:
 
     def rates(self) -> dict[str, float]:
         """Packed bytes per second of each topic, also of those that are left out."""
-        if len(self._rates) < 2:
+        measured = list(self._rates)  # another thread may be adding to it
+        if len(measured) < 2:
             return {}
-        seconds = self._rates[-1][0] - self._rates[0][0]
+        seconds = measured[-1][0] - measured[0][0]
         if seconds <= 0:
             return {}
         written: Counter[str] = Counter()
-        for _, some in list(self._rates)[1:]:
+        for _, some in measured[1:]:
             written.update(some)
         kinds = ("small", "big")
         return {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import math
 import re
@@ -99,6 +100,8 @@ class _Tally:
 @dataclass
 class _Segment:
     began: float
+    left_out: frozenset[str]
+    unrepeatable: str  # why, if so
     chunks: list[Chunk] = field(default_factory=list)
     tally: _Tally = field(default_factory=_Tally)
 
@@ -110,6 +113,19 @@ class _File:
     tally: _Tally = field(default_factory=_Tally)
     crashed_at: float = math.inf
     channels: int = 0
+
+    def also(self, left_out: frozenset[str], unrepeatable: str) -> None:
+        """Another part follows, with other things left out. One that can be repeated is enough."""
+        self.info.left_out = sorted({*self.info.left_out, *left_out})
+        if not unrepeatable:
+            self.info.unrepeatable = ""
+
+    def sum_up(self, end: float, done: bool = False) -> None:
+        """Write what is known about the run by now."""
+        info = dataclasses.replace(self.info, end=max(end, self.info.start))
+        self.tally.tell(info)
+        info.driver = _longest(self.tally.drove) or info.driver
+        self.writer.add_metadata(METADATA, info.texts(done))
 
 
 class Recorder(Watcher):
@@ -197,8 +213,14 @@ class Recorder(Watcher):
                 self._begin_segment()
             self.problem = ""
             file.info.start = self._stream.began
+            try:
+                file.sum_up(file.info.start)
+            except OSError as error:
+                file.writer.abandon()
+                self._follow_options()
+                raise RecordError(f"it cannot be written: {error}") from None
             self._file = file
-            return self._file.writer.path
+            return file.writer.path
 
     def stop(self) -> Path | None:
         """End the recording. Returns the file, or None if nothing was recorded."""
@@ -229,14 +251,17 @@ class Recorder(Watcher):
             for one in segments:
                 _add(drove, one.tally.drove)
             file = self._open(name, note, _longest(drove))
+            file.info.unrepeatable = segments[0].unrepeatable
             for one in segments:
                 one.tally.tell(file.info)
+                file.also(one.left_out, one.unrepeatable)
             file.info.start = segments[0].began
             file.info.end = max(self._stream.now, file.info.start)
             chunks = [chunk for one in segments for chunk in one.chunks]
         try:
+            file.sum_up(file.info.end)
             _write(file, channels, chunks)
-            file.writer.add_metadata(METADATA, file.info.texts(done=True))
+            file.sum_up(file.info.end, done=True)
             file.writer.close()
         except OSError as error:
             file.writer.abandon()
@@ -251,26 +276,25 @@ class Recorder(Watcher):
             self._queue.append(("mark", self._runtime.now, str(text)[:200]))
 
     def status(self) -> dict[str, Any]:
-        """For the page: what is going on, in a few numbers."""
-        with self._lock:
-            file, past = self._file, self._past
-            seconds = self._runtime.now - past[0].began if past else 0.0
-            return {
-                "recording": file is not None,
-                "file": file.writer.path.name if file else "",
-                "seconds": max(0.0, self._runtime.now - file.info.start) if file else 0.0,
-                "bytes": file.writer.size if file else 0,
-                "kept": min(seconds, self.params.keep_last_for) if self.params.keep_last else 0.0,
-                "kept_bytes": sum(len(one.data) for some in past for one in some.chunks),
-                "problem": self.problem,
-                "unrepeatable": self.why_not_repeatable(),
-            }
+        """For the page: what is going on, in a few numbers. It never waits for the disk."""
+        file, past, now = self._file, list(self._past), self._runtime.now
+        kept = min(now - past[0].began, self.params.keep_last_for) if past else 0.0
+        return {
+            "recording": file is not None,
+            "file": file.writer.path.name if file else "",
+            "seconds": max(0.0, now - file.info.start) if file else 0.0,
+            "bytes": file.writer.size if file else 0,
+            "kept": max(0.0, kept),
+            "kept_bytes": sum(len(one.data) for some in past for one in list(some.chunks)),
+            "problem": self.problem,
+            "unrepeatable": self.why_not_repeatable(),
+        }
 
     def groups(self) -> list[dict[str, Any]]:
         """Every topic that can be left out, by group, with its size per second once it is known."""
-        with self._lock:
-            rates = self._stream.rates() if self._stream else {}
-            refused = dict(self._stream.refused) if self._stream else {}
+        stream = self._stream
+        rates = stream.rates() if stream else {}
+        refused = dict(stream.refused) if stream else {}
         out = split_names(self.params.leave_out)
         groups = {name: [] for name in GROUPS}
         for name, topic in sorted(self._runtime.bus.topics().items()):
@@ -450,9 +474,17 @@ class Recorder(Watcher):
         inside = {name for name, slot in slots.items() if not slot.current.outside}
         if "repeating" in stream.leave_out:
             inside = set()
-        stream.begin(stream.now, inside)
+        topics = self._runtime.bus.topics().items()
+        stream.begin(stream.now, inside, {name: one.latest for name, one in topics if one.latest})
+        why = self.why_not_repeatable()
         if self.params.keep_last and self._awake:
-            self._past.append(_Segment(stream.began))
+            self._past.append(_Segment(stream.began, stream.leave_out, why))
+        if self._file:
+            self._file.also(stream.leave_out, why)
+            try:
+                self._file.sum_up(stream.now)
+            except OSError as error:
+                self._give_up(f"it cannot be written: {error}")
         self._wanted = inside
         self._flushed_at = stream.began, time.monotonic()
         while len(self._past) > 1 and self._past[1].began < stream.now - self.params.keep_last_for:
@@ -535,18 +567,14 @@ class Recorder(Watcher):
                 if not path.exists():
                     break
             writer = Writer(path, f"pyssarv {info.version}")
-            writer.add_metadata(METADATA, info.texts())
         except OSError as error:
             raise RecordError(f"it cannot be written: {error}") from None
         return _File(writer, info)
 
     def _finish(self) -> None:
         file, self._file = self._file, None
-        file.tally.tell(file.info)
-        file.info.driver = _longest(file.tally.drove) or file.info.driver
-        file.info.end = max(self._stream.now, file.info.start)
         try:
-            file.writer.add_metadata(METADATA, file.info.texts(done=True))
+            file.sum_up(self._stream.now, done=True)
             file.writer.close()
         except OSError as error:
             file.writer.abandon()

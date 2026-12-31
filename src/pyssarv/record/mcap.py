@@ -11,7 +11,7 @@ import os
 import struct
 import zlib
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, NamedTuple
@@ -206,10 +206,15 @@ def read_index(file: BinaryIO) -> Index:
         raise McapError(f"the file is damaged ({error})") from None
 
 
-def read_chunk(file: BinaryIO, place: Place, channels: Mapping[int, Channel]) -> Iterator[Message]:
-    """The messages of a chunk, in the order in which they were added."""
+def read_chunk(
+    file: BinaryIO,
+    place: Place,
+    channels: Mapping[int, Channel],
+    wanted: Collection[int] | None = None,
+) -> Iterator[Message]:
+    """The messages of a chunk, in the order in which they were added. Or only of some channels."""
     try:
-        yield from _messages(_unpacked(file, place), channels)
+        yield from _messages(_unpacked(file, place), channels, wanted)
     except (struct.error, ValueError, LookupError, zstandard.ZstdError) as error:
         raise McapError(f"a part of the file is damaged ({error})") from None
 
@@ -227,18 +232,21 @@ def read_times(file: BinaryIO, place: Place, channel: int) -> list[int]:
         raise McapError(f"a part of the file is damaged ({error})") from None
 
 
-def _messages(data: bytes, channels: Mapping[int, Channel]) -> Iterator[Message]:
-    view, at = memoryview(data), 0
-    while at < len(data):
+def _messages(
+    data: bytes, channels: Mapping[int, Channel], wanted: Collection[int] | None = None
+) -> Iterator[Message]:
+    view, at, end = memoryview(data), 0, len(data)
+    while at < end:
         kind, length = _RECORD.unpack_from(data, at)
         at += _RECORD.size
-        if at + length > len(data):
+        if at + length > end:
             raise ValueError("a message is cut off")
         if kind == _MESSAGE:
             channel, count, time, _ = _MESSAGE_HEAD.unpack_from(data, at)
-            yield Message(
-                channels[channel], count, time, view[at + _MESSAGE_HEAD.size : at + length]
-            )
+            if wanted is None or channel in wanted:
+                yield Message(
+                    channels[channel], count, time, view[at + _MESSAGE_HEAD.size : at + length]
+                )
         at += length
 
 

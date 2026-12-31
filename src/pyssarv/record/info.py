@@ -28,7 +28,7 @@ class RecordError(Exception):
 
 @dataclass
 class RunInfo:
-    """Kept in the file, at its start and again at its end."""
+    """Kept in the file, from its start on. The latest one counts."""
 
     name: str = ""
     note: str = ""

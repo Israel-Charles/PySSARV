@@ -13,11 +13,12 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from pyssarv import compute
 from pyssarv.core import Family, Inputs, Module, ParamError, Stamped, UnknownEntry
 from pyssarv.families import FAMILIES
 from pyssarv.messages import Drawing
 from pyssarv.record import plain
-from pyssarv.record.info import RecordError
+from pyssarv.record.info import RecordError, RunInfo, about_here
 from pyssarv.record.recording import Recording, Segment
 from pyssarv.record.stream import DRAWN_AGAIN
 
@@ -58,6 +59,10 @@ class Result:
         return self.values > 0 and not self.different
 
 
+class _Missing(RecordError):
+    """A value is not in the recording."""
+
+
 @dataclass
 class _Live:
     """A module that runs again."""
@@ -82,6 +87,7 @@ class Repeat:
         self._families = {family.name: family for family in families}
         self._trusted = frozenset(trusted) | plain.OURS
         self._settings: dict[str, dict[str, Any]] = {}
+        self._never: set[str] = set()  # modules that cannot run again at all
         self._live: dict[str, _Live] = {}
         self._values: dict[tuple[str, int], Stamped] = {}  # read from the file or made now
         self._stored: Mapping[tuple[str, int], tuple[str, bytes]] = {}
@@ -99,17 +105,26 @@ class Repeat:
             self._segment(self._recording.segment(number))
             progress((number + 1 - self._first) / (count - self._first))
         self.result.took = time.perf_counter() - began
+        if self.result.different:
+            self.result.notes += _elsewhere(self._recording.info)
         if not self.result.values:
             why = "; ".join(f"{slot}: {why}" for slot, why in self.result.played_back.items())
             raise RecordError(f"nothing in it can be repeated ({why or 'it is too short'})")
         return self.result
 
     def _segment(self, segment: Segment) -> None:
-        if not self._settings:
+        if not self._live:
             self._settings = segment.settings
             for slot, setting in self._settings.items():
                 if setting["outside"]:
-                    self._leave_out(slot, "it uses something real")
+                    self._never_runs(slot, "it uses something real")
+        if "repeating" in segment.left_out:
+            self._live.clear()
+            self._values.clear()
+            note = "a part was skipped, since what each module read and remembered was left out"
+            if note not in self.result.notes:
+                self.result.notes.append(note)
+            return
         self._stored = segment.values
         self._times |= segment.times
         steps: list[tuple[int, str, dict[str, Any], int]] = [
@@ -140,7 +155,7 @@ class Repeat:
                 self._revive(slot, segment.memory[slot][1], read)
         for slot, _ in segment.steps:
             if slot not in self._live and slot not in self.result.played_back:
-                self._leave_out(slot, "what it remembered was not recorded")
+                self.result.played_back[slot] = "what it remembered was not recorded"
         if steps:
             self.result.driven += float(max(log["now"][-1] for _, log in segment.steps)) - float(
                 min(log["now"][0] for _, log in segment.steps)
@@ -152,14 +167,15 @@ class Repeat:
     ) -> None:
         try:
             given = {name: self._find(name, count) for name, count in read.items()}
-        except RecordError as error:
-            self._leave_out(slot, str(error))
+        except RecordError as error:  # it may be recorded again later
+            self.result.played_back[slot] = str(error)
+            del self._live[slot]
             return
         try:
             made = live.module.step(Inputs(given, now, live.seen), now) or {}
         except Exception as error:
             self._differs(slot, "", now, "a step", f"{type(error).__name__}: {error}")
-            self._leave_out(slot, "it stopped after an error")
+            self._never_runs(slot, "it stopped after an error")
             return
         live.seen = {name: count for name, count in read.items() if count}
         for name, count in wrote.items():
@@ -192,7 +208,7 @@ class Repeat:
         key = topic, count
         if key not in self._values:
             if key not in self._stored or key not in self._times:
-                raise RecordError(f"'{topic}' was not recorded")
+                raise _Missing(f"'{topic}' was not recorded all the time")
             try:
                 value = plain.load(*self._stored[key], self._trusted)
             except plain.PlainError as error:
@@ -202,15 +218,18 @@ class Repeat:
 
     def _revive(self, slot: str, memory: bytes, read: dict[str, int]) -> None:
         """Build a module and give it back what it remembered after this step."""
-        if slot in self.result.played_back:
+        if slot in self._never:
             return
         try:
             module = self._build(slot)
             found, left = plain.load_memory(
                 memory, lambda topic, count: self._find(topic, count).value, self._trusted
             )
+        except _Missing as error:
+            self.result.played_back[slot] = str(error)
+            return
         except (RecordError, plain.PlainError) as error:
-            self._leave_out(slot, str(error))
+            self._never_runs(slot, str(error))
             return
         if left:
             self.result.notes.append(f"{slot} starts without its {', '.join(left)}")
@@ -254,7 +273,7 @@ class Repeat:
         try:
             module = self._build(slot)
         except RecordError as error:
-            self._leave_out(slot, str(error))
+            self._never_runs(slot, str(error))
             return
         if not change["replaced"]:
             before, live.module.params = live.module.params, module.params
@@ -264,7 +283,8 @@ class Repeat:
             module.take_over(live.module.hand_over())
         self._live[slot] = _Live(module, {})
 
-    def _leave_out(self, slot: str, why: str) -> None:
+    def _never_runs(self, slot: str, why: str) -> None:
+        self._never.add(slot)
         self.result.played_back[slot] = why
         self._live.pop(slot, None)
 
@@ -276,6 +296,22 @@ class Repeat:
         for kept in (self._values, self._times):
             for topic, count in [key for key in kept if key[1] < latest.get(key[0], 0) - _KEPT]:
                 del kept[topic, count]
+
+
+def use_same_backend(info: RunInfo) -> None:
+    """Compute with what was used for the recording, if it is here. The last digits depend on it."""
+    if info.backend == "numpy" or not compute.numba_problem():
+        compute.use_backend(info.backend)
+
+
+def _elsewhere(info: RunInfo) -> list[str]:
+    """What was different when it was recorded, since that can change the last digits."""
+    here = about_here()
+    return [
+        f"recorded with {name} {getattr(info, name)}, and this is {value}"
+        for name, value in here.items()
+        if getattr(info, name) != value
+    ]
 
 
 def _first_change(recorded: tuple[str, bytes], again: tuple[str, bytes]) -> tuple[str, str]:
