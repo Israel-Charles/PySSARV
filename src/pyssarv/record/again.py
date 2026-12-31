@@ -48,6 +48,7 @@ _RUN_UP_S = 1.0  # a segment is only used from here on, since its modules begin 
 _SETTING = ("family", "entry", "class", "outside", "params")
 _TELL_S = 0.1  # between two words about the progress
 _DRIVER = "driver"
+_MEASURED = {"scan": "LiDAR", "telemetry": "VESC"}  # what a real car cannot do without
 _PEOPLE = {*PRIORITY, CAR_GAMEPAD, "program", "hold"}  # topics with what people want
 
 
@@ -224,6 +225,7 @@ class _Again(Repeat):
             raise RecordError(
                 "; ".join(self.tried.notes) or "nothing was recorded after this moment"
             )
+        self._check_what_came()
         self.tried.driven = self._saving.now - self._since
         self.tried.took = time.perf_counter() - began
 
@@ -398,6 +400,22 @@ class _Again(Repeat):
             if needed & set(self._outputs.get(slot, ())):
                 raise RecordError(f"{slot} cannot run again, and others need it: {why}")
             self.tried.notes.append(f"{slot} stays as it was recorded: {why}")
+
+    def _check_what_came(self) -> None:
+        """Without anything from a real part, standing still is not a decision."""
+        if not decides_only(self._settings):
+            return
+        needed = {name for live in self._live.values() for name in live.module.inputs}
+        silent = [
+            part
+            for name, part in _MEASURED.items()
+            if name in needed and (name not in self._rest or self._rest[name].time < self._since)
+        ]
+        if silent:
+            self.tried.notes.append(
+                f"nothing came from the {' and the '.join(silent)} after this moment, so the driver"
+                " and the assists had nothing to go by"
+            )
 
     def _begin_file(self, now: float) -> None:
         origin, setting = self._recording.info, self._settings.get(_DRIVER)

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from driving import assisted, hall
+from pyssarv.car.drive import Car
 from pyssarv.car.hokuyo import Hokuyo
 from pyssarv.car.vesc import Vesc
 from pyssarv.driver.follow_gap import FollowGap
@@ -393,6 +394,19 @@ def test_a_real_car_needs_its_scans(car, tmp_path):  # noqa: F811
     car.recorder.stop()
     with pytest.raises(RecordError, match="cannot be tried again"):
         try_again(path, 0.5)
+
+
+def test_a_car_without_its_parts_says_so(pad, tmp_path):  # noqa: F811
+    nowhere = "tcp://127.0.0.1:1"
+    bare = Car(pretend=(nowhere, nowhere))
+    bare.recorder.folder = tmp_path
+    with bare.runtime:
+        path = bare.recorder.start()
+        end = bare.runtime.now + 1.5
+        wait_for(lambda: bare.runtime.now > end)
+        bare.recorder.stop()
+    (note,) = try_again(path, 0.5, alone=True).notes
+    assert note.startswith("nothing came from the LiDAR and the VESC after this moment")
 
 
 def test_a_car_that_stood_still_can_be_tried(car, tmp_path):  # noqa: F811

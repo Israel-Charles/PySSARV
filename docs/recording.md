@@ -132,6 +132,7 @@ Good questions for a recording of the real car:
 - **Without a change, everything comes out as it was recorded.** So what differs comes from your change.
 - **You can try again and again.** Under **Try again**, a tried run keeps its changes and its moment, so that you only change the next value.
 - A change that was made later in the recording still counts, except for a module that you changed.
+- **If the LiDAR or the VESC was silent,** the driver had nothing to go by and asked for a stop. The page says so.
 - The recording needs what a repeat needs, see [What is recorded](#what-is-recorded). The recording itself stays as it is.
 - Nothing is sent to a VESC, a LiDAR or a gamepad, and a car that drives meanwhile is not disturbed.
 
