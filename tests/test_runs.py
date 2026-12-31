@@ -139,6 +139,22 @@ def test_a_run_that_is_recorded_now_is_left_alone(tmp_path):
     assert not path.exists()
 
 
+def test_a_run_is_left_alone_while_time_stands_still(tmp_path):
+    sim = assisted(TRACK)
+    sim.recorder.folder = tmp_path
+    with sim.runtime:
+        path = sim.recorder.start()
+        wait_for(lambda: path.stat().st_size > 20_000)
+        sim.runtime.set_speed(0.0)
+        long_ago = time.time() - 60
+        os.utime(path, (long_ago, long_ago))
+        wait_for(lambda: path.stat().st_mtime > long_ago + 30)
+        with pytest.raises(RecordError, match="still being recorded"):
+            Library(tmp_path).delete(path.name)
+        sim.recorder.stop()
+    Library(tmp_path).delete(path.name)
+
+
 def test_a_run_that_was_cut_off_can_be_named(tmp_path):
     sim = assisted(TRACK)
     sim.recorder.folder = tmp_path

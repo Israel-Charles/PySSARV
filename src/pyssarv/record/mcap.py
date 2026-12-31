@@ -164,9 +164,14 @@ class Writer:
         self._put(record)
 
     def sync(self) -> None:
-        """Make sure that a power cut does not lose what was written."""
+        """Make sure that a power cut does not lose what was written.
+
+        The file counts as changed now, also if nothing was added, so that others leave it alone.
+        """
         self._file.flush()
         os.fsync(self._file.fileno())
+        with contextlib.suppress(OSError):
+            os.utime(self.path)
 
     def close(self) -> None:
         try:
