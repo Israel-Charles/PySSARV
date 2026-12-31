@@ -68,9 +68,22 @@ export class MapView {
     this.redraw();
   }
 
+  // Forget what other layers show, and leave them out of the list. The switches of these stay.
+  keep(names) {
+    for (const [name, layer] of this.layers) {
+      if (name in LAYER_NAMES) continue;
+      if (names.includes(name)) layer.shapes = [];
+      else this.layers.delete(name);
+    }
+    this.on.layers();
+  }
+
+  // `state` is left out when only layers change.
   update(frame) {
-    this.#pose = frame.state?.pose ?? null;
-    this.#steering = frame.state?.steering ?? 0;
+    if ("state" in frame) {
+      this.#pose = frame.state?.pose ?? null;
+      this.#steering = frame.state?.steering ?? 0;
+    }
     for (const [name, shapes] of Object.entries(frame.layers)) {
       const layer = this.layers.get(name);
       if (layer) {

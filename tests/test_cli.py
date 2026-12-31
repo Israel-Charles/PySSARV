@@ -15,6 +15,7 @@ from pyssarv.car.fake import FakeCar
 from pyssarv.car.vesc import protocol
 from pyssarv.cli import main
 from pyssarv.maps import TrackOptions, generate
+from pyssarv.record.library import Library
 
 
 @pytest.fixture
@@ -110,6 +111,31 @@ def test_sim_serves_until_it_is_interrupted(tmp_path, monkeypatch):
             process.wait(10)
         finally:
             process.kill()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ends programs in another way")
+@pytest.mark.parametrize("ending", ["SIGINT", "SIGTERM"])
+def test_a_run_is_recorded_until_the_end(tmp_path, ending):
+    command = [sys.executable, "-m", "pyssarv", "sim", "--no-browser", "--port", "0"]
+    folders = [f"--{name}={tmp_path / name}" for name in ("config", "maps", "recordings")]
+    with subprocess.Popen(
+        [*command, *folders, "--record", "a test"], stdout=subprocess.PIPE, text=True
+    ) as process:
+        try:
+            for line in process.stdout:
+                if "Ctrl-C to quit" in line:
+                    break
+            library, end = Library(tmp_path / "recordings"), time.monotonic() + 20
+            while not any(run.size > 20_000 for run in library.runs()):
+                assert time.monotonic() < end
+                time.sleep(0.05)
+            process.send_signal(getattr(signal, ending))
+            text = process.communicate(timeout=10)[0]
+        finally:
+            process.kill()
+    (run,) = library.runs()
+    assert (run.info.name, run.info.done, run.info.kind) == ("a test", True, "simulator")
+    assert text == f"Recorded {tmp_path / 'recordings' / run.file}\n"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ends programs in another way")

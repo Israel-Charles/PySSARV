@@ -12,6 +12,7 @@
 <body>
   <header>
     <h1><span id="car-name">PySSARV</span> <span class="tag" id="kind">simulation</span></h1>
+    <a class="page" href="runs.html" target="pyssarv-runs" data-tip="Watch what was recorded, in a tab of its own">Runs</a>
     <p id="link-state" role="status">Connecting</p>
     <div class="group" role="group" aria-label="Time">
       <button id="pause" class="needs-control not-real" data-tip="Freeze or resume time (P)">Pause</button>
@@ -28,10 +29,15 @@
       </label>
       <output id="clock" data-tip="Simulated time">0.0 s</output>
     </div>
+    <div class="group" role="group" aria-label="Recording">
+      <button id="record" class="needs-control" aria-pressed="false" data-tip="Record from now on (Y)"><i class="dot"></i> <span id="record-text">Record</span></button>
+      <button id="mark" class="needs-control" data-tip="Note this moment, to find it again (M)" hidden>Mark</button>
+      <button id="save-last" class="needs-control" hidden>Save last</button>
+    </div>
     <div class="group" role="group" aria-label="Page">
       <button id="theme" class="icon" aria-label="Dark or light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path class="part" d="M8 1.8a6.2 6.2 0 0 1 0 12.4z"/></svg></button>
-      <button id="show-timing" class="icon" aria-label="Timing panel" data-tip="Show or hide the timing panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M1.5 10h13v2a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12z"/></svg></button>
-      <button id="show-side" class="icon" aria-label="Side panel" data-tip="Show or hide the side panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M10 2.5h3A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5h-3z"/></svg></button>
+      <button id="show-timing" data-shows="timing" class="icon" aria-label="Timing panel" data-tip="Show or hide the timing panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M1.5 10h13v2a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12z"/></svg></button>
+      <button id="show-side" data-shows="side" class="icon" aria-label="Side panel" data-tip="Show or hide the side panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M10 2.5h3A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5h-3z"/></svg></button>
       <button id="clean" class="icon" aria-label="Clean view" data-tip="Clean view: only the map and the car's readings (C)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 10.5h7"/></svg></button>
       <button id="full-screen" class="icon" aria-label="Full screen" data-tip="Full screen" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
     </div>
@@ -48,6 +54,7 @@
       <canvas id="map" aria-label="Map with the car and its LiDAR"></canvas>
       <canvas id="mini" aria-label="The whole map, with the car" hidden></canvas>
       <p id="hint" hidden></p>
+      <p id="recording-clean" data-tip="It is being recorded. Y ends it"></p>
       <div id="problems" role="alert"></div>
     </div>
     <dl id="readout">
@@ -114,11 +121,12 @@
     <p class="note"><span id="page-rate"></span> <span id="backend"></span></p>
   </section>
 
-  <aside>
+  <aside id="side">
     <nav role="tablist" aria-label="Panels">
       <button role="tab" id="tab-drive" aria-controls="panel-drive" aria-selected="true">Drive</button>
       <button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="false">Map</button>
       <button role="tab" id="tab-tune" aria-controls="panel-tune" aria-selected="false">Tune</button>
+      <button role="tab" id="tab-record" aria-controls="panel-record" aria-selected="false">Record</button>
       <button role="tab" id="tab-topics" aria-controls="panel-topics" aria-selected="false">Topics</button>
     </nav>
 
@@ -142,6 +150,8 @@
         <div><dt><kbd>X</kbd></dt><dd>Recovery off, on</dd></div>
         <div class="no-deadman"><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
         <div class="not-real"><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
+        <div><dt><kbd>Y</kbd></dt><dd>Record, end it</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Mark this moment</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
         <div><dt><kbd>T</kbd></dt><dd>Car always faces up</dd></div>
         <div><dt><kbd>V</kbd></dt><dd>Next camera on the car</dd></div>
@@ -159,6 +169,8 @@
         <div class="with-deadman"><dt>Right bumper</dt><dd>Held: the driver may drive</dd></div>
         <div><dt>B or Circle</dt><dd>Stop and hold</dd></div>
         <div class="with-deadman"><dt>Start</dt><dd>Release</dd></div>
+        <div><dt>Y or Triangle</dt><dd>Record, end it</dd></div>
+        <div><dt>X or Square</dt><dd>Mark this moment</dd></div>
       </dl>
       <p class="note car-gamepad">The same on the gamepad that is connected to the car.</p>
       <p class="note">The gamepad wins over the keyboard. Speeds are under Tune, control.</p>
@@ -195,6 +207,24 @@
 
     <section role="tabpanel" id="panel-tune" aria-labelledby="tab-tune" hidden></section>
 
+    <section role="tabpanel" id="panel-record" aria-labelledby="tab-record" hidden>
+      <h2>Recording</h2>
+      <p id="recording-now">Not recording.</p>
+      <p class="failure" id="record-problem" hidden></p>
+      <p class="failure" id="unrepeatable" hidden></p>
+      <label class="row">Name <input id="record-name" maxlength="80" placeholder="for the next one"></label>
+      <label class="row">Note <input id="record-note" maxlength="2000"></label>
+      <form id="mark-with" class="row">
+        <label class="row">Mark <input id="mark-text" maxlength="200" placeholder="in a few words"></label>
+        <button type="submit" class="needs-control">Mark</button>
+      </form>
+      <p class="note">Watch, name and repeat recordings under <a href="runs.html" target="pyssarv-runs">Runs</a>.</p>
+      <div id="record-options"></div>
+      <h2>What to record</h2>
+      <ul id="record-groups"></ul>
+      <p class="note"><span id="record-total"></span> The map, all settings and your marks are always in it.</p>
+    </section>
+
     <section role="tabpanel" id="panel-topics" aria-labelledby="tab-topics" hidden>
       <p class="note">What the modules send each other, and how often.</p>
       <table>
@@ -204,18 +234,5 @@
     </section>
   </aside>
 
-  <dialog id="ask-key">
-    <form method="dialog">
-      <h2>Key for this car</h2>
-      <p class="failure" id="key-refused" role="alert" hidden>That key was not accepted.</p>
-      <p>Paste a key, or a whole link as shown where PySSARV was started. This browser keeps it for next time.</p>
-      <label>Key <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <div class="row">
-        <button type="submit" value="open">Open</button>
-        <button type="submit" value="cancel" id="keep-key" formnovalidate>Cancel</button>
-        <button type="submit" value="forget" id="forget-key" formnovalidate>Forget the kept key</button>
-      </div>
-    </form>
-  </dialog>
 </body>
 </html>

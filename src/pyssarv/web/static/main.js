@@ -2,22 +2,18 @@ import { AssistPanel } from "./assists.js";
 import { DriverPanel } from "./driver.js";
 import { Input } from "./input.js";
 import { isClean, setClean } from "./layout.js";
+import { Keys } from "./keys.js";
 import { Link } from "./link.js";
-import { MapView } from "./map.js";
+import { $, fixed, hint, make, problem, startTabs } from "./page.js";
 import { ParamControls } from "./params.js";
+import { RecordPanel } from "./record.js";
 import { showScales } from "./scales.js";
 import { explain } from "./tips.js";
-import { TimingTable, TopicTable, fixed } from "./timing.js";
+import { TimingTable, TopicTable } from "./timing.js";
+import { openView } from "./view.js";
 
-const $ = (id) => document.getElementById(id);
-const make = (tag, properties = {}, ...children) => {
-  const element = Object.assign(document.createElement(tag), properties);
-  element.append(...children);
-  return element;
-};
-
-const TURN = Math.PI / 12;
-const CAMERA_BUTTONS = { "first-person": "first", hood: "hood", chase: "chase" };
+window.name = "pyssarv-drive"; // the link on the Runs page comes back to this tab
+const HIDDEN = { recording: ["leave_out"] }; // settings that have better controls elsewhere
 const stops = document.querySelectorAll(".stop");
 
 let setup = null;
@@ -26,24 +22,15 @@ let held = false;
 let placing = false;
 const cards = new Map();
 
-const view = new MapView($("map"), $("mini"), {
-  view: ({ mode, carUp, angle }) => {
-    $("follow").setAttribute("aria-pressed", mode === "follow");
-    $("car-up").setAttribute("aria-pressed", carUp);
-    for (const [id, camera] of Object.entries(CAMERA_BUTTONS)) $(id).setAttribute("aria-pressed", mode === camera);
-    $("upright").hidden = angle === 0;
-    $("upright").firstElementChild.style.rotate = `${-angle}rad`;
-  },
-  layers: showLayers,
-  place: (x, y, heading) => {
-    setPlacing(false);
-    ask("place", { x, y, heading });
-  },
+const { view, keys: viewKeys } = openView((x, y, heading) => {
+  setPlacing(false);
+  ask("place", { x, y, heading });
 });
 const timing = new TimingTable($("timing-rows"));
 const topics = new TopicTable($("topic-rows"));
 const assists = new AssistPanel($("assists"), $("assisting"), (...change) => tune(...change));
 const driver = new DriverPanel($("driver"), (...change) => tune(...change), (slot, entry) => ask("switch", { slot, entry }));
+const recording = new RecordPanel(ask, (names) => tune("recording", "leave_out", names));
 
 const link = new Link({
   state: (text) => {
@@ -51,12 +38,13 @@ const link = new Link({
     document.body.classList.toggle("offline", text !== "");
     if (isClean() || !text) hint(text); // the header is hidden then
   },
-  refused: () => askKey(true),
+  refused: () => keys.ask(true),
   setup: begin,
   track: (track) => view.setTrack(track),
   frame: showFrame,
   status: showStatus,
 });
+const keys = new Keys(link);
 
 const input = new Input({
   drive: (source, throttle, steering, active, driver) => {
@@ -65,6 +53,8 @@ const input = new Input({
   },
   stop: () => ask("hold", { held: true }),
   release: () => ask("hold", { held: false }),
+  record: () => recording.toggle(),
+  mark: () => recording.mark(),
   gamepad: (text) => { if ($("gamepad").textContent !== text) $("gamepad").textContent = text; },
   keys: {
     KeyG: () => driver.toggle(),
@@ -73,11 +63,9 @@ const input = new Input({
     KeyX: () => assists.toggle("recovery"),
     KeyR: () => { if (!setup?.deadman) ask("reset"); },
     KeyP: togglePause,
-    KeyF: () => toggleFollow(),
-    KeyT: () => view.carUp(!isPressed("car-up")),
-    KeyV: () => view.nextCamera(),
-    KeyQ: () => view.turn(TURN),
-    KeyE: () => view.turn(-TURN),
+    KeyY: () => recording.toggle(),
+    KeyM: () => recording.mark(),
+    ...viewKeys,
     KeyC: () => setClean(!isClean()),
     Escape: () => setPlacing(false),
   },
@@ -85,26 +73,18 @@ const input = new Input({
 
 // Asking for things
 
+// Gives the answer, or undefined if it was refused.
 async function ask(action, details) {
   try {
-    await link.call(action, details);
-    return true;
+    return await link.call(action, details);
   } catch (error) {
     problem(error.message);
-    return false;
+    return undefined;
   }
 }
 
 function inControl() {
   return setup !== null && status?.driver === setup.you;
-}
-
-function isPressed(id) {
-  return $(id).getAttribute("aria-pressed") === "true";
-}
-
-function toggleFollow() {
-  view.look(view.mode === "follow" ? "free" : "follow");
 }
 
 function togglePause() {
@@ -122,8 +102,7 @@ function setPlacing(on) {
 
 function begin(message) {
   setup = message;
-  if (message.shared) localStorage.setItem("key", link.key);
-  $("change-key").hidden = !message.shared;
+  keys.worked(message.shared);
   link.on.state("");
   $("car-name").textContent = message.name;
   for (const part of ["wheels", "LiDAR"]) document.body.classList.toggle(`real-${part}`, message.real.includes(part));
@@ -135,6 +114,7 @@ function begin(message) {
   explain($("page-rate"), `PySSARV ${message.version}`);
   cards.clear();
   $("panel-tune").replaceChildren();
+  $("record-options").replaceChildren();
   trackOptions = new ParamControls($("track-options"), message.track_options, () => {});
 }
 
@@ -230,6 +210,8 @@ function showStatus(message) {
   $("backend").textContent = `Heavy math runs on ${status.backend}.`;
 
   for (const [name, slot] of Object.entries(status.slots)) showSlot(name, slot);
+  showSlot("recording", status.recording.slot, $("record-options"));
+  recording.update(status.recording, mine);
   driver.update(status, setup.families.driver, mine);
   assists.update(status, setup.families, mine);
   for (const module of status.modules) showFailure(module);
@@ -262,28 +244,16 @@ function showMaps() {
   if (!status.maps.length) $("load-map").disabled = true;
 }
 
-function showLayers() {
-  $("layers").replaceChildren(...[...view.layers].map(([name, layer]) => {
-    const box = make("input", { type: "checkbox", checked: layer.shown });
-    box.addEventListener("change", () => {
-      layer.shown = box.checked;
-      view.redraw();
-      showScales($("readout"), view.layers);
-    });
-    return make("li", {}, make("label", {}, box, ` ${view.label(name)}`));
-  }));
-}
-
 // A card per module, rebuilt when another entry takes its place
 
-function showSlot(name, slot) {
+function showSlot(name, slot, parent = $("panel-tune")) {
   let card = cards.get(name);
   if (card?.entry !== slot.entry) {
     const fresh = buildCard(name, slot);
     if (card) card.element.replaceWith(fresh.element);
-    else $("panel-tune").append(fresh.element);
+    else parent.append(fresh.element);
     cards.set(name, card = fresh);
-    card.element.open = card.element.open || name === "physics";
+    card.element.open = card.element.open || name === "physics" || name === "recording";
   }
   card.controls.show(slot.values);
   card.fields.disabled = !inControl();
@@ -298,7 +268,8 @@ function buildCard(name, slot) {
   const entries = setup.families[slot.family];
   const about = make("p", { className: "note", textContent: entries[slot.entry].about });
   const params = make("div", { className: "params" });
-  const controls = new ParamControls(params, entries[slot.entry].params, (param, value) => tune(name, param, value));
+  const infos = entries[slot.entry].params.filter((info) => !HIDDEN[name]?.includes(info.name));
+  const controls = new ParamControls(params, infos, (param, value) => tune(name, param, value));
   const fields = make("fieldset");
   if (Object.keys(entries).length > 1) {
     const choose = make("select");
@@ -325,7 +296,7 @@ function buildCard(name, slot) {
     if (preset) ask("save", { slot: name, preset });
   });
   fields.append(about, params, make("div", { className: "row" }, save, saveAs), make("div", { className: "row" }, presets, load));
-  const element = make("details", {}, make("summary", { textContent: name }), make("div", { className: "failure-row" }, failure), fields);
+  const element = make("details", {}, make("summary", { textContent: name === "recording" ? "Options" : name }), make("div", { className: "failure-row" }, failure), fields);
   const was = cards.get(name);
   if (was) element.open = was.element.open;
   return { entry: slot.entry, element, controls, fields, presets, failure, restart, shownPresets: null };
@@ -358,19 +329,6 @@ function showFailure(module) {
   if (failed) card.element.open = true;
 }
 
-// Messages over the map
-
-function hint(text) {
-  $("hint").textContent = text;
-  $("hint").hidden = !text;
-}
-
-function problem(text) {
-  const note = make("p", { textContent: text });
-  $("problems").append(note);
-  setTimeout(() => note.remove(), 5000);
-}
-
 // Buttons
 
 $("take-control").addEventListener("click", () => ask("take_control"));
@@ -380,15 +338,6 @@ $("speed").addEventListener("change", () => {
   ask("speed", { value: Number($("speed").value) });
   $("speed").blur();
 });
-$("follow").addEventListener("click", toggleFollow);
-$("car-up").addEventListener("click", () => view.carUp(!isPressed("car-up")));
-for (const [id, camera] of Object.entries(CAMERA_BUTTONS)) $(id).addEventListener("click", () => view.through(camera));
-$("turn-left").addEventListener("click", () => view.turn(TURN));
-$("turn-right").addEventListener("click", () => view.turn(-TURN));
-$("upright").addEventListener("click", () => view.upright());
-$("whole").addEventListener("click", () => view.showAll());
-$("zoom-in").addEventListener("click", () => view.zoom(1.4));
-$("zoom-out").addEventListener("click", () => view.zoom(1 / 1.4));
 $("load-map").addEventListener("click", () => ask("load_map", { name: $("maps").value }));
 $("reset").addEventListener("click", () => ask("reset"));
 $("start-here").addEventListener("click", () => ask("start_here"));
@@ -408,69 +357,8 @@ $("next-seed").addEventListener("click", () => {
 async function generate() {
   const options = trackOptions.values();
   const saveAs = $("track-name").value.trim() || null;
-  if (await ask("generate_map", { options, save_as: saveAs })) $("track-name").value = "";
+  if (await ask("generate_map", { options, save_as: saveAs }) !== undefined) $("track-name").value = "";
 }
 
-const tabs = [...document.querySelectorAll("[role=tab]")];
-const openTab = (tab) => {
-  for (const one of tabs) {
-    one.setAttribute("aria-selected", one === tab);
-    one.tabIndex = one === tab ? 0 : -1;
-    $(one.getAttribute("aria-controls")).hidden = one !== tab;
-  }
-};
-for (const [i, tab] of tabs.entries()) {
-  tab.addEventListener("click", () => openTab(tab));
-  tab.addEventListener("keydown", (event) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!step) return;
-    const next = tabs[(i + step + tabs.length) % tabs.length];
-    openTab(next);
-    next.focus();
-  });
-}
-
-// The key comes in the link's fragment, which browsers do not send to servers or keep in logs.
-// It is kept once it has worked.
-
-const keptKey = () => localStorage.getItem("key") ?? "";
-const keyIn = (text) => new URLSearchParams(text.slice(text.indexOf("#") + 1)).get("key");
-
-function askKey(refused) {
-  if (refused && link.key === keptKey()) localStorage.removeItem("key");
-  $("key-refused").hidden = !refused || !link.key;
-  $("keep-key").hidden = refused && !keptKey();
-  $("forget-key").hidden = !keptKey();
-  $("change-key").hidden = false;
-  $("key").value = "";
-  $("ask-key").returnValue = "";
-  if (!$("ask-key").open) $("ask-key").showModal();
-}
-
-$("change-key").addEventListener("click", () => askKey(false));
-$("ask-key").addEventListener("close", () => {
-  const typed = $("key").value.trim(), choice = $("ask-key").returnValue;
-  if (choice === "open" && typed) {
-    link.open(keyIn(typed) ?? typed);
-  } else if (choice === "forget") {
-    localStorage.removeItem("key");
-    link.open("");
-  } else if (link.key !== keptKey() && keptKey()) {
-    link.open(keptKey()); // back to the one that worked
-  }
-});
-
-// A new link opened in this tab only changes the fragment, and the page stays.
-function openFromAddress() {
-  const given = keyIn(location.hash);
-  if (given) history.replaceState(null, "", location.pathname);
-  return given;
-}
-addEventListener("hashchange", () => {
-  const given = openFromAddress();
-  if (given) link.open(given);
-});
-
-showLayers();
-openTab(tabs[0]);
-link.open(openFromAddress() ?? keptKey());
+startTabs();
+keys.start();

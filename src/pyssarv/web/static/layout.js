@@ -1,21 +1,21 @@
 // What is shown around the map, and dark or light. The choices are kept in this browser.
 
 import { isDark, setTheme } from "./color.js";
+import { $ } from "./page.js";
 import { explain } from "./tips.js";
 
-const $ = (id) => document.getElementById(id);
 const kept = read();
 
-const panels = { "show-timing": $("timing"), "show-side": document.querySelector("aside") };
-for (const [id, panel] of Object.entries(panels)) {
+for (const button of document.querySelectorAll("[data-shows]")) {
+  const panel = $(button.dataset.shows);
   const show = (shown) => {
     panel.hidden = !shown;
-    $(id).setAttribute("aria-pressed", shown);
+    button.setAttribute("aria-pressed", shown);
   };
-  show(kept[id] ?? true);
-  $(id).addEventListener("click", () => {
+  show(kept[button.id] ?? true);
+  button.addEventListener("click", () => {
     show(panel.hidden);
-    keep(id, !panel.hidden);
+    keep(button.id, !panel.hidden);
   });
 }
 

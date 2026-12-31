@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import getpass
 import logging
 import os
@@ -13,9 +14,9 @@ import sys
 import threading
 import time
 import webbrowser
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import quote
 
 import numpy as np
@@ -25,7 +26,14 @@ from pyssarv.car_specs import CarSpecsModule
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
 from pyssarv.families import FAMILIES
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
+from pyssarv.record.info import RecordError
 from pyssarv.sim import PHYSICS, Simulation
+
+if TYPE_CHECKING:
+    from starlette.applications import Starlette
+
+    from pyssarv.record.library import Library
+    from pyssarv.web.access import Access
 
 
 class Settings(Params):
@@ -51,7 +59,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         compute.use_backend(args.backend or settings.backend)
         args.settings = settings
         return args.run(args, store) or 0
-    except (ConfigError, MapError, ParamError, compute.BackendError) as error:
+    except (ConfigError, MapError, ParamError, RecordError, compute.BackendError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -74,6 +82,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, run, about in (
         ("sim", _sim, "drive a simulated car in the browser"),
         ("car", _car, "drive a real car, on a stand or on the floor"),
+        ("runs", _runs, "watch recordings in the browser, list them, or repeat one"),
         ("check", _check, "find and read the parts of a real car, without moving anything"),
         ("vesc", _vesc, "show, save and change the settings stored in a VESC"),
         ("fake", _fake, "a pretend VESC and LiDAR, to try the software of a car without one"),
@@ -94,6 +103,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _sim_options(command: argparse.ArgumentParser) -> None:
     _map_folder_option(command)
+    _record_options(command)
     command.add_argument("--map", help="which map to start on (default: the first)")
     command.add_argument(
         "--physics", choices=PHYSICS.names(), default="single_track", help="how the car moves"
@@ -115,6 +125,33 @@ def _car_options(command: argparse.ArgumentParser) -> None:
         help="with a pretend VESC and LiDAR, to try the gamepad and the page while nothing moves."
         " With an address, those of `pyssarv fake` on another computer",
     )  # fmt: skip
+    _record_options(command)
+    _page_options(command)
+
+
+def _record_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--record", nargs="?", const="", metavar="NAME",
+        help="record from the first moment until the end",
+    )  # fmt: skip
+    _recordings_option(command)
+
+
+def _recordings_option(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--recordings", type=Path, default=Path("recordings"),
+        help="folder of the recordings (default: ./recordings)",
+    )  # fmt: skip
+
+
+def _runs_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "action", nargs="?", choices=["show", "list", "repeat"], default="show",
+        help="show: open the page (default). list: print what there is. repeat: run one again, and"
+        " say whether every value comes out the same",
+    )  # fmt: skip
+    command.add_argument("name", nargs="?", help="for repeat: a file, or the name of a run")
+    _recordings_option(command)
     _page_options(command)
 
 
@@ -214,6 +251,7 @@ def _map_folder_option(command: argparse.ArgumentParser) -> None:
 _OPTIONS = {
     "sim": _sim_options,
     "car": _car_options,
+    "runs": _runs_options,
     "check": _check_options,
     "vesc": _vesc_options,
     "fake": _fake_options,
@@ -240,7 +278,11 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     maps = MapFolder(args.maps)
     chosen = args.map or (None if looking else next(iter(maps.names()), None))
     sim = Simulated(
-        maps.load(chosen) if chosen else None, store=store, maps=args.maps, physics=args.physics
+        maps.load(chosen) if chosen else None,
+        store=store,
+        maps=args.maps,
+        physics=args.physics,
+        recordings=args.recordings,
     )
     if args.lidar:
         sim.runtime.slots["hokuyo"].tune(address=args.lidar)
@@ -271,12 +313,14 @@ def _car(args: argparse.Namespace, store: ConfigStore) -> None:
                       " hand, or the right one to let the driver drive. B stops it.")  # fmt: skip
     if args.fake is None:
         first = "REAL WHEELS TURN while somebody holds a button, once the car is released."
-        _serve(args, Car(store), "real wheels and real LiDAR", (first, *how))
+        car = Car(store, recordings=args.recordings)
+        _serve(args, car, "real wheels and real LiDAR", (first, *how))
         return
     try:
         with devices(args.fake or None) as pretend:
             # Its own settings, so that an address of today is not used for the real car.
-            car = Car(ConfigStore(store.folder / "fake"), pretend)
+            own = ConfigStore(store.folder / "fake")
+            car = Car(own, pretend, recordings=args.recordings)
             _serve(args, car, "a pretend car", ("Nothing real moves.", *how))
     except LinkError as error:
         raise ConfigError(f"the pretend car cannot be reached: {error}") from None
@@ -284,8 +328,37 @@ def _car(args: argparse.Namespace, store: ConfigStore) -> None:
 
 def _serve(args: argparse.Namespace, sim: Simulation, what: str, notes: Sequence[str] = ()) -> None:
     """Run it with its page, until Ctrl-C."""
+    from pyssarv.web.server import Page
+
+    @contextlib.contextmanager
+    def running() -> Iterator[None]:
+        path = None
+        try:
+            with sim.runtime:
+                if args.record is not None:
+                    path = sim.recorder.start(args.record)
+                sim.recorder.wake()
+                yield
+        finally:
+            if path:
+                print(f"Recorded {path}")
+
+    if args.record is not None:
+        notes = (*notes, f"It is recorded until the end, in {args.recordings}.")
+    what = f"{what}, with {compute.active_backend()}"
+    _serve_page(args, lambda access, name: Page(sim, access, name).app, running(), what, notes)
+
+
+def _serve_page(
+    args: argparse.Namespace,
+    make: Callable[[Access, str], Starlette],
+    running: contextlib.AbstractContextManager[None],
+    what: str,
+    notes: Sequence[str] = (),
+) -> None:
+    """Serve pages while something runs, until Ctrl-C."""
     from pyssarv.web.access import Access, load_keys, network_address
-    from pyssarv.web.server import Page, listen, make_server
+    from pyssarv.web.serving import listen, make_server
 
     keys = load_keys(args.config) if args.share else None
     computer = socket.gethostname().removesuffix(".local")
@@ -298,7 +371,7 @@ def _serve(args: argparse.Namespace, sim: Simulation, what: str, notes: Sequence
     port = listening.getsockname()[1]
 
     link = f"http://localhost:{port}/"
-    print(f"{name}: {what}, with {compute.active_backend()}")
+    print(f"{name}: {what}")
     if keys:
         shared = f"http://{network_address()}:{port}/"
         print(f"  to control  {shared}#key={quote(keys.control, safe='')}")
@@ -317,9 +390,9 @@ def _serve(args: argparse.Namespace, sim: Simulation, what: str, notes: Sequence
     print("Ctrl-C to quit.", flush=True)
     if not args.no_browser and _has_screen():
         threading.Timer(0.5, webbrowser.open, [link]).start()
-    server = make_server(Page(sim, Access(keys), name))
+    server = make_server(make(Access(keys), name))
     _end_well(server)
-    with listening, sim.runtime:
+    with listening, running:
         server.run(sockets=[listening])
 
 
@@ -352,6 +425,77 @@ def _end_well(server: Any) -> None:
     signal.signal(signal.SIGTERM, end)  # the server raises it again once it has stopped
     if hasattr(signal, "SIGHUP") and signal.getsignal(signal.SIGHUP) == signal.SIG_DFL:
         signal.signal(signal.SIGHUP, lambda *_: server.handle_exit(signal.SIGTERM, None))
+
+
+def _runs(args: argparse.Namespace, store: ConfigStore) -> int:
+    from pyssarv.record.library import Library
+
+    library = Library(args.recordings)
+    if args.name and args.action != "repeat":
+        raise ConfigError(f"pyssarv runs {args.action} does not take a name")
+    if args.action == "list":
+        return _list_runs(library)
+    if args.action == "repeat":
+        if not args.name:
+            raise ConfigError("which one? For example: pyssarv runs repeat NAME")
+        return _repeat_run(library.find(args.name), args.backend)
+    from pyssarv.web.runs import Runs
+    from pyssarv.web.serving import Door
+
+    def make(access: Access, name: str) -> Starlette:
+        return Runs(library, Door(access), name).app
+
+    what = f"{_count(len(library.runs()), 'recording')} in {library.folder}"
+    _serve_page(args, make, contextlib.nullcontext(), what)
+    return 0
+
+
+def _list_runs(library: Library) -> int:
+    runs = library.runs()
+    if not runs:
+        print(f"There are no recordings in {library.folder}. To make one: pyssarv sim --record")
+    for run in runs:
+        if run.problem:
+            print(f"{run.file}\n    {run.problem}")
+            continue
+        info = run.info
+        facts = [
+            f"{info.end - info.start:.1f} s", f"{run.size / 1e6:.1f} MB", info.kind, info.map,
+            info.driver, _count(info.laps, "lap"), _count(info.contacts, "contact"),
+        ]  # fmt: skip
+        if run.growing:
+            facts.insert(0, "being recorded")
+        elif not info.done:
+            facts.append("cut off")
+        print(f"{run.file}  {info.name}".rstrip())
+        print(f"    {', '.join(fact for fact in facts if fact)}")
+        for line in info.note.splitlines():
+            print(f"    {line}")
+    return 0
+
+
+def _repeat_run(path: Path, backend: str | None) -> int:
+    from pyssarv.record.recording import Recording
+    from pyssarv.record.repeat import Repeat, use_same_backend
+
+    with Recording(path) as recording:
+        if not backend:
+            use_same_backend(recording.info)
+        result = Repeat(recording).run()
+    print(f"{path.name}: {result.driven:.1f} s, repeated in {result.took:.1f} s")
+    for slot, why in result.played_back.items():
+        print(f"  {slot} was played back: {why}")
+    for note in result.notes:
+        print(f"  {note}")
+    if result.identical:
+        print(f"Identical: all {result.values} values are the same.")
+        return 0
+    print(f"{result.different} of {result.values} values differ. The first: {result.first}")
+    return 1
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number} {what}{'' if number == 1 else 's'}"
 
 
 def _check(args: argparse.Namespace, store: ConfigStore) -> int:

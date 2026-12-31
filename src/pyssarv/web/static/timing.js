@@ -1,6 +1,7 @@
 // How often everything runs, and how well it keeps up.
 
 import { color } from "./color.js";
+import { fixed } from "./page.js";
 import { explain, hideTip, showTip } from "./tips.js";
 
 const LATE_LIMIT_MS = 5;
@@ -133,10 +134,6 @@ function draw(strip) {
     const length = Math.max(2, (width * module.lengths[i] * speed) / span);
     c.fillRect(width * (1 + start / span), 3, length, height - 6);
   });
-}
-
-export function fixed(value, digits) {
-  return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 function faint(text) {

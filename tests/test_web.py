@@ -21,10 +21,12 @@ from pyssarv.car.look import Look
 from pyssarv.car.stand import Stand
 from pyssarv.core import ConfigError, ConfigStore
 from pyssarv.maps import TrackOptions, generate
+from pyssarv.record.recording import Recording
 from pyssarv.sim import Simulation
 from pyssarv.web import server
 from pyssarv.web.access import Access, Keys, load_keys
-from pyssarv.web.server import Page, listen, make_server
+from pyssarv.web.server import Page
+from pyssarv.web.serving import listen, make_server
 from pyssarv.web.wire import pack
 
 KEYS = Keys(watch="only-watching", control="may-drive-too")
@@ -36,7 +38,7 @@ def unpack(data):
     content = json.loads(data[4 : 4 + length])
     start = 4 + length
     assert start % 4 == 0
-    types = {"f4": "<f4", "u1": "u1"}
+    types = {"f4": "<f4", "u1": "u1", "u2": "<u2", "i2": "<i2"}
     arrays = [
         np.frombuffer(data, types[kind], size, start + offset)
         for offset, size, kind in content["arrays"]
@@ -156,7 +158,7 @@ def serve(tmp_path):
             sim = kind(generate(TrackOptions(seed=1)), store=store, maps=tmp_path / "maps")
             listening = cleanup.enter_context(listen("127.0.0.1", 0))
             port = listening.getsockname()[1]
-            web = make_server(Page(sim, access or Access(), "blue car"))
+            web = make_server(Page(sim, access or Access(), "blue car").app)
             thread = threading.Thread(target=web.run, kwargs={"sockets": [listening]}, daemon=True)
             cleanup.enter_context(sim.runtime)
             thread.start()
@@ -174,7 +176,9 @@ def serve(tmp_path):
                 # two threads that wait for the same one can fail with "release unlocked lock".
                 options |= {"ping_interval": None, "max_size": None, "close_timeout": 0.5}
                 link = connect(address, **options)
-                return Visitor(cleanup.enter_context(link), key)
+                visitor = Visitor(cleanup.enter_context(link), key)
+                visitor.sim = sim
+                return visitor
 
             visit.sim, visit.port = sim, port
             return visit
@@ -323,6 +327,49 @@ def test_the_page_is_told_why_an_assist_cannot_help(serve):
     assert frame["unable"] == {"steer_assist": "this map has no line"}
 
 
+def test_recording_from_the_page(serve, tmp_path):
+    page = serve()()
+    recorder = page.sim.recorder
+    recorder.folder = tmp_path / "recordings"
+    assert page.wait("setup")["families"]["recording"]["recording"]["params"]
+    assert page.ask("mark") == "nothing is being recorded"
+    assert "not kept" in page.ask("save_last")
+
+    assert page.ask("record", name="from the page", note="a note") is None
+    assert page.latest["reply"]["result"].endswith("from-the-page.mcap")
+    assert "already" in page.ask("record")
+    now = page.wait("status", lambda status: status["recording"]["bytes"] > 1000)["recording"]
+    assert now["recording"]
+    assert now["file"].endswith("from-the-page.mcap")
+    assert page.ask("mark", text="here") is None
+    assert page.ask("tune", slot="recording", values={"leave_out": "drawings"}) is None
+    left = page.wait(
+        "status", lambda status: "drawings" in status["recording"]["values"]["leave_out"]
+    )
+    groups = {group["name"]: group["on"] for group in left["recording"]["groups"]}
+    assert groups == {
+        "driving": True, "sensors": True, "lidar": True, "drawings": False, "repeating": True
+    }  # fmt: skip
+    assert page.ask("save", slot="recording", preset="small") is None
+    page.wait("status", lambda status: status["recording"]["slot"]["presets"] == ["small"])
+    assert page.ask("tune", slot="recording", values={"leave_out": ""}) is None
+    assert page.ask("load", slot="recording", preset="small") is None
+    assert recorder.params.leave_out == "drawings"
+    assert page.ask("end_recording") is None
+    with Recording(recorder.folder / page.latest["reply"]["result"]) as recording:
+        assert (recording.info.name, recording.info.note) == ("from the page", "a note")
+        assert recording.info.marks == 1
+        assert recording.info.left_out == ["drawings"]
+
+
+def test_only_who_is_in_control_can_record(serve):
+    start = serve(Access(KEYS))
+    page = start(KEYS.watch)
+    assert "only allows watching" in page.ask("record")
+    page = start(KEYS.control)
+    assert "take control" in page.ask("record")
+
+
 def test_the_car_stops_when_the_page_goes_away(serve):
     visit = serve()
     page = visit()
@@ -383,7 +430,7 @@ def test_a_shared_page_needs_a_key(serve):
 
 
 def test_the_next_key_waits_after_a_wrong_one(serve, monkeypatch):
-    monkeypatch.setattr("pyssarv.web.server._WRONG_KEY_S", 0.4)
+    monkeypatch.setattr("pyssarv.web.serving._WRONG_KEY_S", 0.4)
     visit = serve(Access(KEYS))
     visit(KEYS.watch).wait("setup")
     began = time.perf_counter()
@@ -422,14 +469,29 @@ def test_the_files_are_served_with_safe_headers(serve):
         urllib.request.urlopen(f"http://localhost:{port}/../server.py")
 
 
-def test_the_scripts_only_use_elements_that_the_page_has():
+def scripts_of(static, name):
+    """A script, and all that it imports."""
+    found, waiting = {}, [name]
+    while waiting:
+        name = waiting.pop()
+        if name not in found:
+            found[name] = (static / name).read_text(encoding="utf-8")
+            waiting += re.findall(r'from "\./([^"]+)";', found[name])
+    return found
+
+
+@pytest.mark.parametrize("page", ["index.html", "runs.html"])
+def test_the_scripts_only_use_elements_that_the_page_has(page):
     static = Path(server.__file__).parent / "static"
-    page = (static / "index.html").read_text(encoding="utf-8")
-    ids = re.findall(r'\bid="([^"]+)"', page)
+    text = (static / page).read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', text)
     assert len(ids) == len(set(ids))
-    for script in static.glob("*.js"):
-        used = re.findall(r'\$\("([^"]+)"\)', script.read_text(encoding="utf-8"))
-        assert set(used) <= set(ids), script.name
+    (first,) = re.findall(r'<script type="module" src="([^"]+)">', text)
+    for name, script in scripts_of(static, first).items():
+        used = re.findall(r'\$\("([^"]+)"\)', script)
+        assert set(used) <= set(ids), name
+    for panel in re.findall(r'(?:data-shows|aria-controls)="([^"]+)"', text):
+        assert panel in ids
 
 
 def test_the_scripts_import_what_other_scripts_export():

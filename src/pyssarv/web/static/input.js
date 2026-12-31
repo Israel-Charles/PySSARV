@@ -7,15 +7,15 @@ const DRIVING = {
 const STICK_REST = 0.1, TRIGGER_REST = 0.05;
 const DRIVER_KEY = "KeyH";
 // Buttons of the browser's "standard" layout.
-const B = 1, LEFT_BUMPER = 4, RIGHT_BUMPER = 5, LEFT_TRIGGER = 6, RIGHT_TRIGGER = 7, START = 9;
+const B = 1, X = 2, Y = 3, LEFT_BUMPER = 4, RIGHT_BUMPER = 5, LEFT_TRIGGER = 6, RIGHT_TRIGGER = 7, START = 9;
 
 export class Input {
   #held = new Set();
   #sent = { keyboard: false, gamepad: false };
   #pressed = new Set(); // on the gamepad, to do something once per press
 
-  // `on` holds drive(source, throttle, steering, active, driver), stop(), release(),
-  // gamepad(text), and `keys`, a function per key code.
+  // `on` holds drive(source, throttle, steering, active, driver), stop(), release(), record(),
+  // mark(), gamepad(text), and `keys`, a function per key code.
   constructor(on) {
     this.on = on;
     this.deadman = false; // the car only moves while something is held
@@ -77,6 +77,8 @@ export class Input {
     if (!pad || !document.hasFocus()) return [0, 0, false, false];
     if (this.#once(pad, B)) this.on.stop();
     if (this.#once(pad, START) && this.deadman) this.on.release();
+    if (this.#once(pad, Y)) this.on.record();
+    if (this.#once(pad, X)) this.on.mark();
     const throttle = trigger(pad, RIGHT_TRIGGER) - trigger(pad, LEFT_TRIGGER);
     const stick = pad.axes[0] ?? 0;
     const steering = Math.abs(stick) < STICK_REST

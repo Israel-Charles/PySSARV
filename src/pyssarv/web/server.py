@@ -4,27 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import io
 import itertools
 import json
 import logging
 import math
-import mimetypes
-import socket
 import time
-import weakref
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
 from typing import Any
 
 import numpy as np
-import uvicorn
-from PIL import Image
-from starlette.applications import Starlette
-from starlette.middleware import Middleware
-from starlette.routing import Mount, WebSocketRoute
-from starlette.staticfiles import StaticFiles
+from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from pyssarv import __version__, compute
@@ -32,30 +22,21 @@ from pyssarv.car.hokuyo.seen import Seen
 from pyssarv.control import ASSISTS, PRIORITY
 from pyssarv.core import ConfigError, ParamError, UnknownEntry, WiringError, describe
 from pyssarv.maps import MapError, Track, TrackOptions
-from pyssarv.messages import ControlState, Drawing, ManualInput, Pose, Scale
+from pyssarv.messages import ControlState, Drawing, ManualInput, Pose
+from pyssarv.record.info import RecordError
+from pyssarv.record.library import Library
 from pyssarv.sim import Simulation
 from pyssarv.web.access import Access, Role
-from pyssarv.web.wire import pack
+from pyssarv.web.runs import Runs
+from pyssarv.web.serving import Door, NotAllowed, make_app
+from pyssarv.web.wire import describe_color, describe_track, pack
 
 log = logging.getLogger(__name__)
 
-# Windows takes these from the registry, where they can be wrong, and browsers then refuse them.
-mimetypes.add_type("text/javascript", ".js")
-mimetypes.add_type("text/css", ".css")
-mimetypes.add_type("image/svg+xml", ".svg")
-
 STATUS_HZ = 5.0
 TIMELINE_S = 0.3
-_HELLO_S = 10.0
-_LARGEST_MESSAGE = 64 * 1024
-_REFUSED = 4401  # WebSocket close code for a wrong key
-_WRONG_KEY_S = 1.0  # what a wrong key costs, so that keys cannot be guessed quickly
 _LAYER = "draw_"
-_EXPECTED = (ParamError, ConfigError, MapError, UnknownEntry, WiringError, ValueError)
-
-
-class NotAllowed(Exception):
-    """The visitor may not do that."""
+_EXPECTED = (ParamError, ConfigError, MapError, UnknownEntry, WiringError, ValueError, RecordError)
 
 
 @dataclass(eq=False)
@@ -87,18 +68,18 @@ class Page:
 
     def __init__(self, sim: Simulation, access: Access, name: str, hz: float = 60.0) -> None:
         self.sim = sim
-        self.access = access
+        self.door = Door(access)
         self.name = name
+        self.runs = Runs(Library(sim.recorder.folder), self.door, name, driving=True)
         self._period = 1.0 / hz
         self._ids = itertools.count(1)
         self._visitors: list[Visitor] = []
         self._driver: Visitor | None = None
-        self._key_checks: weakref.WeakValueDictionary[str, asyncio.Lock] = (
-            weakref.WeakValueDictionary()
-        )
         self._presets: dict[str, list[str]] = {}
         self._maps: list[str] = []
         self._maps_read = -math.inf
+        self._groups: list[dict[str, Any]] = []
+        self._groups_read = -math.inf
         self._actions: dict[str, Callable[..., Any]] = {
             "tune": self._tune,
             "switch": self._switch,
@@ -111,28 +92,22 @@ class Page:
             "place": lambda x, y, heading: sim.place(_pose(x, y, heading)),
             "reset": sim.reset,
             "start_here": sim.start_here,
+            "record": self._record,
+            "end_recording": self._end_recording,
+            "save_last": self._save_last,
+            "mark": lambda text="": sim.recorder.mark(str(text)),
         }
-        self.app = Starlette(
-            routes=[
-                WebSocketRoute("/link", self._link),
-                Mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True)),
-            ],
-            middleware=[Middleware(_Headers)],
-        )
+        self.app = make_app([WebSocketRoute("/link", self._link), self.runs.route])
 
     # The link with one visitor
 
     async def _link(self, socket: WebSocket) -> None:
-        headers = socket.headers
-        if not self.access.allows(headers.get("host", ""), headers.get("origin")):
-            await socket.close(1008)
-            return
-        await socket.accept()
         visitor = None
         try:
-            visitor = await self._welcome(socket)
-            if visitor is None:
+            found = await self.door.open(socket)
+            if found is None:
                 return
+            visitor = await self._welcome(socket, *found)
             async with asyncio.TaskGroup() as tasks:
                 tasks.create_task(self._send_frames(visitor))
                 tasks.create_task(self._send_status(visitor))
@@ -148,23 +123,12 @@ class Page:
                     self.sim.left_alone()
                 self._tell_everyone()
 
-    async def _welcome(self, socket: WebSocket) -> Visitor | None:
-        """Check the key, then send what does not change while running."""
-        try:
-            hello = json.loads(await asyncio.wait_for(socket.receive_text(), _HELLO_S))
-            key, name = str(hello.get("key") or ""), str(hello.get("name") or "")[:40]
-        except (TimeoutError, KeyError, ValueError, AttributeError):
-            await socket.close(1008)
-            return None
-        role = await self._check(key, socket.client.host if socket.client else "")
-        if role is None:
-            log.warning("a visitor with a wrong key was refused")
-            await socket.close(_REFUSED)
-            return None
+    async def _welcome(self, socket: WebSocket, role: Role, name: str) -> Visitor:
+        """Send what does not change while running."""
         number = next(self._ids)
         visitor = Visitor(socket, number, name or f"page {number}", role)
         self._visitors.append(visitor)
-        if self._driver is None and self.access.keys is None:
+        if self._driver is None and self.door.access.keys is None:
             self._driver = visitor
         await visitor.send(
             {
@@ -173,7 +137,7 @@ class Page:
                 "role": role,
                 "name": self.name,
                 "version": __version__,
-                "shared": self.access.keys is not None,
+                "shared": self.door.access.keys is not None,
                 "real": sorted(self.sim.real),
                 "deadman": self.sim.deadman,
                 "families": self._families(),
@@ -182,15 +146,6 @@ class Page:
         )
         self._tell_everyone()
         return visitor
-
-    async def _check(self, key: str, address: str) -> Role | None:
-        """One key at a time per address, and the next one waits after a wrong one."""
-        turn = self._key_checks.setdefault(address, asyncio.Lock())
-        async with turn:
-            role = self.access.role(key)
-            if role is None and key:
-                await asyncio.sleep(_WRONG_KEY_S)
-            return role
 
     async def _listen(self, visitor: Visitor) -> None:
         while True:
@@ -231,7 +186,8 @@ class Page:
     async def _answer(self, visitor: Visitor, message: dict[str, Any]) -> None:
         reply: dict[str, Any] = {"type": "reply", "id": message.get("id")}
         try:
-            await self._do(visitor, str(message.get("do")), message.get("with") or {})
+            details = message.get("with") or {}
+            reply["result"] = await self._do(visitor, str(message.get("do")), details)
         except (*_EXPECTED, NotAllowed) as error:
             reply["error"] = str(error)
         except Exception as error:
@@ -240,19 +196,19 @@ class Page:
         await visitor.send(reply)
         self._tell_everyone()
 
-    async def _do(self, visitor: Visitor, action: str, details: dict[str, Any]) -> None:
+    async def _do(self, visitor: Visitor, action: str, details: dict[str, Any]) -> Any:
         if visitor.role != "control":
             raise NotAllowed("this key only allows watching")
         if action == "take_control":
             self._release(self._driver)
             self._driver = visitor
-            return
+            return None
         stopping = action == "hold" and details.get("held") is True
         if visitor is not self._driver and not stopping:
             raise NotAllowed("take control first")
         if action not in self._actions:
             raise ValueError(f"unknown action '{action}'")
-        await asyncio.to_thread(self._actions[action], **details)
+        return await asyncio.to_thread(self._actions[action], **details)
 
     def _release(self, visitor: Visitor | None) -> None:
         """Let go of the car if this visitor was driving."""
@@ -272,7 +228,7 @@ class Page:
         while True:
             if visitor.track is not self.sim.track:
                 visitor.track = self.sim.track
-                await visitor.send(await asyncio.to_thread(_describe_track, visitor.track))
+                await visitor.send(await asyncio.to_thread(describe_track, visitor.track))
             await visitor.send(self._frame(visitor))
             following = max(following + self._period, time.perf_counter())
             await asyncio.sleep(following - time.perf_counter())
@@ -289,7 +245,7 @@ class Page:
                 layers[name.removeprefix(_LAYER)] = [
                     {
                         "kind": shape.kind,
-                        "color": _color(shape.color),
+                        "color": describe_color(shape.color),
                         "size": shape.size,
                         "points": place(shape.points).astype(np.float32).ravel(),
                     }
@@ -399,15 +355,8 @@ class Page:
             "timeline_s": TIMELINE_S,
             "modules": modules,
             "topics": topics,
-            "slots": {
-                name: {
-                    "family": slot.family.name,
-                    "entry": slot.entry,
-                    "values": dict(slot.params),
-                    "presets": self._presets_of(name),
-                }
-                for name, slot in runtime.slots.items()
-            },
+            "slots": {name: self._describe_slot(name) for name in runtime.slots},
+            "recording": self._recording(),
             "maps": self._map_names(),
             "map": self.sim.track.name,
             "driver": self._driver.id if self._driver else None,
@@ -426,12 +375,33 @@ class Page:
                 }
                 for entry in slot.family.names()
             }
-            for slot in self.sim.runtime.slots.values()
+            for slot in (*self.sim.runtime.slots.values(), self.sim.recorder.options)
+        }
+
+    def _describe_slot(self, name: str) -> dict[str, Any]:
+        slot = self._slot(name)
+        return {
+            "family": slot.family.name,
+            "entry": slot.entry,
+            "values": dict(slot.params),
+            "presets": self._presets_of(name),
+        }
+
+    def _recording(self) -> dict[str, Any]:
+        recorder = self.sim.recorder
+        if time.monotonic() - self._groups_read > 1.0:
+            self._groups = recorder.groups()
+            self._groups_read = time.monotonic()
+        return {
+            **recorder.status(),
+            "groups": self._groups,
+            "values": dict(recorder.params),
+            "slot": self._describe_slot(recorder.options.name),
         }
 
     def _presets_of(self, name: str) -> list[str]:
         """Kept in memory, because reading them means reading a file."""
-        slot = self.sim.runtime.slots[name]
+        slot = self._slot(name)
         key = slot.family.config_key(slot.entry)
         if key not in self._presets:
             try:
@@ -449,13 +419,22 @@ class Page:
     # What visitors do
 
     def _slot(self, name: str):
-        slots = self.sim.runtime.slots
+        slots, options = self.sim.runtime.slots, self.sim.recorder.options
+        if name == options.name:
+            return options
         if name not in slots:
             raise ValueError(f"no module called '{name}'")
         return slots[name]
 
     def _tune(self, slot: str, values: dict[str, Any]) -> None:
         self._slot(slot).tune(**values)
+        self._use_options(slot)
+
+    def _use_options(self, slot: str) -> None:
+        """The options for recording are not those of a module, which would use them by itself."""
+        if slot == self.sim.recorder.options.name:
+            self.sim.recorder.apply()
+            self._groups_read = -math.inf
 
     def _switch(self, slot: str, entry: str) -> None:
         self._slot(slot).switch(entry)
@@ -466,84 +445,21 @@ class Page:
 
     def _load(self, slot: str, preset: str | None = None) -> None:
         self._slot(slot).load(preset)
+        self._use_options(slot)
+
+    def _record(self, name: str = "", note: str = "") -> str:
+        return self.sim.recorder.start(str(name), str(note)).name
+
+    def _end_recording(self) -> str:
+        path = self.sim.recorder.stop()
+        return path.name if path else ""
+
+    def _save_last(self, name: str = "", note: str = "") -> str:
+        return self.sim.recorder.save_last(str(name), str(note)).name
 
     def _generate_map(self, options: dict[str, Any], save_as: str | None = None) -> None:
         self.sim.generate_map(TrackOptions.checked(options), save_as or None)
         self._maps_read = -math.inf
-
-
-class _Headers:
-    """Tells the browser to load nothing from elsewhere, and to notice a new version."""
-
-    _ADDED = (
-        (b"content-security-policy", b"default-src 'self'; img-src 'self' data:; "
-         b"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
-        (b"cache-control", b"no-cache"),
-        (b"x-content-type-options", b"nosniff"),
-    )  # fmt: skip
-
-    def __init__(self, app: Any) -> None:
-        self._app = app
-
-    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-        async def with_headers(message: Any) -> None:
-            if message["type"] == "http.response.start":
-                message["headers"] = [*message["headers"], *self._ADDED]
-            await send(message)
-
-        await self._app(scope, receive, with_headers)
-
-
-def listen(host: str, port: int) -> socket.socket:
-    """Open the port. Visitors who come before the server runs wait for it."""
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows would share the port otherwise
-            server.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        else:
-            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((host, port))
-        server.listen()
-    except OSError:
-        server.close()
-        raise
-    return server
-
-
-def make_server(page: Page) -> uvicorn.Server:
-    """A server to `run` with the socket from `listen`."""
-    return uvicorn.Server(
-        uvicorn.Config(
-            page.app,
-            log_level="warning",
-            ws_max_size=_LARGEST_MESSAGE,
-            timeout_graceful_shutdown=1,
-            lifespan="off",
-        )
-    )
-
-
-def _describe_track(track: Track) -> dict[str, Any]:
-    image = io.BytesIO()
-    Image.fromarray(np.where(track.free[::-1], 255, 0).astype(np.uint8)).save(image, "PNG")
-    line = track.centerline
-    return {
-        "type": "track",
-        "name": track.name,
-        "resolution": track.resolution,
-        "origin": list(track.origin),
-        "height": track.free.shape[0],
-        "width": track.free.shape[1],
-        "image": np.frombuffer(image.getvalue(), dtype=np.uint8),
-        "start_line": [list(end) for end in track.start_line] if track.start_line else None,
-        "centerline": None if line is None else line[:, :2].astype(np.float32).ravel(),
-    }
-
-
-def _color(color: str | Scale) -> str | dict[str, Any]:
-    if isinstance(color, str):
-        return color
-    return vars(color) | {"values": np.asarray(color.values, dtype=np.float32)}
 
 
 def _pose(x: float, y: float, heading: float) -> Pose:

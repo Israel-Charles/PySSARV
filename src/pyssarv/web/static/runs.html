@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Runs - PySSARV</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="runs.js"></script>
+</head>
+<body class="runs">
+  <header>
+    <h1><span id="car-name">PySSARV</span> <span class="tag">recordings</span></h1>
+    <a class="page" id="to-drive" href="./" target="pyssarv-drive" data-tip="Back to the car" hidden>Drive</a>
+    <p id="link-state" role="status">Connecting</p>
+    <div class="group" role="group" aria-label="Page">
+      <button id="theme" class="icon" aria-label="Dark or light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path class="part" d="M8 1.8a6.2 6.2 0 0 1 0 12.4z"/></svg></button>
+      <button id="show-side" data-shows="side" class="icon" aria-label="Side panel" data-tip="Show or hide the side panel" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path class="part" d="M10 2.5h3A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5h-3z"/></svg></button>
+      <button id="clean" class="icon" aria-label="Clean view" data-tip="Clean view: only the map, the readings and the player (C)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M4.5 10.5h7"/></svg></button>
+      <button id="full-screen" class="icon" aria-label="Full screen" data-tip="Full screen" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+    </div>
+    <div class="group">
+      <button id="change-key" data-tip="Open this page with another key, or forget the one kept in this browser" hidden>Key</button>
+    </div>
+  </header>
+
+  <aside id="side">
+    <nav role="tablist" aria-label="Panels">
+      <button role="tab" id="tab-list" aria-controls="panel-list" aria-selected="true">Runs</button>
+      <button role="tab" id="tab-run" aria-controls="panel-run" aria-selected="false">This run</button>
+      <button role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="false">Layers</button>
+    </nav>
+
+    <section role="tabpanel" id="panel-list" aria-labelledby="tab-list">
+      <div class="row">
+        <input id="filter" type="search" placeholder="Filter" aria-label="Filter" data-tip="Part of a name, map, driver or note. Several words narrow it down">
+        <select id="sort" aria-label="Sort by">
+          <option value="recorded">Newest first</option>
+          <option value="name">Name</option>
+          <option value="map">Map</option>
+          <option value="driver">Driver</option>
+          <option value="seconds">Longest first</option>
+        </select>
+      </div>
+      <ul id="runs"></ul>
+      <p class="note" id="none" hidden></p>
+    </section>
+
+    <section role="tabpanel" id="panel-run" aria-labelledby="tab-run" hidden>
+      <div id="run" hidden>
+        <label class="row">Name <input id="run-name" maxlength="80"></label>
+        <label class="row top">Note <textarea id="run-note" maxlength="2000" rows="2"></textarea></label>
+        <p class="failure" id="run-problem" hidden></p>
+        <div class="row">
+          <button id="repeat" class="needs-control" data-tip="Run it all again on this computer, and compare every value with the recording">Repeat exactly</button>
+          <button id="reload" hidden data-tip="It was still being recorded when it was opened">Load the rest</button>
+          <button id="delete" class="needs-control">Delete</button>
+        </div>
+        <div id="repeating" hidden>
+          <progress id="repeat-share" max="1" aria-label="How much is repeated"></progress>
+          <button id="cancel-repeat">Cancel</button>
+        </div>
+        <div id="repeated" role="status"></div>
+        <h2>What happened</h2>
+        <ol id="events"></ol>
+        <h2>About it</h2>
+        <dl id="facts"></dl>
+        <h2>Settings at the start</h2>
+        <div id="settings"></div>
+      </div>
+      <p class="note" id="no-run">Choose one under Runs.</p>
+    </section>
+
+    <section role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" hidden>
+      <ul id="layers"></ul>
+      <h2>Keyboard</h2>
+      <dl class="keys">
+        <div><dt><kbd>Space</kbd></dt><dd>Play, pause</dd></div>
+        <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>One step, a second with Shift</dd></div>
+        <div><dt><kbd>N</kbd></dt><dd>To the next event, back with Shift</dd></div>
+        <div><dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>To the start, to the end</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Car always faces up</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Next camera on the car</dd></div>
+        <div><dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn the map</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Clean view</dd></div>
+      </dl>
+    </section>
+  </aside>
+
+  <main>
+    <div id="scene">
+      <canvas id="map" aria-label="Map with the car and its LiDAR"></canvas>
+      <canvas id="mini" aria-label="The whole map, with the car" hidden></canvas>
+      <p id="hint" hidden></p>
+      <div id="problems" role="alert"></div>
+    </div>
+    <dl id="readout">
+      <div class="assists"><dt>Assists</dt><dd><span id="assisting">off</span></dd></div>
+      <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
+      <div><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
+      <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
+      <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
+      <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
+      <div><dt>Laps</dt><dd id="laps">0</dd></div>
+      <div class="telemetry"><dt>Motor</dt><dd><span id="current"></span></dd></div>
+      <div class="telemetry"><dt>Battery</dt><dd><span id="battery"></span></dd></div>
+    </dl>
+    <div id="view-tools" role="group" aria-label="Car and view">
+      <button id="follow" aria-pressed="true" data-tip="Keep the car in view (F)">Follow</button>
+      <button id="car-up" aria-pressed="false" data-tip="Follow the car, and turn the map so that it always faces up (T)">Car up</button>
+      <button id="first-person" aria-pressed="false" data-tip="See what the car sees (V)">First person</button>
+      <button id="hood" aria-pressed="false" data-tip="See ahead over the front of the car (V twice)">Hood</button>
+      <button id="chase" aria-pressed="false" data-tip="See the whole car from behind. Drag to look around it (V three times)">Chase</button>
+      <button id="whole" data-tip="Show the whole map">Whole map</button>
+      <span class="joined">
+        <button id="turn-left" aria-label="Turn the map left" data-tip="Turn the map left (Q), or drag it with Shift held"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v4h4M3.4 7A5.3 5.3 0 1 1 3 10"/></svg></button>
+        <button id="upright" aria-label="Turn the map upright" data-tip="Turn the map upright again" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path class="part" d="M8 1.5l4 12-4-2.6-4 2.6z"/></svg></button>
+        <button id="turn-right" aria-label="Turn the map right" data-tip="Turn the map right (E), or drag it with Shift held"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 3v4H9M12.6 7A5.3 5.3 0 1 0 13 10"/></svg></button>
+      </span>
+      <span class="joined">
+        <button id="zoom-in" aria-label="Zoom in">+</button>
+        <button id="zoom-out" aria-label="Zoom out">&minus;</button>
+      </span>
+      <button id="leave-clean" data-tip="Bring the panels back (C)">Show panels</button>
+    </div>
+  </main>
+
+  <section id="player" aria-label="Player">
+    <div class="row">
+      <span class="joined">
+        <button id="to-start" aria-label="To the start" data-tip="To the start (Home)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3v10"/><path class="part" d="M12.5 3v10L5.5 8z"/></svg></button>
+        <button id="step-back" aria-label="One step back" data-tip="One step back (left arrow)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+      </span>
+      <button id="play" data-tip="Play or pause (Space)">Play</button>
+      <span class="joined">
+        <button id="step-on" aria-label="One step on" data-tip="One step on (right arrow)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
+        <button id="next-event" aria-label="To the next event" data-tip="To the next mark, contact, lap or change (N)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 3v10"/><path class="part" d="M3.5 3v10l7-5z"/></svg></button>
+      </span>
+      <label>Speed
+        <select id="rate">
+          <option value="0.1">0.1x</option>
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+          <option value="8">8x</option>
+        </select>
+      </label>
+      <output id="moment">0.00 s</output>
+    </div>
+    <div id="timeline">
+      <canvas id="strip" aria-hidden="true"></canvas>
+      <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Moment">
+    </div>
+  </section>
+</body>
+</html>
