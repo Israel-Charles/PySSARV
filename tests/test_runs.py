@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from contextlib import ExitStack
+from urllib.request import urlopen
 
 import numpy as np
 import pytest
@@ -394,6 +395,13 @@ def test_the_page_lists_opens_and_changes_runs(visit, folder):
     assert "there is no recording" in page.ask("open", file="../../keys.toml")
     assert "TypeError" in page.ask("open")
     assert "unknown action" in page.ask("format_disk")
+
+
+def test_without_a_car_the_first_page_is_the_runs_page(visit):
+    port = visit().link.remote_address[1]
+    with urlopen(f"http://localhost:{port}/", timeout=5) as reply:
+        assert reply.url.endswith("/runs.html")
+        assert b"runs.js" in reply.read()
 
 
 def test_the_page_repeats_a_run_and_can_go_on_meanwhile(visit):

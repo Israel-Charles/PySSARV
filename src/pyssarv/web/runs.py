@@ -11,7 +11,8 @@ from collections.abc import Callable
 from typing import Any
 
 from starlette.applications import Starlette
-from starlette.routing import WebSocketRoute
+from starlette.responses import RedirectResponse
+from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from pyssarv import __version__
@@ -66,7 +67,7 @@ class Runs:
     @property
     def app(self) -> Starlette:
         """Only this page, without a car."""
-        return make_app([self.route])
+        return make_app([self.route, Route("/", lambda request: RedirectResponse("runs.html"))])
 
     def close(self) -> None:
         self._reading.close()
