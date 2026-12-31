@@ -10,11 +10,12 @@ from typing import Any, ClassVar, Literal
 import numpy as np
 
 from pyssarv.car.link import LinkError
-from pyssarv.car.vesc import protocol
+from pyssarv.car.vesc import protocol, settings
+from pyssarv.car.vesc.battery import Gauge
 from pyssarv.car.vesc.board import Board, find
 from pyssarv.car_specs import CarSpecs
 from pyssarv.core import Inputs, Module, ModuleParams, param, rate
-from pyssarv.messages import STALE_S, Device, DriveCommand, Imu, Telemetry
+from pyssarv.messages import STALE_S, ControlState, Device, DriveCommand, Imu, Telemetry
 
 _STILL = 0.05  # m/s, slower counts as standing
 _SILENT_S = 0.5  # without an answer, the connection is given up
@@ -36,10 +37,11 @@ class Vesc(Module):
     It sends nothing before the first command, and nothing while the car is held from the start.
     When commands stop coming, and when it is closed, it brakes. If the connection breaks, the
     VESC's own timeout has to stop the car.
-    A VESC that is not allowed to brake gets no orders, since it could not slow the car down.
+    A VESC with settings that do not suit a car gets no orders, such as one that is not allowed to
+    brake, or that would drive on without its computer.
     """
 
-    inputs: ClassVar = {"command": DriveCommand, "hold": bool, "car_specs": CarSpecs}
+    inputs: ClassVar = {"command": DriveCommand, "control": ControlState, "car_specs": CarSpecs}
     outputs: ClassVar = {"telemetry": Telemetry, "imu": Imu, "vesc": Device}
 
     class Params(ModuleParams):
@@ -76,6 +78,9 @@ class Vesc(Module):
         )
         angle_right: float = param(
             0.25, min=0.05, max=1.0, step=0.005, unit="rad", help="Wheel angle there, on the right."
+        )
+        cells: int = param(
+            0, min=0, max=24, help="How many the battery has. 0 works it out from the voltage."
         )
         imu_forward: Axis = param("x", help="Which way of the VESC points to the car's front.")
         imu_up: Axis = param("z", help="Which way of the VESC points up.")
@@ -123,19 +128,29 @@ class Vesc(Module):
         self._measured = 0.0
         self._steering = 0.0  # where the front wheels should be by now
         self._moved = False  # it has been told to do something since it was connected
-        self._can_brake = True
+        self._unfit = ""  # why it must not drive
+        self._cut_end = 0.0
+        self._battery = Gauge()
 
     def params_changed(self, old: Any) -> None:
         if self.params.port != old.port:
             self.close()
+        if self.params.cells != old.cells:
+            self._battery = Gauge(self.params.cells, self._cut_end)
+
+    def connect(self) -> Board:
+        return Board(find(self.params.port))
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any] | None:
         try:
             if self._board is None:
                 if now < self._retry_at:
                     return None
-                self._board = Board(find(self.params.port))
-                self._can_brake = bool(self._board.settings().get("allow_braking", True))
+                self._board = self.connect()
+                found = self._board.settings()
+                self._unfit = settings.unfit(found)
+                self._cut_end = found.get("cut_end", 0.0)
+                self._battery = Gauge(self.params.cells, self._cut_end)
                 self._heard_at = self._last = now
             answers = self._board.ask(
                 protocol.VALUES, protocol.IMU, orders=self._orders(inputs, now)
@@ -144,7 +159,7 @@ class Vesc(Module):
                 self._heard_at = now
             elif now - self._heard_at > _SILENT_S:
                 raise LinkError("silent", "the VESC does not answer any more")
-            return self._read(self._board, answers)
+            return self._read(self._board, answers, now)
         except (LinkError, protocol.ProtocolError) as error:
             self._forget()
             self._retry_at = now + _RETRY_S
@@ -168,8 +183,9 @@ class Vesc(Module):
     def _orders(self, inputs: Inputs, now: float) -> tuple[bytes, ...]:
         elapsed = min(now - self._last, _LONGEST_STEP_S)
         self._last = now
-        command = inputs["command"]
-        if command is None or not self._can_brake or (inputs["hold"] and not self._moved):
+        command, control = inputs["command"], inputs["control"]
+        held = control is not None and control.held
+        if command is None or self._unfit or (held and not self._moved):
             return ()
         if inputs.age("command") > STALE_S:
             command = DriveCommand(0.0, 0.0)
@@ -199,7 +215,7 @@ class Vesc(Module):
         speed = _signed(p.slowest, asked or self._speed) if slow else self._speed
         return protocol.rpm(speed * p.erpm)
 
-    def _read(self, board: Board, answers: dict[int, bytes]) -> dict[str, Any]:
+    def _read(self, board: Board, answers: dict[int, bytes], now: float) -> dict[str, Any]:
         p, problem, out = self.params, "", {}
         if protocol.VALUES in answers:
             values = protocol.values(answers[protocol.VALUES])
@@ -216,6 +232,9 @@ class Vesc(Module):
                 motor_temperature=values.motor_temperature,
                 fault=problem,
                 timed_out=values.timed_out,
+                battery_charge=self._battery.update(
+                    values.battery_voltage, values.battery_current, now
+                ),
             )
         if protocol.IMU in answers:
             raw = protocol.imu(answers[protocol.IMU])
@@ -224,8 +243,8 @@ class Vesc(Module):
                 out["imu"] = imu
             elif raw:
                 problem = problem or "imu_forward and imu_up are along the same axis"
-        if not self._can_brake:
-            problem = f"Allow Braking is off, so it does not drive{problem and f', and {problem}'}"
+        if self._unfit:
+            problem = f"it does not drive, since {self._unfit}. To fix that: pyssarv vesc set"
         return {**out, "vesc": Device(True, str(board.firmware), problem)}
 
     def _stop(self, board: Board) -> None:

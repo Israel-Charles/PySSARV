@@ -40,6 +40,7 @@ class ManualInput:
     throttle: float = 0.0
     steering: float = 0.0
     active: bool = False  # false when nothing is pressed
+    driver: bool = False  # held to let the driver drive, on a real car
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ class Advice:
 class ControlState:
     """Who is driving, and which assists have something to say."""
 
-    source: str  # gamepad, keyboard, program, driver, or none when nobody is
+    source: str  # gamepad, keyboard, car_gamepad, program, driver, or none when nobody is
     held: bool
     helping: tuple[str, ...] = ()  # change the command
     showing: tuple[str, ...] = ()  # only show what they would do
@@ -116,6 +117,7 @@ class Telemetry:
     motor_temperature: float
     fault: str  # empty if there is none
     timed_out: bool  # it has not been told to drive for a while, and lets go of the motor
+    battery_charge: float | None = None  # from 0 to 1, judged by the voltage
 
 
 @dataclass(frozen=True)

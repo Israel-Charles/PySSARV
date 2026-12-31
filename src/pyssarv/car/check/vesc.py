@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import sys
 import time
 from importlib.resources import files
@@ -12,7 +13,7 @@ import numpy as np
 from pyssarv.car import vesc
 from pyssarv.car.check import Report
 from pyssarv.car.link import LinkError
-from pyssarv.car.vesc import protocol, settings
+from pyssarv.car.vesc import battery, protocol, settings
 from pyssarv.car.vesc.board import USB_ID, Board, find
 from pyssarv.car_specs import CarSpecs
 
@@ -65,9 +66,10 @@ def _measure(report: Report, board: Board, params: vesc.Vesc.Params, car: CarSpe
         )
     else:
         report.good(typical)
+    found = board.settings()
     report.good(
-        f"battery {values.battery_voltage:.1f} V, board {values.board_temperature:.0f} °C,"
-        f" motor {_motor_temperature(values)}"
+        f"battery {_battery(values.battery_voltage, params, found)},"
+        f" board {values.board_temperature:.0f} °C, motor {_motor_temperature(values)}"
     )
     if values.fault:
         report.problem(
@@ -77,7 +79,12 @@ def _measure(report: Report, board: Board, params: vesc.Vesc.Params, car: CarSpe
     if values.switched_off:
         report.note("its kill switch is pressed")
     _check_imu(report, imu, params)
-    _check_settings(report, board.settings(), values.battery_voltage, params, car)
+    _check_settings(report, found, values.battery_voltage, params, car)
+
+
+def _battery(volts: float, params: vesc.Vesc.Params, found: dict[str, float]) -> str:
+    cells = params.cells or battery.cells_of(volts, found.get("cut_end", 0.0))
+    return f"{volts:.1f} V, about {100 * battery.charge(volts, cells):.0f}% of {cells} cells"
 
 
 def _motor_temperature(values: protocol.Values) -> str:
@@ -89,7 +96,7 @@ def _motor_temperature(values: protocol.Values) -> str:
 def _check_settings(
     report: Report,
     found: dict[str, float],
-    battery: float,
+    volts: float,
     params: vesc.Vesc.Params,
     car: CarSpecs,
 ) -> None:
@@ -99,7 +106,7 @@ def _check_settings(
     if "timeout" in found:
         _check_app_settings(report, found, better)
     if "cut_end" in found:
-        _check_motor_settings(report, found, better, battery, params)
+        _check_motor_settings(report, found, better, volts, params)
     if not {"timeout", "cut_end"} <= found.keys():
         report.note(
             "not all of its settings can be read with this firmware",
@@ -129,7 +136,7 @@ def _check_motor_settings(
     report: Report,
     found: dict[str, float],
     better: dict[str, float],
-    battery: float,
+    volts: float,
     params: vesc.Vesc.Params,
 ) -> None:
     if "allow_braking" in better:
@@ -148,13 +155,13 @@ def _check_motor_settings(
             _change(better, "ramp"),
         )
     start, end = found["cut_start"], found["cut_end"]
-    if battery <= end:
+    if volts <= end:
         report.problem(
             f"below {end:g} V the motor gets no current",
             "Charge the battery. If it is full, tell the VESC how many cells it has, such as 3:",
             "pyssarv vesc set --cells 3",
         )
-    elif battery < start:
+    elif volts < start:
         report.note(f"below {start:g} V the motor gets less current, below {end:g} V none")
 
 
@@ -207,7 +214,7 @@ def _watch(report: Report, board: Board, params: vesc.Vesc.Params) -> None:
 def todo(reason: str, system: str = sys.platform, usb: Path = _USB) -> tuple[str, ...]:
     """What to do when the VESC cannot be used."""
     if reason == "missing":
-        if system == "linux" and _on_usb(usb):
+        if system == "linux" and USB_ID in on_usb(usb):
             return ("Linux sees it on USB, but gave it no port:", "sudo modprobe cdc_acm")
         lines = ["It has to be on its battery, since USB does not power it.",
                  "Some USB cables only charge. Try another one."]  # fmt: skip
@@ -239,12 +246,11 @@ def rules() -> tuple[str, ...]:
     )
 
 
-def _on_usb(devices: Path) -> bool:
+def on_usb(devices: Path = _USB) -> set[tuple[int, int]]:
+    """The vendor and product of everything on USB, as Linux sees it."""
+    found = set()
     for vendor in devices.glob("*/idVendor"):
-        try:
+        with contextlib.suppress(OSError, ValueError):  # it can vanish at any time
             product = vendor.with_name("idProduct").read_text()
-            if (int(vendor.read_text(), 16), int(product, 16)) == USB_ID:
-                return True
-        except (OSError, ValueError):
-            continue
-    return False
+            found.add((int(vendor.read_text(), 16), int(product, 16)))
+    return found

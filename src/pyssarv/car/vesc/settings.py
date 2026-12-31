@@ -190,6 +190,15 @@ def for_a_car(found: dict[str, float], fastest: float) -> dict[str, float]:
     }
 
 
+def unfit(found: dict[str, float]) -> str:
+    """Why a car must not drive with these settings. Empty if it may."""
+    wrong = [
+        f"{SETTINGS[name].tool} is {SETTINGS[name].show(found[name])}"
+        for name in for_a_car(found, 0.0)
+    ]
+    return " and ".join((", ".join(wrong[:-1]), wrong[-1])) if len(wrong) > 1 else "".join(wrong)
+
+
 def parse(texts: Iterable[str]) -> dict[str, float]:
     """The values in texts such as `timeout=150`."""
     values = {}

@@ -10,7 +10,7 @@ import pytest
 from pyssarv.car.link import Link, LinkError, host_and_port
 from pyssarv.car.vesc import Vesc, board, protocol
 from pyssarv.core import Inputs
-from pyssarv.messages import DriveCommand
+from pyssarv.messages import ControlState, DriveCommand
 
 ERPM = Vesc.Params().erpm_per_mps
 VALUES = struct.pack(
@@ -204,9 +204,9 @@ def vesc(monkeypatch):
     return module
 
 
-def told_to(*command, hold=None):
+def told_to(*command, hold=False):
     command = DriveCommand(*command) if command else None
-    return Inputs.of(command=command, hold=hold, car_specs=None)
+    return Inputs.of(command=command, control=ControlState("none", hold), car_specs=None)
 
 
 def drive(vesc, seconds, *command, start=0.0):
@@ -244,7 +244,8 @@ def test_a_vesc_that_may_not_brake_is_not_driven(vesc, monkeypatch):
     vesc.close()
     assert vesc.made[0].orders == []
     assert told[-1]["telemetry"].battery_voltage == 11.8
-    assert told[-1]["vesc"].problem == "Allow Braking is off, so it does not drive"
+    problem = told[-1]["vesc"].problem
+    assert problem.startswith("it does not drive, since Allow Braking is off. To fix that")
 
 
 def test_the_speed_follows_within_the_limits_of_the_car(vesc):
