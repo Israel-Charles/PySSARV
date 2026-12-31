@@ -11,3 +11,5 @@ by_hand = 0x134  # LB
 driver = 0x135  # RB
 stop = 0x132  # B
 start = 0x139
+record = 0x133  # Y
+mark = 0x130  # X

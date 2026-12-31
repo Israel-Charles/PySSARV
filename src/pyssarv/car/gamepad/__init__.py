@@ -19,7 +19,10 @@ STICK = 0x00
 _RIGHT_X, _RIGHT_Y = 0x03, 0x04
 _Z, _RZ = 0x02, 0x05  # the triggers, or the right stick of a gamepad that has none of the above
 _GAS, _BRAKE = 0x09, 0x0A  # the triggers of many gamepads on Bluetooth
-BUTTONS = ("by_hand", "driver", "stop", "start")
+BUTTONS = ("by_hand", "driver", "stop", "start", "record", "mark")
+_SPARE = {"record", "mark"}  # a gamepad without them can still drive
+# Their drivers name the buttons on the right by place, and all others by letter.
+_BY_PLACE = ("054c:", "057e:")  # Sony, Nintendo
 _REST = 0.08  # share of a stick's way around its middle that counts as let go
 
 
@@ -52,6 +55,8 @@ class Pressed:
     driver: bool  # held to let the driver drive
     stop: bool
     start: bool
+    record: bool = False  # begin or end a recording
+    mark: bool = False  # note this moment in it
 
 
 NOTHING = Pressed(0.0, 0.0, by_hand=False, driver=False, stop=False, start=False)
@@ -89,8 +94,11 @@ class Layout:
 STANDARD = Layout(
     "standard",
     axes={"steering": STICK, "forward": _RZ, "back": _Z},
-    buttons={"by_hand": 0x136, "driver": 0x137, "stop": 0x131, "start": 0x13B},
-)
+    buttons={
+        "by_hand": 0x136, "driver": 0x137, "stop": 0x131, "start": 0x13B, "record": 0x134,
+        "mark": 0x133,
+    },
+)  # fmt: skip
 
 
 def layouts() -> list[Layout]:
@@ -106,9 +114,14 @@ def layout_for(id: str, buttons: Collection[int], axes: Collection[int]) -> Layo
     for one in layouts():
         if id in one.ids and set(one.needs) <= set(buttons):
             return one
-    if not {STICK} <= set(axes) or not set(STANDARD.buttons.values()) <= set(buttons):
+    needed = {code for name, code in STANDARD.buttons.items() if name not in _SPARE}
+    if not {STICK} <= set(axes) or not needed <= set(buttons):
         return None
-    return _standard(set(axes))
+    layout = _standard(set(axes))
+    if layout and id.startswith(_BY_PLACE):
+        swapped = {"record": STANDARD.buttons["mark"], "mark": STANDARD.buttons["record"]}
+        layout = replace(layout, buttons={**layout.buttons, **swapped})
+    return layout
 
 
 def _standard(axes: set[int]) -> Layout | None:

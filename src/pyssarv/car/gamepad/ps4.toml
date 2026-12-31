@@ -13,3 +13,5 @@ by_hand = 0x134  # L1
 driver = 0x135  # R1
 stop = 0x132  # circle
 start = 0x139  # options
+record = 0x133  # triangle
+mark = 0x130  # square

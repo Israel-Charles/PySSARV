@@ -21,6 +21,7 @@ class Gamepad(Module):
     """
 
     outputs: ClassVar = {"car_gamepad": Pressed, "pad": Device}
+    outside = True
 
     class Params(ModuleParams):
         rate_hz: float = rate(100.0)

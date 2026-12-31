@@ -12,3 +12,5 @@ by_hand = 0x134  # LB
 driver = 0x135  # RB
 stop = 0x131  # B
 start = 0x137  # menu
+record = 0x133  # Y
+mark = 0x132  # X
