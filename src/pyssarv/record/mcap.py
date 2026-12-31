@@ -7,6 +7,7 @@ written, can be read up to its last whole chunk.
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import struct
 import zlib
@@ -53,7 +54,7 @@ class Chunk(NamedTuple):
     size: int
     crc: int
     data: bytes
-    index: Mapping[int, list[tuple[int, int]]]  # time and place of each message, by channel
+    index: Mapping[int, bytes]  # time and place of each message, packed, by channel
 
 
 class Message(NamedTuple):
@@ -68,23 +69,28 @@ class ChunkBuilder:
 
     def __init__(self) -> None:
         self._parts: list[bytes] = []
-        self._index: dict[int, list[tuple[int, int]]] = {}
+        self._index: dict[int, bytearray] = {}
+        self._start, self._end = math.inf, 0
         self._zstd = zstandard.ZstdCompressor(level=_LEVEL)
         self.size = 0
 
     def add(self, channel: int, count: int, time: int, data: bytes) -> None:
         head = _MESSAGE_HEAD.pack(channel, count & 0xFFFFFFFF, time, time)
-        self._index.setdefault(channel, []).append((time, self.size))
+        self._index.setdefault(channel, bytearray()).extend(_PAIR.pack(time, self.size))
+        self._start, self._end = min(self._start, time), max(self._end, time)
         self._parts += (_RECORD.pack(_MESSAGE, len(head) + len(data)), head, data)
         self.size += _RECORD.size + len(head) + len(data)
 
     def finish(self) -> Chunk:
         """The chunk with all that was added. The next one begins empty."""
-        data, index = b"".join(self._parts), self._index
+        data = b"".join(self._parts)
+        index = {channel: bytes(pairs) for channel, pairs in self._index.items()}
+        start, end = int(self._start), self._end
         self._parts, self._index, self.size = [], {}, 0
-        times = [time for places in index.values() for time, _ in places]
-        packed = self._zstd.compress(data)
-        return Chunk(min(times), max(times), len(data), zlib.crc32(data), packed, index)
+        self._start, self._end = math.inf, 0
+        # A copy, since the original holds on to room for data that cannot be packed
+        packed = bytes(memoryview(self._zstd.compress(data)))
+        return Chunk(start, end, len(data), zlib.crc32(data), packed, index)
 
 
 @dataclass
@@ -142,12 +148,11 @@ class Writer:
         length = len(parts[0])
         place = Place(chunk.start, chunk.end, offset, length, len(chunk.data), chunk.size)
         at = offset + length
-        for channel, messages in chunk.index.items():
-            pairs = b"".join(_PAIR.pack(*one) for one in messages)
+        for channel, pairs in chunk.index.items():
             parts.append(_record(_MESSAGE_INDEX, channel.to_bytes(2, "little"), _sized(pairs)))
             place.channels[channel] = at
             at += len(parts[-1])
-            self.index.counts[channel] += len(messages)
+            self.index.counts[channel] += len(pairs) // _PAIR.size
         place.index_length = at - offset - length
         self._put(b"".join(parts))
         self.index.chunks.append(place)
