@@ -56,7 +56,7 @@ Each box is a [module](core.md), and each arrow is a topic.
 - **− and +** beside a number take it from its lowest to its highest value in about 20 steps, or more if that makes them round. Hold one to go on. The arrow keys do the same in the field, the slider goes in finer steps, and any value in between can be typed. Rates and seeds change by 1.
 - **Stop** brakes the car and holds it until you press Release. Holding it still is a good time to change settings.
 - **Pause** freezes time. The car keeps its speed for when time resumes.
-- **Record** keeps the run in a file, and **Save last 2 min** what just happened. **Runs** opens the page to [watch and repeat](recording.md#the-runs-page) them.
+- **Record** keeps the run in a file, and **Save last 2 min** what just happened. **Runs** opens the page to [watch and repeat](recording.md#the-runs-page) them, and to [try a moment again](recording.md#try-again-from-here) with other settings.
 - **Save** writes a module's values to `config/`, where the next start finds them. Presets are named sets in the same file.
 - The car stops when it hears nothing for 0.25 s, such as when the page closes or loses its connection.
 

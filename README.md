@@ -66,7 +66,7 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 `main` holds the newest work, which may not be released yet. Now that is:
 
 - **The [real car](docs/car.md):** finding and checking its VESC, its Hokuyo LiDAR and a gamepad, seeing through the LiDAR on the page, and driving it on a stand and on the floor, from a laptop.
-- **[Recording](docs/recording.md):** keeping a run of the simulator or the car, watching it again on a page of its own, and repeating it exactly.
+- **[Recording](docs/recording.md):** keeping a run of the simulator or the car, watching it again on a page of its own, repeating it exactly, and trying any moment again with another driver or other settings.
 
 | Command, on `main` only | What it does |
 |---|---|
@@ -75,7 +75,7 @@ The simulator opens in your browser, on a generated track. Drive with <kbd>W</kb
 | `pyssarv car` | Drives a real car, while somebody holds a button. `--fake` tries the same without moving anything |
 | `pyssarv sim --lidar` | Shows on the page what a real LiDAR sees, and what the driver would do. Nothing moves |
 | `pyssarv sim --stand` | Turns the wheels of a real car on a stand, while it drives on a simulated track |
-| `pyssarv runs` | Opens the page with the recorded runs. `list` shows them in the terminal, and `repeat` runs one again and compares every value |
+| `pyssarv runs` | Opens the page with the recorded runs. `list` shows them in the terminal, `repeat` runs one again and compares every value, and `try` does it with other settings |
 | `pyssarv fake` | A pretend VESC and LiDAR with a simulated car behind them, to try the software of a car without one |
 
 ```sh
@@ -95,7 +95,7 @@ ruff check . && ruff format .
   - **Reactive driving:** [following a wall](guides/reactive/wall_following.md), [following gaps](guides/reactive/following_gaps.md), and the [potential field](guides/reactive/potential_field.md)
 - [Simulator](docs/simulator.md): the page, drivers, assists, maps, physics models, and access from other devices
 - [Real car](docs/car.md): connecting a VESC, a Hokuyo LiDAR and a gamepad, checking them, and driving
-- [Recording](docs/recording.md): keeping runs, watching them, repeating them exactly, and reading them in Python
+- [Recording](docs/recording.md): keeping runs, watching them, repeating them exactly, trying a moment again with other settings, and reading them in Python
 - [Core runtime](docs/core.md): write a module, tune it and swap it while it runs
 - [Plan of action](docs/plan.md): where the project is going, and the options for each part
 - [Releasing](docs/releasing.md): how a version is made

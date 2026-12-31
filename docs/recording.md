@@ -1,8 +1,8 @@
 # Recording
 
-How to keep a run, watch it again, and repeat it exactly. It works the same in the [simulator](simulator.md) and on the [real car](car.md). The Python examples run in order, as one script.
+How to keep a run, watch it again, repeat it exactly, and see what other settings would have changed. It works the same in the [simulator](simulator.md) and on the [real car](car.md). The Python examples run in order, as one script.
 
-**Contents:** [Record](#record) · [Options](#options) · [What is recorded](#what-is-recorded) · [The Runs page](#the-runs-page) · [Repeat exactly](#repeat-exactly) · [From the car to a laptop](#from-the-car-to-a-laptop) · [In the terminal](#in-the-terminal) · [Use it from Python](#use-it-from-python) · [The file](#the-file) · [Limits](#limits)
+**Contents:** [Record](#record) · [Options](#options) · [What is recorded](#what-is-recorded) · [The Runs page](#the-runs-page) · [Repeat exactly](#repeat-exactly) · [Try again from here](#try-again-from-here) · [From the car to a laptop](#from-the-car-to-a-laptop) · [In the terminal](#in-the-terminal) · [Use it from Python](#use-it-from-python) · [The file](#the-file) · [Limits](#limits)
 
 ---
 
@@ -14,6 +14,8 @@ flowchart LR
     K -- "Save last 2 min" --> F
     F --> P["Runs page: watch"]
     F --> A["Repeat exactly"]
+    F --> T["Try again from here"]
+    T -- "a new run" --> F
     F --> N["Python: NumPy columns"]
 ```
 
@@ -67,6 +69,7 @@ Everything, at first. Each group has a switch, and opens to show a switch for ea
 |---|---|
 | Runs | All recordings. Filter them by words from the name, map, driver or note, and sort them |
 | This run | Name, note, **Repeat exactly**, **Delete**, what happened and when, and all settings |
+| Try again | [Another driver or other settings](#try-again-from-here) from the moment that is shown |
 | Layers | What the map shows, and the keys |
 | Player | Play, one step, 0.1 to 8 times the speed. Press or drag on the timeline to go anywhere. Its gray area is the speed of the car |
 
@@ -79,7 +82,7 @@ Everything, at first. Each group has a switch, and opens to show a switch for ea
 
 - The [views](simulator.md#views) and their keys are those of the driving page.
 - A run can be opened while it is being recorded. **Load the rest** gets what came later.
-- Several people can watch different runs. With the [watch key](simulator.md#other-devices), one can look. To name, repeat or delete a run takes the control key.
+- Several people can watch different runs. With the [watch key](simulator.md#other-devices), one can look. To name, repeat, delete or try a run again takes the control key.
 - **A real car does not know where it is,** so its path is worked out from its speed and turning. It drifts: after a lap, the path does not end where it began.
 
 ## Repeat exactly
@@ -90,6 +93,47 @@ A repeat builds every module again, gives it back what it remembered, and lets i
 - Otherwise it names the first value that differs. That happens after a change in the code, and can happen on another kind of processor or with other versions of Python and NumPy, which round the last digit differently.
 - On a real car, the VESC, the LiDAR and the gamepad are played back, and nothing is sent to them. The driver, the assists, the odometry and `control` work again.
 - It runs in a process of its own at low priority, so it does not disturb a car that drives.
+
+## Try again from here
+
+What would another driver, or another value, have done at that moment?
+
+1. Open a run, and pause where you want to change something.
+2. Press **Try again from here**, below the map.
+3. Change what you want: the method, the mode of an assist, any value. The controls are those under **Tune**. **Changes** lists what is different from the recording.
+4. Press **Try again**. The result is a run of its own, and opens over what happened.
+
+| Setting | Choices |
+|---|---|
+| After that | People do what they did then, or the driver drives alone. *Alone* leaves out what was pressed, tuned and reset later |
+| Length | The rest of the recording, a time, or a number of laps |
+
+**Gray is what happened, and orange is the try:** the path, the car, and the lines for speed and steering below the map. **Moments** lists where the two part. A click on one goes there. What happened can be hidden under **Layers**.
+
+### What it can tell
+
+| | Simulator | Real car |
+|---|---|---|
+| Runs again | Everything, also the car, the walls and the LiDAR | The driver, the assists, `control` and the odometry |
+| Stays as recorded | What people did, unless the driver drives alone | What the LiDAR, the motor and the IMU measured |
+| Shows | The other path, with its laps and contacts | What would have been asked for, and where that leads in the next second |
+| Can go on after the recording | Yes, for up to 10 minutes | No |
+
+**On a real car, each moment stands for itself.** Had the car turned elsewhere, its LiDAR would have seen something else, and that was not recorded. So the car stays on the path it took, and two curves show the next second: with what was asked for then, and with what would be now. They come from the size and the steering limit of the car, and know nothing of slipping tires.
+
+Good questions for a recording of the real car:
+
+- **Would the brakes have come earlier?** Raise `reaction` or `margin` of the brake assist, or choose its other method. The list has each moment at which an assist steps in now and did not then, or the other way around.
+- **Where do two drivers disagree?** Choose the other method. The list has the moments with the largest differences in steering and speed.
+- **What would the driver have done while I drove by hand?** Choose **the driver drives alone**.
+
+### Good to know
+
+- **Without a change, everything comes out as it was recorded.** So what differs comes from your change.
+- **You can try again and again.** Under **Try again**, a tried run keeps its changes and its moment, so that you only change the next value.
+- A change that was made later in the recording still counts, except for a module that you changed.
+- The recording needs what a repeat needs, see [What is recorded](#what-is-recorded). The recording itself stays as it is.
+- Nothing is sent to a VESC, a LiDAR or a gamepad, and a car that drives meanwhile is not disturbed.
 
 ## From the car to a laptop
 
@@ -109,6 +153,16 @@ Make the folder first if it is not there: `mkdir recordings`.
 | `pyssarv runs` | Opens the Runs page |
 | `pyssarv runs list` | Lists the recordings with their length, driver, laps and contacts |
 | `pyssarv runs repeat NAME` | Repeats one, and says whether every value came out the same. `NAME` is a file or the name of a run |
+| `pyssarv runs try NAME --from 6 --set driver.speed=1.5` | [Tries it again](#try-again-from-here) from 6 s on, and prints what is different |
+
+`try` also takes these, and `--switch` and `--set` as often as needed:
+
+| Option | Example |
+|---|---|
+| `--switch` | `--switch driver=disparity_extender` |
+| `--set` | `--set brake_assist.mode=on` |
+| `--alone` | The driver drives, without what people did |
+| `--for`, `--laps` | `--for 30` seconds, or `--laps 3` |
 
 ## Use it from Python
 
@@ -155,6 +209,21 @@ with Recording(path) as recording:
     print(Repeat(recording).run().identical)  # True
 ```
 
+From 10 s on, with another speed:
+
+```python
+from pyssarv.record.again import Other, try_again
+from pyssarv.record.measure import compare
+
+tried = try_again(path, 10.0, {"driver": Other(params={"speed": 1.5})})
+print(tried.changes)  # ['driver: speed 2 → 1.5']
+with Recording(path) as before, Recording(tried.path) as now:
+    for row in compare(before, now).rows:
+        if row.name == "Average speed":
+            print(f"{row.before:.1f} then, {row.now:.1f} now")  # 3.0 then, 1.5 now
+```
+
+- `Other("disparity_extender")` takes another method, and `alone=True` leaves people out. `seconds` and `laps` say how long.
 - `sim.recorder.save_last()` saves the latest minutes. Call `sim.recorder.wake()` first, to begin keeping them.
 - `sim.recorder.tune(leave_out="drawings", stop_after_laps=3)` sets the options.
 - `recording.types` names the topics with the type of each.
@@ -174,4 +243,5 @@ One [MCAP](https://mcap.dev) file per run, named after the date, the map and the
 - A full or slow disk ends the recording, not the drive. The page says so.
 - Recording takes 5 to 10% of a processor core, and so does keeping the last minutes. On a laptop from 2020 (Intel Core i7-1068NG7), the latest 1% of the steps came no later than without it. The **Timing** panel shows how it is on yours.
 - A module that remembers something that cannot be stored, such as an open file, begins without it in a repeat. The result names it.
+- On a real car, a try shows decisions, not where the car would have ended up. [Why](#what-it-can-tell).
 - When a group was left out for a while, a repeat skips that part and goes on after it.

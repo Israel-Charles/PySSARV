@@ -128,7 +128,7 @@ A run is kept in one file, to be watched, repeated exactly, compared with others
 |---|---|---|
 | 1 | Record in the simulator and on the car, with everything on at first and a switch for each kind of data. A page to watch the runs. Repeat one and compare every value | Built |
 | 2 | Compare up to 6 runs: a table, charts along the lap or over time, all cars on one map, and an export as CSV | Next |
-| 3 | From any moment of a run, try another driver or other values. In the simulator the car takes its new path. For a real car it shows what would have been asked for, and where that leads in the next second | |
+| 3 | From any moment of a run, try another driver or other values. In the simulator the car takes its new path. For a real car it shows what would have been asked for, and where that leads in the next second | [Built](recording.md#try-again-from-here) |
 
 - **Why only the next second** for a real car: on another path, its LiDAR would have seen something else, and that was not recorded.
 - **Everything is recorded unless switched off,** so that a question that comes up later can still be answered.

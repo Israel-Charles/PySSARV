@@ -80,7 +80,8 @@ def test_the_car_guide_works_as_written(run_guide):
 def test_the_recording_guide_works_as_written(run_guide):
     _, _, printed = run_guide("docs/recording.md")
     assert printed == [
-        "first try 0", "True", "2000", "800", "faster from here 10.0", "True"
+        "first try 0", "True", "2000", "800", "faster from here 10.0", "True",
+        "['driver: speed 2 \u2192 1.5']", "3.0 then, 1.5 now",
     ]  # fmt: skip
 
 

@@ -378,6 +378,7 @@ Then open <http://localhost:8000> on the laptop. If something else uses port 800
 - **For several people,** `pyssarv car --share` shows links with a key, one to watch and one to control. They are not encrypted.
 - **Settings from another computer,** typed there in its `pyssarv` folder: `ssh me@car mkdir -p pyssarv/config`, then `scp config/vesc.toml me@car:pyssarv/config/`.
 - **[Recordings](recording.md#from-the-car-to-a-laptop) from the car,** typed on the laptop in its `pyssarv` folder: `scp "me@car:pyssarv/recordings/*.mcap" recordings/`.
+- **[What would another driver or setting have done?](recording.md#try-again-from-here)** Try it on a recording first, from any moment, while the car stands still.
 - **One program at a time** can use the VESC and the LiDAR. Stop a ROS stack on the car before.
 
 ## Without a car
