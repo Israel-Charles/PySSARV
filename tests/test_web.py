@@ -15,6 +15,7 @@ import pytest
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
+from pyssarv.car.drive import Car
 from pyssarv.car.fake import FakeCar
 from pyssarv.car.look import Look
 from pyssarv.car.stand import Stand
@@ -133,8 +134,8 @@ class Visitor:
         )
         return self.wait("reply", lambda reply: reply["id"] == self._calls).get("error")
 
-    def drive(self, throttle, steering=0.0, active=True):
-        message = {"type": "drive", "source": "keyboard", "throttle": throttle}
+    def drive(self, throttle, steering=0.0, active=True, driver=False):
+        message = {"type": "drive", "source": "keyboard", "throttle": throttle, "driver": driver}
         self.link.send(json.dumps(message | {"steering": steering, "active": active}))
 
     def drive_until(self, found, throttle=1.0):
@@ -228,6 +229,34 @@ def test_real_wheels_are_held_when_the_page_is_closed(serve):
     while not visit.sim.runtime.read("control").value.held:
         assert time.perf_counter() < end
         time.sleep(0.01)
+
+
+def test_a_real_car_drives_while_the_page_holds_a_key(serve):
+    with FakeCar(generate(TrackOptions(seed=1)), lidar_port=0, vesc_port=0) as real:
+        (serve.folder / "hokuyo.toml").write_text(f'address = "{real.lidar.address}"\n')
+        (serve.folder / "vesc.toml").write_text(f'port = "{real.vesc.address}"\n')
+        page = serve(kind=lambda track, store, maps: Car(store))()
+        setup = page.wait("setup")
+        assert setup["deadman"]
+        assert setup["real"] == ["LiDAR", "wheels"]
+        frame = page.wait("frame", lambda frame: frame["wheels"]["ready"] and frame["state"])
+        assert frame["control"]["held"]
+        assert frame["wheels"]["battery"] == pytest.approx(11.8)
+        assert 0.5 < frame["wheels"]["charge"] < 0.8
+        assert page.ask("tune", slot="driver", values={"mode": "on"}) is None
+        assert page.ask("hold", held=False) is None
+        page.wait("frame", lambda frame: not frame["control"]["held"])
+
+        def drives_itself(frame):
+            page.drive(0.0, active=False, driver=True)
+            return frame["control"]["source"] == "driver" and frame["wheels"]["speed"] > 0.5
+
+        page.wait("frame", drives_itself)
+        page.link.close()
+        end = time.perf_counter() + 8
+        while abs(real.state.speed) > 0.05:
+            assert time.perf_counter() < end
+            time.sleep(0.01)
 
 
 def test_a_real_lidar_is_shown_with_what_it_sees(serve):

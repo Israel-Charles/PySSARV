@@ -45,6 +45,9 @@ class Stand(Simulation):
         super().__init__(*args, **options)
         self.hold()
 
+    def left_alone(self) -> None:
+        self.hold()
+
     def _add_car(self, physics: str) -> None:
         self.runtime.add("vesc", Vesc)
         self.runtime.add("physics", Measured)

@@ -105,6 +105,7 @@ svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColo
 :is(.real-wheels, .real-LiDAR) .not-real, .real-LiDAR .not-lidar { display: none !important; }
 body:not(.real-wheels) .wheels:not(.lidar), body:not(.real-LiDAR) .lidar:not(.wheels) { display: none !important; }
 body:not(.real-wheels, .real-LiDAR) .wheels.lidar { display: none !important; }
+.deadman .no-deadman, body:not(.deadman) .with-deadman, body:not(.reads-gamepad) .car-gamepad { display: none !important; }
 #link-state:not(:empty) { color: var(--bad); font-weight: 600; }
 #clock { font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
 #who { color: var(--quiet); }

@@ -47,6 +47,10 @@ export class DriverPanel {
     this.tune(SLOT, "mode", this.#mode === "on" ? "off" : "on");
   }
 
+  get isOn() {
+    return this.#mode === "on";
+  }
+
   // `entries` describes the settings of each method.
   update(status, entries, mine) {
     const { entry, values } = status.slots[SLOT];
@@ -69,7 +73,8 @@ export class DriverPanel {
 
   // What the page says when `source` drives.
   nameOf(source) {
-    return { none: "nobody", program: "a program", [SLOT]: wordsOf(this.#entry) }[source] ?? source;
+    const names = { none: "nobody", program: "a program", car_gamepad: "car's gamepad", [SLOT]: wordsOf(this.#entry) };
+    return names[source] ?? source;
   }
 }
 

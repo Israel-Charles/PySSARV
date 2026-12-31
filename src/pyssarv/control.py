@@ -50,8 +50,8 @@ class Control(Module):
         )
 
     def step(self, inputs: Inputs, now: float) -> dict[str, Any]:
-        held = bool(inputs["hold"])
-        source, asked = self._choose(inputs)
+        held = self.is_held(inputs)
+        source, asked = self.choose(inputs)
         if held:
             asked = _STOP
         acting = {}
@@ -70,17 +70,27 @@ class Control(Module):
             ),
         }
 
-    def _choose(self, inputs: Inputs) -> tuple[str, DriveCommand]:
+    def is_held(self, inputs: Inputs) -> bool:
+        """Whether the car has to stand still."""
+        return bool(inputs["hold"])
+
+    def choose(self, inputs: Inputs) -> tuple[str, DriveCommand]:
+        """Who drives now, and what they ask for."""
         for source in PRIORITY:
             asked = inputs[source]
             if asked and asked.active and inputs.age(source) <= STALE_S:
-                return source, self._command(source, asked, inputs)
+                return source, self.by_hand(source, asked, inputs)
+        return self.by_itself(inputs)
+
+    def by_itself(self, inputs: Inputs) -> tuple[str, DriveCommand]:
+        """What a program or the driver asks for."""
         for source in AUTONOMY:
             if inputs[source] and inputs.age(source) <= STALE_S:
                 return source, inputs[source]
         return "none", _STOP
 
-    def _command(self, source: str, asked: ManualInput, inputs: Inputs) -> DriveCommand:
+    def by_hand(self, source: str, asked: ManualInput, inputs: Inputs) -> DriveCommand:
+        """Turn what a person asks for into a speed and an angle."""
         car = inputs["car_specs"] or CarSpecs()
         full = self.params.forward_speed if asked.throttle > 0 else self.params.reverse_speed
         steering = asked.steering

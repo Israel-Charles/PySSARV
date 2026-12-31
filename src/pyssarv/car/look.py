@@ -44,7 +44,7 @@ class Parked(Kinematic):
         forward = (inputs["car_specs"] or CarSpecs()).lidar_forward
         if out and forward != self._rings_at:
             self._rings_at = forward
-            out["draw_rings"] = _rings(forward)
+            out["draw_rings"] = rings(forward)
         return out
 
 
@@ -73,7 +73,8 @@ def open_floor() -> Track:
     )  # fmt: skip
 
 
-def _rings(forward: float) -> Drawing:
+def rings(forward: float) -> Drawing:
+    """How far things are from a LiDAR this far in front of the rear axle."""
     around = np.linspace(0.0, 2 * np.pi, 91)
     circle = np.stack([np.cos(around), np.sin(around)], axis=1)
     middle = np.array([forward, 0.0])

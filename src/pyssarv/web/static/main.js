@@ -59,18 +59,19 @@ const link = new Link({
 });
 
 const input = new Input({
-  drive: (source, throttle, steering, active) => {
-    if (inControl()) link.drive(source, throttle, steering, active);
-    else if (active) hint("Someone else is in control. Press Take control to drive.");
+  drive: (source, throttle, steering, active, driver) => {
+    if (inControl()) link.drive(source, throttle, steering, active, driver);
+    else if (active || driver) hint("Someone else is in control. Press Take control to drive.");
   },
   stop: () => ask("hold", { held: true }),
+  release: () => ask("hold", { held: false }),
   gamepad: (text) => { if ($("gamepad").textContent !== text) $("gamepad").textContent = text; },
   keys: {
     KeyG: () => driver.toggle(),
     KeyB: () => assists.toggle("brake_assist"),
     KeyL: () => assists.toggle("steer_assist"),
     KeyX: () => assists.toggle("recovery"),
-    KeyR: () => ask("reset"),
+    KeyR: () => { if (!setup?.deadman) ask("reset"); },
     KeyP: togglePause,
     KeyF: () => toggleFollow(),
     KeyT: () => view.carUp(!isPressed("car-up")),
@@ -126,6 +127,9 @@ function begin(message) {
   link.on.state("");
   $("car-name").textContent = message.name;
   for (const part of ["wheels", "LiDAR"]) document.body.classList.toggle(`real-${part}`, message.real.includes(part));
+  document.body.classList.toggle("deadman", message.deadman);
+  document.body.classList.toggle("reads-gamepad", "car_gamepad" in message.families);
+  input.deadman = message.deadman;
   $("kind").textContent = message.real.length ? `real ${message.real.join(" and ")}` : "simulation";
   document.title = `${message.name} - PySSARV`;
   explain($("page-rate"), `PySSARV ${message.version}`);
@@ -149,8 +153,11 @@ function showFrame(frame) {
   $("source").textContent = held ? "held still" : driver.nameOf(source);
   assists.show(frame.control, frame.doing, frame.unable);
   $("asked-speed").textContent = fixed(frame.asked, 2);
-  if (frame.wheels) showWheels(frame.wheels);
+  partHint = "";
+  if (frame.gamepad) showCarGamepad(frame.gamepad);
   if (frame.lidar) showLidar(frame.lidar);
+  if (frame.wheels) showWheels(frame.wheels);
+  if (!partHint && setup.deadman) partHint = whatToHold(source);
   const state = frame.state;
   if (!state) return;
   $("car-speed").textContent = fixed(state.speed, 1);
@@ -168,9 +175,27 @@ let partHint = ""; // about the real parts
 function showWheels(wheels) {
   $("wheel-speed").textContent = wheels.ready ? `${fixed(wheels.speed ?? 0, 2)} m/s` : "?";
   $("current").textContent = wheels.ready ? `${fixed(wheels.current ?? 0, 1)} A` : "?";
-  $("battery").textContent = wheels.ready ? `${fixed(wheels.battery ?? 0, 1)} V` : "?";
-  partHint = wheels.problem ? `VESC: ${wheels.problem}`
-    : held ? "The wheels are held. Press Release, and real wheels turn." : "";
+  $("battery").textContent = wheels.ready ? battery(wheels) : "?";
+  if (wheels.problem) partHint = `VESC: ${wheels.problem}`;
+  else if (held && !setup.deadman) partHint = "The wheels are held. Press Release, and real wheels turn.";
+}
+
+function battery({ battery: volts, charge }) {
+  const share = charge === null ? "" : `, ${fixed(100 * charge, 0)}%`;
+  return `${fixed(volts ?? 0, 1)} V${share}`;
+}
+
+function showCarGamepad({ ready, name, problem, pressed }) {
+  const held = pressed?.by_hand ? "by hand" : pressed?.driver ? "driver" : "nothing held";
+  $("car-gamepad").textContent = !ready ? "none" : problem ? "let go of it" : held;
+  explain($("car-gamepad"), [name, problem].filter(Boolean).join(": "));
+}
+
+function whatToHold(source) {
+  if (held) return "The car is held. Press Release here, or Start on the gamepad. Then real wheels turn while a button is held.";
+  if (source !== "none") return "";
+  const driving = driver.isOn ? "Hold H or the right bumper to let the driver drive." : "The driver is off, G switches it on.";
+  return `Hold W A S D or the left bumper to drive by hand. ${driving}`;
 }
 
 function showLidar({ ready, problem, seen }) {
@@ -180,7 +205,7 @@ function showLidar({ ready, problem, seen }) {
   for (const way of ["ahead", "left", "right", "nearest"]) $(way).textContent = meters(seen?.[way]);
   const side = seen?.nearest_at > 0 ? "left" : "right";
   $("nearest-at").textContent = seen ? `${fixed(Math.abs(seen.nearest_at), 0)}\u00b0 ${side}` : "?";
-  partHint = problem ? `LiDAR: ${problem}. To find out why, stop this and run: pyssarv check lidar` : "";
+  if (problem) partHint = `LiDAR: ${problem}. To find out why, stop this and run: pyssarv check lidar`;
 }
 
 function showStatus(message) {

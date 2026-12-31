@@ -171,7 +171,7 @@ class Physics(Module):
             "true_state": state,
             "odometry": Odometry(motion.forward, motion.yaw_rate),
             "pose": pose,
-            "draw_car": _draw(state, car),
+            "draw_car": draw_car(state, car),
         }
 
     def _stand_at(self, pose: Pose, track: Track, car: CarSpecs) -> None:
@@ -251,7 +251,8 @@ def _clip(value: float, limit: float) -> float:
     return max(-limit, min(limit, value))
 
 
-def _draw(state: CarState, car: CarSpecs) -> Drawing:
+def draw_car(state: CarState, car: CarSpecs) -> Drawing:
+    """The car from above, with its front wheels as they are steered."""
     corners = car.corners()
     shapes = [Shape("area", state.pose.to_map(corners), "touching" if state.touching else "car")]
     tire, inside = 0.16 * car.wheelbase, 0.8 * car.width / 2

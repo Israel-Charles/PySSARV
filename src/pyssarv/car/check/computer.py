@@ -45,7 +45,7 @@ def check(report: Report, fake: str | None = None) -> None:
     else:
         report.good(f"calculations run with {compute.active_backend()}")
     try:
-        with _devices(fake) as (lidar, vesc):
+        with devices(fake) as (lidar, vesc):
             _only_a_fake(vesc)
             _drive(report, lidar, vesc)
     except LinkError as error:
@@ -116,7 +116,7 @@ def _slow() -> tuple[str, ...]:
 
 
 @contextlib.contextmanager
-def _devices(fake: str | None) -> Iterator[tuple[str, str]]:
+def devices(fake: str | None) -> Iterator[tuple[str, str]]:
     """The addresses of the LiDAR and the VESC, started here unless they run elsewhere."""
     if fake:
         yield f"{fake}:{LIDAR_PORT}", f"tcp://{fake}:{VESC_PORT}"

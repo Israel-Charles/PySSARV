@@ -1,13 +1,20 @@
+import json
+import re
 import signal
 import socket
 import subprocess
 import sys
+import time
 import urllib.request
 
 import pytest
+from websockets.sync.client import connect
 
-from pyssarv import compute
+from pyssarv import cli, compute
+from pyssarv.car.fake import FakeCar
+from pyssarv.car.vesc import protocol
 from pyssarv.cli import main
+from pyssarv.maps import TrackOptions, generate
 
 
 @pytest.fixture
@@ -84,7 +91,8 @@ def test_sim_reports_a_port_in_use(run, tmp_path):
     assert f"port {port} cannot be used" in text
 
 
-def test_sim_serves_until_it_is_interrupted(tmp_path):
+def test_sim_serves_until_it_is_interrupted(tmp_path, monkeypatch):
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
     command = [sys.executable, "-m", "pyssarv", "sim", "--no-browser", "--port", "0"]
     folders = ["--config", str(tmp_path / "config"), "--maps", str(tmp_path / "maps")]
     windows = sys.platform == "win32"
@@ -102,3 +110,55 @@ def test_sim_serves_until_it_is_interrupted(tmp_path):
             process.wait(10)
         finally:
             process.kill()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ends programs in another way")
+@pytest.mark.parametrize("ending", ["SIGINT", "SIGTERM", "SIGHUP"])
+def test_a_real_car_brakes_however_it_is_ended(tmp_path, monkeypatch, ending):
+    monkeypatch.setenv("SSH_CONNECTION", "10.0.0.2 50000 10.0.0.1 22")
+    command = [sys.executable, "-m", "pyssarv", "car", "--port", "0", "--config", str(tmp_path)]
+    track = generate(TrackOptions(length=20.0, bends=0.0))
+    with FakeCar(track, lidar_port=0, vesc_port=0) as real:
+        (tmp_path / "vesc.toml").write_text(f'port = "{real.vesc.address}"\n')
+        (tmp_path / "hokuyo.toml").write_text(f'address = "{real.lidar.address}"\n')
+        with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as process:
+            try:
+                lines = []
+                while not lines or "Ctrl-C to quit" not in lines[-1]:
+                    lines.append(process.stdout.readline())
+                port = lines[1].strip().rstrip("/").rpartition(":")[2]
+                assert f"ssh -N -L {port}:localhost:{port} " in "".join(lines)
+                assert "@10.0.0.1" in "".join(lines)
+                _drive_forward(port, real)
+                assert protocol.CURRENT not in real.vesc.received
+                process.send_signal(getattr(signal, ending))
+                process.wait(10)
+            finally:
+                process.kill()
+        # It lets go of the motor once the wheels stand, and only then
+        assert real.vesc.received[protocol.CURRENT] == 1
+        assert abs(real.state.speed) < 0.1
+
+
+def _drive_forward(port, real):
+    """Release the car from a page, and leave it moving."""
+    with connect(f"ws://localhost:{port}/link", ping_interval=None, max_size=None) as page:
+        page.send(json.dumps({"key": "", "name": "test"}))
+        page.send(json.dumps({"type": "call", "id": 1, "do": "hold", "with": {"held": False}}))
+        end = time.monotonic() + 20
+        while not re.search(rb'"held": ?false', page.recv(timeout=5)):
+            assert time.monotonic() < end
+        forward = {"type": "drive", "source": "keyboard", "throttle": 1, "steering": 0}
+        while real.state.speed < 0.6:
+            assert time.monotonic() < end
+            page.recv(timeout=5)
+            page.send(json.dumps(forward | {"active": True}))
+
+
+def test_the_page_can_be_seen_from_where_the_terminal_is(monkeypatch):
+    monkeypatch.setattr("getpass.getuser", lambda: "me")
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    assert cli._tunnel(8000) == ""
+    monkeypatch.setenv("SSH_CONNECTION", "10.0.0.2 50000 10.0.0.1 2222")
+    assert cli._tunnel(8000) == "ssh -N -L 8000:localhost:8000 -p 2222 me@10.0.0.1"
+    assert not cli._has_screen()

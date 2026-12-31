@@ -41,8 +41,8 @@ export class Link {
     return new Promise((resolve, reject) => this.#calls.set(id, { resolve, reject }));
   }
 
-  drive(source, throttle, steering, active) {
-    this.#send({ type: "drive", source, throttle, steering, active });
+  drive(source, throttle, steering, active, driver) {
+    this.#send({ type: "drive", source, throttle, steering, active, driver });
   }
 
   #send(message) {

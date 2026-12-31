@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import logging
+import os
 import platform
+import signal
 import socket
 import sys
 import threading
@@ -12,7 +15,7 @@ import time
 import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import quote
 
 import numpy as np
@@ -77,6 +80,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, metavar="command")
     for name, run, about in (
         ("sim", _sim, "drive a simulated car in the browser"),
+        ("car", _car, "drive a real car, on a stand or on the floor"),
         ("check", _check, "find and read the parts of a real car, without moving anything"),
         ("vesc", _vesc, "show, save and change the settings stored in a VESC"),
         ("fake", _fake, "a pretend VESC and LiDAR, to try the software of a car without one"),
@@ -109,6 +113,19 @@ def _sim_options(command: argparse.ArgumentParser) -> None:
         "--lidar", nargs="?", const="", metavar="ADDRESS",
         help="show what a real LiDAR sees, with the car parked and its motor left alone",
     )  # fmt: skip
+    _page_options(command)
+
+
+def _car_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--fake", nargs="?", const="", metavar="ADDRESS",
+        help="with a pretend VESC and LiDAR, to try the gamepad and the page while nothing moves."
+        " With an address, those of `pyssarv fake` on another computer",
+    )  # fmt: skip
+    _page_options(command)
+
+
+def _page_options(command: argparse.ArgumentParser) -> None:
     command.add_argument("--port", type=int, help="overrides the setting")
     command.add_argument(
         "--share", action="store_true", help="let other devices on the network open the page"
@@ -203,6 +220,7 @@ def _map_folder_option(command: argparse.ArgumentParser) -> None:
 
 _OPTIONS = {
     "sim": _sim_options,
+    "car": _car_options,
     "check": _check_options,
     "vesc": _vesc_options,
     "fake": _fake_options,
@@ -214,12 +232,12 @@ _OPTIONS = {
 
 
 def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
-    from pyssarv.web.access import Access, load_keys, network_address
-    from pyssarv.web.server import Page, listen, make_server
-
     looking = args.lidar is not None
     if looking and args.stand:
-        raise ConfigError("--lidar leaves the motor alone, so it does not go with --stand")
+        raise ConfigError(
+            "--lidar leaves the motor alone, so it does not go with --stand. For real wheels and"
+            " a real LiDAR: pyssarv car"
+        )
     if args.stand:
         from pyssarv.car.stand import Stand as Simulated
     elif looking:
@@ -233,6 +251,49 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     )
     if args.lidar:
         sim.runtime.slots["hokuyo"].tune(address=args.lidar)
+    what, notes = f"simulation on {sim.track.name}", ()
+    if args.stand:
+        what = f"real wheels on the simulated {sim.track.name}"
+        notes = (
+            "REAL WHEELS TURN once you press Release on the page. Keep them off the ground.",
+            "Space, closing the page and Ctrl-C stop them.",
+        )
+    elif looking:
+        what = f"real LiDAR at {args.lidar or sim.runtime.slots['hokuyo'].params.address}"
+        notes = ("The motor is left alone, so nothing moves.",)
+    _serve(args, sim, what, notes)
+
+
+def _car(args: argparse.Namespace, store: ConfigStore) -> None:
+    from pyssarv.car.check.computer import devices
+    from pyssarv.car.drive import READS_GAMEPADS, Car
+    from pyssarv.car.link import LinkError
+
+    how = [
+        "On the page: Release, then W A S D, or hold H to let the driver drive. Space stops it.",
+        "Closing the page lets go of its keys. Ctrl-C stops the car too.",
+    ]
+    if READS_GAMEPADS:
+        how.insert(0, "On the car's gamepad: Start releases it. Hold the left bumper to drive by"
+                      " hand, or the right one to let the driver drive. B stops it.")  # fmt: skip
+    if args.fake is None:
+        first = "REAL WHEELS TURN while somebody holds a button, once the car is released."
+        _serve(args, Car(store), "real wheels and real LiDAR", (first, *how))
+        return
+    try:
+        with devices(args.fake or None) as pretend:
+            # Its own settings, so that an address of today is not used for the real car.
+            car = Car(ConfigStore(store.folder / "fake"), pretend)
+            _serve(args, car, "a pretend car", ("Nothing real moves.", *how))
+    except LinkError as error:
+        raise ConfigError(f"the pretend car cannot be reached: {error}") from None
+
+
+def _serve(args: argparse.Namespace, sim: Simulation, what: str, notes: Sequence[str] = ()) -> None:
+    """Run it with its page, until Ctrl-C."""
+    from pyssarv.web.access import Access, load_keys, network_address
+    from pyssarv.web.server import Page, listen, make_server
+
     keys = load_keys(args.config) if args.share else None
     computer = socket.gethostname().removesuffix(".local")
     name = args.settings.name or computer
@@ -244,11 +305,6 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
     port = listening.getsockname()[1]
 
     link = f"http://localhost:{port}/"
-    what = f"simulation on {sim.track.name}"
-    if args.stand:
-        what = f"real wheels on the simulated {sim.track.name}"
-    elif looking:
-        what = f"real LiDAR at {args.lidar or sim.runtime.slots['hokuyo'].params.address}"
     print(f"{name}: {what}, with {compute.active_backend()}")
     if keys:
         shared = f"http://{network_address()}:{port}/"
@@ -259,16 +315,50 @@ def _sim(args: argparse.Namespace, store: ConfigStore) -> None:
         link += f"#key={quote(keys.control, safe='')}"
     else:
         print(f"  {link}")
-    if looking:
-        print("The motor is left alone, so nothing moves.")
-    if args.stand:
-        print("REAL WHEELS TURN once you press Release on the page. Keep them off the ground.")
-        print("Space, closing the page and Ctrl-C stop them.")
+        tunnel = _tunnel(port)
+        if tunnel:
+            print("  To see it on the computer that you came from, type this there:")
+            print(f"    {tunnel}")
+    for note in notes:
+        print(note)
     print("Ctrl-C to quit.", flush=True)
-    if not args.no_browser:
+    if not args.no_browser and _has_screen():
         threading.Timer(0.5, webbrowser.open, [link]).start()
+    server = make_server(Page(sim, Access(keys), name))
+    _end_well(server)
     with listening, sim.runtime:
-        make_server(Page(sim, Access(keys), name)).run(sockets=[listening])
+        server.run(sockets=[listening])
+
+
+def _tunnel(port: int) -> str:
+    """The command that brings the page to where this SSH session came from, if this is one."""
+    connection = os.environ.get("SSH_CONNECTION", "").split()
+    if len(connection) != 4:
+        return ""
+    *_, address, ssh_port = connection
+    other_port = "" if ssh_port == "22" else f"-p {ssh_port} "
+    return f"ssh -N -L {port}:localhost:{port} {other_port}{getpass.getuser()}@{address}"
+
+
+def _has_screen() -> bool:
+    """Whether a browser could be seen. Without a screen, some would take over the terminal."""
+    if os.environ.get("SSH_CONNECTION"):
+        return False
+    screen = os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    return sys.platform != "linux" or bool(screen)
+
+
+def _end_well(server: Any) -> None:
+    """Make `kill` and a lost SSH session end this as Ctrl-C does, so that the wheels brake."""
+    if threading.current_thread() is not threading.main_thread():
+        return
+
+    def end(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, end)  # the server raises it again once it has stopped
+    if hasattr(signal, "SIGHUP") and signal.getsignal(signal.SIGHUP) == signal.SIG_DFL:
+        signal.signal(signal.SIGHUP, lambda *_: server.handle_exit(signal.SIGTERM, None))
 
 
 def _check(args: argparse.Namespace, store: ConfigStore) -> int:

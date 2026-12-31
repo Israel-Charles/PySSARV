@@ -33,6 +33,7 @@ class Simulation:
     """
 
     real: ClassVar[frozenset[str]] = frozenset()  # its real parts: "wheels" or "LiDAR"
+    deadman: ClassVar[bool] = False  # it only moves while a person holds a button
 
     def __init__(
         self,
@@ -44,7 +45,7 @@ class Simulation:
         self.maps = MapFolder(maps) if maps is not None else None
         self.runtime = Runtime(store)
         self.runtime.add("car_specs", CarSpecsModule)
-        self.runtime.add("control", Control)
+        self._add_control()
         self.runtime.add("driver", DRIVER, "follow_wall")
         self.runtime.add("steer_assist", STEERING, "walls")
         self.runtime.add("brake_assist", BRAKING, "path")
@@ -147,6 +148,12 @@ class Simulation:
         if not (math.isfinite(command.speed) and math.isfinite(command.steering)):
             raise ValueError(f"the car cannot follow {command}")
         self.runtime.publish("program", command)
+
+    def left_alone(self) -> None:
+        """Called when the last person who could stop the car from a page has gone."""
+
+    def _add_control(self) -> None:
+        self.runtime.add("control", Control)
 
     def _add_car(self, physics: str) -> None:
         """Add what follows the commands."""

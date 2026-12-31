@@ -144,8 +144,8 @@ class Page:
             if visitor in self._visitors:
                 self._visitors.remove(visitor)
                 self._release(visitor)
-                if "wheels" in self.sim.real and self._driver is None:
-                    self.sim.hold()  # nobody is there to stop the wheels
+                if self._driver is None:
+                    self.sim.left_alone()
                 self._tell_everyone()
 
     async def _welcome(self, socket: WebSocket) -> Visitor | None:
@@ -175,6 +175,7 @@ class Page:
                 "version": __version__,
                 "shared": self.access.keys is not None,
                 "real": sorted(self.sim.real),
+                "deadman": self.sim.deadman,
                 "families": self._families(),
                 "track_options": [asdict(info) for info in describe(TrackOptions)],
             }
@@ -218,6 +219,7 @@ class Page:
             throttle=max(-1.0, min(1.0, throttle)),
             steering=max(-1.0, min(1.0, steering)),
             active=bool(message["active"]),
+            driver=bool(message.get("driver")),
         )
         self.sim.drive(str(message["source"]), asked)
 
@@ -304,6 +306,7 @@ class Page:
             "asked": self._asked(),
             "wheels": self._wheels() if "wheels" in self.sim.real else None,
             "lidar": self._lidar() if "LiDAR" in self.sim.real else None,
+            "gamepad": self._gamepad() if "car_gamepad" in runtime.slots else None,
         }
 
     def _asked(self) -> float:
@@ -330,9 +333,20 @@ class Page:
         return {
             "speed": telemetry.value.speed if telemetry else None,
             "battery": telemetry.value.battery_voltage if telemetry else None,
+            "charge": telemetry.value.battery_charge if telemetry else None,
             "current": telemetry.value.motor_current if telemetry else None,
             "ready": bool(vesc and vesc.value.ready),
             "problem": vesc.value.problem if vesc else "looking for it",
+        }
+
+    def _gamepad(self) -> dict[str, Any]:
+        """The gamepad on the car's own computer."""
+        pad, pressed = (self.sim.runtime.read(name) for name in ("pad", "car_gamepad"))
+        return {
+            "ready": bool(pad and pad.value.ready),
+            "name": pad.value.about if pad else "",
+            "problem": pad.value.problem if pad else "looking for it",
+            "pressed": asdict(pressed.value) if pressed else None,
         }
 
     def _doing(self, control: ControlState) -> dict[str, str]:

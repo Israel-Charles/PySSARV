@@ -61,7 +61,8 @@
       <div class="not-lidar"><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
       <div class="not-lidar"><dt>Laps</dt><dd id="laps">0</dd></div>
       <div class="wheels"><dt>Motor</dt><dd><span id="current"></span></dd></div>
-      <div class="wheels"><dt>Battery</dt><dd><span id="battery"></span></dd></div>
+      <div class="wheels"><dt>Battery</dt><dd><span id="battery" data-tip="How full it is, judged by its voltage. That is an estimate, and lower while the motor works"></span></dd></div>
+      <div class="car-gamepad"><dt>Car's gamepad</dt><dd><span id="car-gamepad"></span></dd></div>
       <div class="lidar"><dt>Scans</dt><dd><span id="scans"></span></dd></div>
       <div class="lidar"><dt>Beams that hit</dt><dd><span id="hits"></span></dd></div>
       <div class="lidar"><dt>Ahead</dt><dd><span id="ahead"></span></dd></div>
@@ -71,7 +72,7 @@
       <div class="lidar"><dt>Nearest is at</dt><dd><span id="nearest-at"></span></dd></div>
     </dl>
     <div id="view-tools" role="group" aria-label="Car and view">
-      <button id="place" class="needs-control" aria-pressed="false" data-tip="Press where the car goes, and drag to where it faces">Place car</button>
+      <button id="place" class="needs-control no-deadman" aria-pressed="false" data-tip="Press where the car goes, and drag to where it faces">Place car</button>
       <button id="follow" aria-pressed="true" data-tip="Keep the car in view (F)">Follow</button>
       <button id="car-up" aria-pressed="false" data-tip="Follow the car, and turn the map so that it always faces up (T)">Car up</button>
       <button id="first-person" aria-pressed="false" data-tip="See what the car sees (V)">First person</button>
@@ -124,7 +125,8 @@
     <section role="tabpanel" id="panel-drive" aria-labelledby="tab-drive">
       <h2>Driver</h2>
       <div id="driver"></div>
-      <p class="note">It drives while nobody else does. Any key or stick that moves the car takes over, and it goes on when you let go. More settings are under Tune.</p>
+      <p class="note with-deadman">It drives while H or the right bumper is held. Let go, and the car stops. More settings are under Tune.</p>
+      <p class="note no-deadman">It drives while nobody else does. Any key or stick that moves the car takes over, and it goes on when you let go. More settings are under Tune.</p>
       <h2>Assists</h2>
       <ul id="assists"></ul>
       <p class="note">They help whoever drives. The top one has the last word. Below 100%, braking softens a crash but may not prevent it. More settings, and other methods, are under Tune.</p>
@@ -132,12 +134,13 @@
       <dl class="keys">
         <div><dt><kbd>W</kbd> <kbd>S</kbd></dt><dd>Forward, reverse</dd></div>
         <div><dt><kbd>A</kbd> <kbd>D</kbd></dt><dd>Left, right</dd></div>
+        <div class="with-deadman"><dt><kbd>H</kbd></dt><dd>Held: the driver may drive</dd></div>
         <div><dt><kbd>Space</kbd></dt><dd>Stop and hold</dd></div>
         <div><dt><kbd>G</kbd></dt><dd>Driver off, on</dd></div>
         <div><dt><kbd>B</kbd></dt><dd>Braking assist off, on</dd></div>
         <div><dt><kbd>L</kbd></dt><dd>Steering assist off, on</dd></div>
         <div><dt><kbd>X</kbd></dt><dd>Recovery off, on</dd></div>
-        <div><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
+        <div class="no-deadman"><dt><kbd>R</kbd></dt><dd>Back to the start</dd></div>
         <div class="not-real"><dt><kbd>P</kbd></dt><dd>Pause time</dd></div>
         <div><dt><kbd>F</kbd></dt><dd>Follow the car</dd></div>
         <div><dt><kbd>T</kbd></dt><dd>Car always faces up</dd></div>
@@ -152,14 +155,19 @@
         <div><dt>Right trigger</dt><dd>Forward</dd></div>
         <div><dt>Left trigger</dt><dd>Reverse</dd></div>
         <div><dt>Left stick</dt><dd>Steer</dd></div>
+        <div class="with-deadman"><dt>Left bumper</dt><dd>Held: drive by hand</dd></div>
+        <div class="with-deadman"><dt>Right bumper</dt><dd>Held: the driver may drive</dd></div>
         <div><dt>B or Circle</dt><dd>Stop and hold</dd></div>
+        <div class="with-deadman"><dt>Start</dt><dd>Release</dd></div>
       </dl>
+      <p class="note car-gamepad">The same on the gamepad that is connected to the car.</p>
       <p class="note">The gamepad wins over the keyboard. Speeds are under Tune, control.</p>
       <h2>Open pages</h2>
       <ul id="visitors"></ul>
     </section>
 
     <section role="tabpanel" id="panel-map" aria-labelledby="tab-map" hidden>
+      <div class="no-deadman">
       <h2>Map</h2>
       <p>In use: <b id="map-name"></b></p>
       <div class="row">
@@ -180,6 +188,7 @@
           <button type="button" id="next-seed" class="needs-control">Next seed</button>
         </div>
       </form>
+      </div>
       <h2>Layers</h2>
       <ul id="layers"></ul>
     </section>
