@@ -12,12 +12,13 @@ from pyssarv.core.params import (
     param,
     rate,
 )
-from pyssarv.core.runtime import Runtime, Status
+from pyssarv.core.runtime import Change, Runtime, Status, Step, Watcher
 from pyssarv.core.slot import Slot
 from pyssarv.core.topic import Bus, Inputs, Stamped, Topic, WiringError
 
 __all__ = [
     "Bus",
+    "Change",
     "Component",
     "ConfigError",
     "ConfigStore",
@@ -32,8 +33,10 @@ __all__ = [
     "Slot",
     "Stamped",
     "Status",
+    "Step",
     "Topic",
     "UnknownEntry",
+    "Watcher",
     "WiringError",
     "describe",
     "param",

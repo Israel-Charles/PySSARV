@@ -49,6 +49,9 @@ class Module(Component):
     Params: ClassVar[type[Params]] = ModuleParams
     inputs: ClassVar[Mapping[str, type]] = {}
     outputs: ClassVar[Mapping[str, type]] = {}
+    # It reads or moves something real. When a recorded run is repeated, such a module is left
+    # out, and what it wrote is taken from the recording.
+    outside: ClassVar[bool] = False
 
     def step(self, inputs: Inputs, now: float) -> Mapping[str, Any] | None:
         """Do one step at time `now`, in seconds. Return the topics to write."""

@@ -33,13 +33,14 @@ class Topic:
         self.writer: str | None = None
         self.latest: Stamped | None = None
 
-    def write(self, value: Any, now: float) -> None:
+    def write(self, value: Any, now: float) -> Stamped:
         if not isinstance(value, self.type):
             raise TypeError(
                 f"topic '{self.name}' takes {self.type.__name__}, got {type(value).__name__}"
             )
         count = self.latest.count + 1 if self.latest else 1
-        self.latest = Stamped(value, now, count)
+        self.latest = stamped = Stamped(value, now, count)
+        return stamped
 
 
 class Bus:

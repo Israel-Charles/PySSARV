@@ -6,7 +6,7 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
-from pyssarv.core import Family, Module, ModuleParams, Runtime, WiringError, param, rate
+from pyssarv.core import Family, Module, ModuleParams, Runtime, Watcher, WiringError, param, rate
 from pyssarv.core.timing import Schedule
 
 
@@ -379,3 +379,83 @@ def test_many_threads_can_tune_one_module(runtime):
         for thread in threads:
             thread.join()
         wait_for(lambda: (counter.params.by, counter.params.rate_hz) == (200, 500))
+
+
+class Notes(Watcher):
+    """Keeps all that a runtime tells it."""
+
+    def __init__(self):
+        self.steps, self.changes, self.failures, self.ends = [], [], [], 0
+
+    def stepped(self, step):
+        self.steps.append(step)
+
+    def changed(self, change):
+        self.changes.append(change)
+
+    def failed(self, slot, now, error):
+        self.failures.append((slot, error))
+
+    def stopped(self):
+        self.ends += 1
+
+
+def test_a_watcher_hears_of_every_step_and_change(runtime):
+    runtime.advance(0.1)
+    notes = Notes()
+    runtime.watch(notes)
+    runtime.watch(notes)  # once is enough
+    before = runtime.read("count").count
+    runtime.advance(0.1)
+    steps = [one for one in notes.steps if one.slot == "counter"]
+    assert [one.wrote["count"].count for one in steps] == list(
+        range(before + 1, runtime.read("count").count + 1)
+    )
+    assert all(one.took >= 0 for one in steps)
+    for one in notes.steps:
+        if one.slot == "reader":  # it says which value was read
+            assert one.wrote["seen"].value[-1][1] == one.read["count"].value
+    orders = [one.order for one in notes.steps]
+    assert orders == sorted(set(orders))
+
+    runtime.slots["counter"].tune(by=5)
+    runtime.advance(0.05)
+    runtime.slots["counter"].switch("down")
+    runtime.advance(0.05)
+    tuned, switched = notes.changes
+    assert (tuned.slot, tuned.entry, tuned.params.by, tuned.replaced) == ("counter", "up", 5, False)
+    assert (switched.entry, switched.replaced, switched.handed_over) == ("down", True, True)
+    assert steps[-1].order < tuned.order < switched.order
+
+    runtime.unwatch(notes)
+    count = len(notes.steps)
+    runtime.advance(0.1)
+    assert len(notes.steps) == count
+
+
+def test_a_watcher_hears_of_failures_and_the_end():
+    notes = Notes()
+    runtime = Runtime()
+    runtime.watch(notes)
+    runtime.add("crash", Crash)
+    runtime.add("reader", Reader)
+    with runtime:
+        wait_for(lambda: notes.failures and notes.steps)
+        assert notes.ends == 0
+    assert notes.ends == 1
+    assert notes.failures[0][0] == "crash"
+    assert "wheel fell off" in notes.failures[0][1]
+
+
+def test_a_watcher_that_fails_does_not_stop_the_modules(runtime):
+    class Bad(Notes):
+        def stepped(self, step):
+            raise RuntimeError("no more paper")
+
+    runtime.watch(Bad())
+    notes = Notes()
+    runtime.watch(notes)
+    runtime.advance(0.5)
+    assert runtime.read("count").count == pytest.approx(50, abs=1)
+    assert not status(runtime, "counter").error
+    assert len(notes.steps) > 60  # the others still hear of it
