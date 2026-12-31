@@ -29,6 +29,7 @@
     <nav role="tablist" aria-label="Panels">
       <button role="tab" id="tab-list" aria-controls="panel-list" aria-selected="true">Runs</button>
       <button role="tab" id="tab-run" aria-controls="panel-run" aria-selected="false">This run</button>
+      <button role="tab" id="tab-again" aria-controls="panel-again" aria-selected="false">Try again</button>
       <button role="tab" id="tab-layers" aria-controls="panel-layers" aria-selected="false">Layers</button>
     </nav>
 
@@ -57,12 +58,23 @@
           <button id="reload" hidden data-tip="It was still being recorded when it was opened">Load the rest</button>
           <button id="delete" class="needs-control">Delete</button>
         </div>
-        <div id="repeating" hidden>
+        <div id="repeating" class="going" hidden>
           <progress id="repeat-share" max="1" aria-label="How much is repeated"></progress>
           <button id="cancel-repeat">Cancel</button>
         </div>
         <div id="repeated" role="status"></div>
-        <h2>What happened</h2>
+        <div id="compared" hidden>
+          <h2>Tried again</h2>
+          <p id="compared-from"></p>
+          <ul id="compared-changes"></ul>
+          <table id="compared-table">
+            <thead><tr><td></td><th scope="col"><i class="then"></i> Then</th><th scope="col"><i class="now"></i> Now</th></tr></thead>
+            <tbody id="compared-rows"></tbody>
+          </table>
+          <p class="note" id="compared-time"></p>
+          <div class="row" id="compared-back"></div>
+        </div>
+        <h2>Moments</h2>
         <ol id="events"></ol>
         <h2>About it</h2>
         <dl id="facts"></dl>
@@ -70,6 +82,40 @@
         <div id="settings"></div>
       </div>
       <p class="note" id="no-run">Choose one under Runs.</p>
+    </section>
+
+    <section role="tabpanel" id="panel-again" aria-labelledby="tab-again" hidden>
+      <div id="again" hidden>
+        <p>From <b id="again-from"></b> <span id="again-of"></span> on, with other settings.</p>
+        <p class="note" id="again-about"></p>
+        <h2>Changes</h2>
+        <ul id="again-changes"></ul>
+        <label class="row">After that <select id="again-people">
+          <option value="same">people do what they did then</option>
+          <option value="alone">the driver drives alone</option>
+        </select></label>
+        <label class="row">Length <select id="again-long">
+          <option value="10">10 seconds</option>
+          <option value="30">30 seconds</option>
+          <option value="120">2 minutes</option>
+          <option value="end" selected>the rest of the recording</option>
+          <option value="laps1">until it has finished a lap</option>
+          <option value="laps3">until it has finished 3 laps</option>
+        </select></label>
+        <p class="note" id="again-note"></p>
+        <div class="row">
+          <button id="again-start" class="main" data-tip="It becomes a run of its own, and opens beside what happened">Try again</button>
+          <button id="again-undo" hidden>Undo all</button>
+        </div>
+        <div id="again-going" class="going" hidden>
+          <progress id="again-share" max="1" aria-label="How far it is"></progress>
+          <button id="again-cancel">Cancel</button>
+        </div>
+        <p class="failure" id="again-problem" role="status" hidden></p>
+        <h2>Settings</h2>
+        <div id="again-slots"></div>
+      </div>
+      <p class="note" id="no-again">Open a run that can be repeated, and go to a moment in it.</p>
     </section>
 
     <section role="tabpanel" id="panel-layers" aria-labelledby="tab-layers" hidden>
@@ -99,7 +145,9 @@
     <dl id="readout">
       <div class="assists"><dt>Assists</dt><dd><span id="assisting">off</span></dd></div>
       <div class="speed"><dt>Speed</dt><dd><b id="car-speed">0.0</b> m/s</dd></div>
-      <div><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
+      <div class="tried"><dt><i class="then"></i> Then</dt><dd id="then"></dd></div>
+      <div class="tried decides"><dt><i class="now"></i> Now</dt><dd id="now"></dd></div>
+      <div class="asked"><dt>Asked</dt><dd><span id="asked-speed">0.00</span> m/s</dd></div>
       <div><dt>Steering</dt><dd><i id="wheel"></i> <span id="steering">0</span>&deg;</dd></div>
       <div><dt>Driven by</dt><dd id="source">nobody</dd></div>
       <div><dt>Wall contacts</dt><dd id="contacts">0</dd></div>
@@ -149,7 +197,12 @@
           <option value="8">8x</option>
         </select>
       </label>
+      <button id="to-again" data-tip="With another driver, or other settings">Try again from here</button>
       <output id="moment">0.00 s</output>
+    </div>
+    <div id="charts" hidden>
+      <p class="legend"><span><i class="then"></i> Then: what happened</span><span><i class="now"></i> Now: with other settings</span></p>
+      <div id="plots"></div>
     </div>
     <div id="timeline">
       <canvas id="strip" aria-hidden="true"></canvas>

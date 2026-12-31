@@ -25,6 +25,9 @@
   --map-clear: light-dark(rgb(37 125 224 / 0.22), rgb(51 140 237 / 0.3));
   --map-blocked: rgb(220 60 61 / 0.45);
   --map-danger: #dc3c3d;
+  /* A run that was tried again, and what happened. */
+  --map-now: light-dark(#d95310, #f47230);
+  --map-then: light-dark(#7b828a, #9aa1a9);
   /* From low to high. The steps in lightness keep them apart for color-blind people. */
   --scale-1: light-dark(#a10107, #fe3962);
   --scale-2: light-dark(#945905, #fa8603);
@@ -288,8 +291,8 @@ body:not(.has-telemetry) .telemetry { display: none !important; }
 .growing::before { content: "\25CF "; color: var(--bad); }
 textarea { font: inherit; color: inherit; background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; flex: 1; min-width: 0; resize: vertical; }
 .row.top { align-items: flex-start; }
-#repeating { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-#repeating progress { flex: 1; accent-color: var(--data); }
+.going { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.going progress { flex: 1; min-width: 0; accent-color: var(--data); }
 #repeated { margin-top: 8px; }
 .identical::before { content: "\2713  "; color: var(--good); font-weight: 700; }
 #events { list-style: none; margin: 6px -6px 0; padding: 0; max-height: 40vh; overflow-y: auto; }
@@ -298,6 +301,35 @@ textarea { font: inherit; color: inherit; background: var(--raised); border: 1px
 #events i:is(.contact, .failed) { color: var(--bad); }
 #events i.mark { color: var(--data); }
 #events .when { min-width: 4.2em; text-align: right; color: var(--quiet); font-variant-numeric: tabular-nums; }
+i.then, i.now { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: 3px; background: var(--map-then); }
+i.now { background: var(--map-now); }
+body:not(.was-tried) .tried, body:not(.decides-only) .decides, .was-tried.decides-only .asked { display: none !important; }
+.was-tried #readout { width: 215px; }
+#readout .tried * { white-space: nowrap; }
+.clean.was-tried #readout { width: auto; }
+.origin::before { content: "\21B3 "; }
+#compared ul { margin: 2px 0 6px; }
+#compared li { font-weight: 600; overflow-wrap: anywhere; }
+#compared td:last-child, #compared th:last-child { padding-right: 0; }
+#compared tbody th { font-size: inherit; text-align: left; white-space: normal; }
+#compared-table { border-bottom: 1px solid var(--line); }
+#panel-again { padding-top: 10px; }
+#again-changes li:not(.note) { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; overflow-wrap: anywhere; }
+#again-changes b { font-weight: 600; }
+#again-changes { margin-top: 4px; }
+#again-changes button { padding: 1px 8px; }
+#again-note:empty { display: none; }
+button.main { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
+.param.changed label { font-weight: 600; }
+.param.changed label::before { content: "\25CF "; color: var(--map-now); }
+#charts { margin-bottom: 4px; }
+#charts .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 0.85rem; color: var(--quiet); margin-bottom: 2px; }
+#plots { position: relative; cursor: pointer; touch-action: none; }
+#plots canvas { display: block; width: 100%; height: 62px; }
+#plots canvas + canvas { margin-top: 4px; }
+#plots i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+#plots i.pointer { width: 1px; margin: 0; background: var(--quiet); }
+.clean #charts { display: none; }
 #facts, #settings dl { margin-top: 6px; }
 #facts div, #settings dl div { display: flex; gap: 10px; padding: 1px 0; }
 #facts dt, #settings dt { flex: 0 0 105px; color: var(--quiet); }

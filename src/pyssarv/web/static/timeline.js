@@ -11,6 +11,7 @@ const LOOKS = {
   mark: { paint: "start", place: "top" },
   lap: { paint: "wall", place: "line" },
   change: { paint: "faint", place: "bottom" },
+  differs: { paint: "now", place: "bottom" },
 };
 
 export class Timeline {

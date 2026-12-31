@@ -3,6 +3,7 @@
 const KEPT_PARTS = 12;
 const LONGEST_STEP = 0.1; // between two states that are joined by a line
 const FARTHEST_STEP = 1; // meters. Further than that, the car was carried
+const AHEAD_S = 1, AHEAD_STEP_S = 0.02; // of the way that commands would lead
 
 export class Player {
   run = null; // what `open` got
@@ -14,6 +15,7 @@ export class Player {
   #last = 0; // when the last frame was shown
   #shapes = new WeakMap(); // drawings that are ready for the map
   #generation = 0;
+  #then = []; // the way of the run that this one tried again
 
   // `fetch(number)` promises a part. `show(moment)` is called with each moment, and `changed()` when
   // it begins or stops to play.
@@ -27,6 +29,7 @@ export class Player {
     this.#generation++;
     this.#parts.clear();
     this.run = run;
+    this.#then = linesOf(run.before?.state).map((points) => ({ kind: "line", color: "then", size: 1.5, points }));
     this.pause();
     this.seek(at);
   }
@@ -84,10 +87,11 @@ export class Player {
     const car = latest(run.cars, time) ?? run.cars[0] ?? null;
     const state = stateAt(run.state, time);
     const layers = { ...this.#drawings(time, state) };
+    const then = this.#before(time, state, car, layers);
     if (state && car) layers.car = drawCar(state, car);
     if (run.scans) layers.lidar = this.#lidar(time, car);
     this.show({
-      time, car, state, layers,
+      time, car, state, layers, then,
       track: latest(run.tracks, time) ?? run.tracks[0] ?? null,
       control: latest(run.control, time) ?? run.control[0] ?? null,
       asked: row(run.asked, time),
@@ -96,6 +100,20 @@ export class Player {
       doing: Object.fromEntries(Object.entries(run.assists).map(([name, list]) => [name, latest(list, time)?.doing ?? ""])),
       loaded: this.#part(time) !== undefined,
     });
+  }
+
+  // What happened at this time in the run that this one tried again. Adds it to the map.
+  #before(time, state, car, layers) {
+    const { run } = this, { before } = run;
+    if (!before?.state) return null;
+    const then = { state: stateAt(before.state, time), asked: row(before.asked, time) };
+    layers.what_happened = then.state && car ? [...this.#then, outline(then.state, car)] : this.#then;
+    if (run.decides_only && state && car) {
+      const fastest = latest(run.fastest, time)?.speed ?? Infinity;
+      layers.next_second = [[before.asked, "then", 2], [run.asked, "now", 3]].filter(([asked]) => asked?.time.length)
+        .map(([asked, color, size]) => ({ kind: "line", color, size, points: wayAhead(asked, time, state, car, fastest) }));
+    }
+    return then;
   }
 
   #part(time) {
@@ -229,6 +247,41 @@ function stateAt(states, time) {
   return now;
 }
 
+// The way of the car as lines, with a gap wherever it was carried.
+export function linesOf(state) {
+  if (!state?.x.length) return [];
+  const { x, y } = state, every = Math.max(1, Math.floor(x.length / 6000)), lines = [];
+  let line = [];
+  for (let i = 0; i < x.length; i += every) {
+    if (line.length && Math.hypot(x[i] - line.at(-2), y[i] - line.at(-1)) > FARTHEST_STEP) {
+      lines.push(line);
+      line = [];
+    }
+    line.push(x[i], y[i]);
+  }
+  return [...lines, line];
+}
+
+// Where the car would get to in the next second with these commands, if its tires do not slide.
+function wayAhead(asked, time, state, car, fastest) {
+  let [x, y, heading] = state.pose, { speed, steering } = state;
+  const points = [x, y], step = AHEAD_STEP_S;
+  for (let passed = 0; passed < AHEAD_S; passed += step) {
+    const wanted = row(asked, time + passed), top = Math.min(fastest, car.max_speed);
+    const slower = Math.abs(wanted.speed) < Math.abs(speed) || wanted.speed * speed < 0;
+    speed = toward(speed, within(wanted.speed, top), step * (slower ? car.max_braking : car.max_acceleration));
+    steering = toward(steering, within(wanted.steering, car.max_steering), step * car.steering_speed);
+    heading += (step * speed * Math.tan(steering)) / car.wheelbase;
+    x += step * speed * Math.cos(heading);
+    y += step * speed * Math.sin(heading);
+    points.push(x, y);
+  }
+  return points;
+}
+
+const within = (value, limit) => Math.min(Math.max(value, -limit), limit);
+const toward = (value, wanted, most) => value + within(wanted - value, most);
+
 // Millimeters take less space on their way here.
 function meters(numbers) {
   return numbers instanceof Int16Array || numbers instanceof Uint16Array ? Float32Array.from(numbers, (one) => one / 1000) : numbers;
@@ -241,6 +294,12 @@ function onMap(points, [x, y, heading]) {
     moved[i + 1] = y + s * points[i] + c * points[i + 1];
   }
   return moved;
+}
+
+// Only the edge of a car, with a line to its front.
+function outline({ pose }, { length, width, wheelbase }) {
+  const front = (length + wheelbase) / 2, rear = (wheelbase - length) / 2, side = width / 2;
+  return { kind: "line", color: "then", size: 2, points: onMap([wheelbase, 0, front, 0, front, side, rear, side, rear, -side, front, -side, front, 0], pose) };
 }
 
 // The car from above, with its front wheels as they are steered.
