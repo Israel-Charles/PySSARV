@@ -21,18 +21,11 @@ from urllib.parse import quote
 import numpy as np
 
 from pyssarv import __version__, compute, demo
-from pyssarv.assist.braking import BRAKING
-from pyssarv.assist.recovery import RECOVERY
-from pyssarv.assist.steering import STEERING
 from pyssarv.car_specs import CarSpecsModule
 from pyssarv.core import ConfigError, ConfigStore, ParamError, Params, Runtime, describe, param
-from pyssarv.demo.signals import SIGNALS
-from pyssarv.driver import DRIVER
+from pyssarv.families import FAMILIES
 from pyssarv.maps import MapError, MapFolder, TrackOptions, generate, import_track
-from pyssarv.odometry import ODOMETRY
 from pyssarv.sim import PHYSICS, Simulation
-
-FAMILIES = (PHYSICS, ODOMETRY, DRIVER, STEERING, BRAKING, RECOVERY, SIGNALS)
 
 
 class Settings(Params):

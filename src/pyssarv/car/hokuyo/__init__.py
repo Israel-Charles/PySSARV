@@ -27,6 +27,7 @@ class Hokuyo(Module):
 
     inputs: ClassVar = {"car_specs": CarSpecs}
     outputs: ClassVar = {"scan": Scan, "draw_lidar": Drawing, "hokuyo": Device}
+    outside = True
 
     class Params(ModuleParams):
         rate_hz: float = param(

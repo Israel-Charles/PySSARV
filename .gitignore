@@ -235,3 +235,6 @@ keys.toml
 
 # VESC Backup files
 config/vesc_backups/
+
+# Recorded runs
+recordings/

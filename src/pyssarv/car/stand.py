@@ -39,6 +39,7 @@ class Measured(Kinematic):
 class Stand(Simulation):
     """A simulation with real wheels. They stand still until `hold(False)`."""
 
+    kind = "stand"
     real = frozenset({"wheels"})
 
     def __init__(self, *args, **options) -> None:

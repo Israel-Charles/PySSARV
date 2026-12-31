@@ -6,7 +6,7 @@ import dataclasses
 import math
 import threading
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -19,6 +19,8 @@ from pyssarv.core import ConfigStore, Runtime
 from pyssarv.driver import DRIVER
 from pyssarv.maps import MapError, MapFolder, Track, TrackOptions, generate
 from pyssarv.messages import CarState, DriveCommand, ManualInput, Pose
+from pyssarv.record.info import BY_HAND
+from pyssarv.record.recorder import Recorder
 from pyssarv.sim.laps import room_beside
 from pyssarv.sim.lidar import Lidar
 from pyssarv.sim.physics import PHYSICS, fits
@@ -32,6 +34,7 @@ class Simulation:
     Everything here can be called from any thread, before or while `runtime` runs.
     """
 
+    kind: ClassVar[str] = "simulator"
     real: ClassVar[frozenset[str]] = frozenset()  # its real parts: "wheels" or "LiDAR"
     deadman: ClassVar[bool] = False  # it only moves while a person holds a button
 
@@ -41,6 +44,7 @@ class Simulation:
         store: ConfigStore | None = None,
         maps: str | Path | None = None,
         physics: str = "single_track",
+        recordings: str | Path = "recordings",
     ) -> None:
         self.maps = MapFolder(maps) if maps is not None else None
         self.runtime = Runtime(store)
@@ -52,6 +56,7 @@ class Simulation:
         self.runtime.add("recovery", RECOVERY, "back_out")
         self._add_car(physics)
         self._add_lidar()
+        self.recorder = Recorder(self.runtime, self.about_run, recordings, store)
         self._lock = threading.RLock()
         self.use_track(track or generate())
 
@@ -148,6 +153,15 @@ class Simulation:
         if not (math.isfinite(command.speed) and math.isfinite(command.steering)):
             raise ValueError(f"the car cannot follow {command}")
         self.runtime.publish("program", command)
+
+    def about_run(self) -> dict[str, Any]:
+        """What a recording says about the car and how it is driven."""
+        driver = self.runtime.slots["driver"]
+        return {
+            "kind": self.kind,
+            "map": self.track.name,
+            "driver": driver.entry if driver.params.mode == "on" else BY_HAND,
+        }
 
     def left_alone(self) -> None:
         """Called when the last person who could stop the car from a page has gone."""

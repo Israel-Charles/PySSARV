@@ -75,19 +75,26 @@ class Car(Simulation):
     `pretend` holds the addresses of a pretend LiDAR and VESC, to try all this without a car.
     """
 
+    kind = "car"
     real = frozenset({"wheels", "LiDAR"})
     deadman = True
 
     def __init__(
-        self, store: ConfigStore | None = None, pretend: tuple[str, str] | None = None
+        self,
+        store: ConfigStore | None = None,
+        pretend: tuple[str, str] | None = None,
+        **options: Any,
     ) -> None:
         self._pretend = pretend
-        super().__init__(open_floor(), store=store)
+        super().__init__(open_floor(), store=store, **options)
         if pretend:
             lidar, vesc = pretend
             self.runtime.slots["hokuyo"].tune(address=lidar)
             self.runtime.slots["vesc"].tune(port=vesc)
         self.hold()
+
+    def about_run(self) -> dict[str, Any]:
+        return super().about_run() | ({"kind": "pretend car"} if self._pretend else {})
 
     def _add_control(self) -> None:
         if READS_GAMEPADS:

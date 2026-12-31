@@ -51,6 +51,7 @@ class Parked(Kinematic):
 class Look(Simulation):
     """A parked car with a real LiDAR, on an open floor unless it is given a map."""
 
+    kind = "look"
     real = frozenset({"LiDAR"})
 
     def __init__(self, track: Track | None = None, **options: Any) -> None:

@@ -43,6 +43,7 @@ class Vesc(Module):
 
     inputs: ClassVar = {"command": DriveCommand, "control": ControlState, "car_specs": CarSpecs}
     outputs: ClassVar = {"telemetry": Telemetry, "imu": Imu, "vesc": Device}
+    outside = True
 
     class Params(ModuleParams):
         rate_hz: float = rate(100.0)
